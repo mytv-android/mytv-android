@@ -7,7 +7,9 @@ import com.koushikdutta.async.AsyncServer
 import com.koushikdutta.async.http.body.JSONObjectBody
 import com.koushikdutta.async.http.body.MultipartFormDataBody
 import com.koushikdutta.async.http.body.StringBody
+import com.koushikdutta.async.http.server.AsyncHttpRequestBodyProvider
 import com.koushikdutta.async.http.server.AsyncHttpServer
+import com.koushikdutta.async.http.server.HttpServerRequestCallback
 import com.koushikdutta.async.http.server.AsyncHttpServerRequest
 import com.koushikdutta.async.http.server.AsyncHttpServerResponse
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +45,7 @@ import com.github.mytv.android.python.PythonService
 import com.github.mytv.android.python.PythonServiceList
 import com.github.mytv.android.python.PythonServiceManager
 import com.github.mytv.android.js.JsServiceManager
+import com.github.mytv.android.mcp.McpEndpoint
 import com.github.mytv.android.php.PhpExecutor
 import com.github.mytv.android.php.PhpRuntimeManager
 import com.github.mytv.android.php.PhpSelfTest
@@ -140,7 +143,31 @@ object HttpServer : Loggable("HttpServer") {
                 server.get("/") { _, response ->
                     handleAssets(response, context, "text/html", "panel/index.html")
                 }
-                
+
+                // AI 助手（MCP）：与面板同端口，独立令牌与 Origin 校验；无 SSE、无会话。
+                // 必须注册在面板静态资源路由之前：`/[^.]*` 会把 /mcp 当成面板页面接走。
+                // 显式指定 StringBody：客户端常见的 Content-Type 不带 charset 时走 onUnknownBody，
+                // 那里得到的是 Void 请求体，getBody<StringBody>() 会 ClassCastException。
+                server.addAction(
+                    "POST",
+                    "/mcp",
+                    object : HttpServerRequestCallback {
+                        override fun onRequest(
+                            request: AsyncHttpServerRequest,
+                            response: AsyncHttpServerResponse,
+                        ) = handleMcpPost(request, response)
+                    },
+                    AsyncHttpRequestBodyProvider { StringBody() },
+                )
+
+                server.get("/mcp") { _, response ->
+                    McpEndpoint.handleNotAllowed(response, "MCP has no server-initiated stream (GET not supported)")
+                }
+
+                server.delete("/mcp") { _, response ->
+                    McpEndpoint.handleNotAllowed(response, "MCP has no session to delete")
+                }
+
                 server.get("/(?!api)[^.]*") { request, response ->
                     val page = "panel/" + request.path.removePrefix("/") + "/index.html"
                     // 没有预渲染页（旧地址重定向等）时回落到客户端渲染入口，由面板路由跳转
@@ -411,6 +438,24 @@ object HttpServer : Loggable("HttpServer") {
             setContentType(contentType)
             send(context.assets.open(filename).reader().readText())
         }
+    }
+
+    /**
+     * `/mcp` 的请求体由这里读出后交给 [McpEndpoint]：
+     * 不用 JSONObjectBody，客户端可能发 batch 数组或非对象 JSON。
+     */
+    private fun handleMcpPost(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        val body = runCatching {
+            request.getBody<StringBody>().get()
+        }.getOrNull()
+        if (body.isNullOrBlank()) {
+            response.code(400).send("Empty body")
+            return
+        }
+        McpEndpoint.handlePost(request, response, body)
     }
 
     private fun handleGetInfo(response: AsyncHttpServerResponse) {

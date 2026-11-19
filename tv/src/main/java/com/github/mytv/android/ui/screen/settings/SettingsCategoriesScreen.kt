@@ -508,6 +508,7 @@ enum class SettingsSubCategories {
     VIDEO_PLAYER_DECODER_REGEX,
     VIDEO_PLAYER_PROXY_RULES,
     CAST_PANEL,
+    MCP,
     APP_BACKUP,
 
     // 原先是一级分类的页面，改版后从分类页里进入

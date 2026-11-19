@@ -23,6 +23,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.github.mytv.android.cast.CastPlayBridge
+import com.github.mytv.android.mcp.RemoteControlBridge
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.SnackbarUI
 import com.github.mytv.android.ui.material.Visibility
@@ -121,6 +122,7 @@ class PlayerActivity : AppCompatActivity() {
             ?.let { Configs.iptvChannelPendingPlaybackProgramme = it }
         // 投屏推送（DLNA/CastV2/AirPlay 视频）的播放地址，随 Intent 传入
         applyCastPlay(intent)
+        applyRemoteCommand(intent)
 
         setContent {
             MyTvTheme {
@@ -161,6 +163,7 @@ class PlayerActivity : AppCompatActivity() {
         setIntent(intent)
         applyVoiceKeyword(intent)
         applyCastPlay(intent)
+        applyRemoteCommand(intent)
         // AirPlay 视频推送控制命令（scrub/rate）：主进程 CastReceiverService 经同一条
         // Activity Intent 信道下发（与回看节目 EXTRA_PENDING_PLAYBACK_PROGRAMME 同信道），
         // 转给播放页注册的处理器执行（PlayerCommandBridge）
@@ -208,6 +211,16 @@ class PlayerActivity : AppCompatActivity() {
         intent.removeExtra(EXTRA_CAST_PLAY_URL)
         intent.removeExtra(EXTRA_CAST_PLAY_TITLE)
         CastPlayBridge.request(url, title)
+    }
+
+    /**
+     * AI 助手（MCP）冷启动命令：播放页还没起来时主进程只能靠 Intent 把命令带进来，
+     * 播放页就绪（RemoteControlBridge.attach）后消费，与夏杰语音换台同一套等待条件。
+     */
+    private fun applyRemoteCommand(intent: Intent?) {
+        val raw = intent?.getStringExtra(EXTRA_REMOTE_COMMAND)?.takeIf { it.isNotBlank() } ?: return
+        intent.removeExtra(EXTRA_REMOTE_COMMAND)
+        RemoteControlBridge.setPendingCommand(raw)
     }
 
     private fun handleExit(target: PlayerExitTarget, exitOnBack: Boolean) {
@@ -338,6 +351,9 @@ class PlayerActivity : AppCompatActivity() {
         /** 投屏推送（DLNA/CastV2/AirPlay 视频）的播放地址与标题，CastReceiverService 下发 */
         const val EXTRA_CAST_PLAY_URL = "cast_play_url"
         const val EXTRA_CAST_PLAY_TITLE = "cast_play_title"
+
+        /** AI 助手（MCP）冷启动命令：RemoteRequest 的 JSON，播放页 attach 后消费 */
+        const val EXTRA_REMOTE_COMMAND = "remote_command"
 
         fun intent(context: Context, exitOnBack: Boolean = false): Intent =
             Intent(context, PlayerActivity::class.java).apply {

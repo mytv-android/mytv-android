@@ -67,6 +67,18 @@ object Configs {
         /** 投屏设备通告名（空 = 用机型名） */
         CAST_DEVICE_NAME,
 
+        /** AI 助手（MCP）总开关 */
+        MCP_ENABLE,
+
+        /** AI 助手访问令牌（首次开启时生成） */
+        MCP_TOKEN,
+
+        /** AI 助手权限级别（只读 / 播放控制 / 管理） */
+        MCP_PERMISSION_LEVEL,
+
+        /** AI 助手操作时在电视上提示 */
+        MCP_SHOW_NOTICE,
+
         /** 上一次最新版本 */
         APP_LAST_LATEST_VERSION,
 
@@ -661,6 +673,51 @@ object Configs {
 
     /** 投屏设备通告名（各接收协议共用；空 = 用机型名 Build.MODEL） */
     var castDeviceName by SpState.string(KEY.CAST_DEVICE_NAME.name, "")
+
+    /** AI 助手（MCP）总开关 */
+    var mcpEnable by SpState.boolean(KEY.MCP_ENABLE.name, false)
+
+    /** AI 助手访问令牌（首次开启时生成，面板与设置页都能查看/重置） */
+    var mcpToken by SpState.string(KEY.MCP_TOKEN.name, "")
+
+    /** AI 助手权限级别：只读 / 播放控制 / 管理 */
+    var mcpPermissionLevel by SpState.enumInt(
+        KEY.MCP_PERMISSION_LEVEL.name,
+        McpPermissionLevel.CONTROL,
+        { it.value },
+        { McpPermissionLevel.fromValue(it) },
+    )
+
+    /** AI 助手操作时在电视上提示（换台、切源、回看） */
+    var mcpShowNotice by SpState.boolean(KEY.MCP_SHOW_NOTICE.name, true)
+
+    /** 开启 MCP 时若还没有令牌则生成一个；令牌只由本方法维护，避免各处自行生成 */
+    fun ensureMcpToken(): String = mcpToken.takeIf { it.isNotBlank() }
+        ?: generateMcpToken().also { mcpToken = it }
+
+    /** 重置令牌，返回新令牌 */
+    fun resetMcpToken(): String = generateMcpToken().also { mcpToken = it }
+
+    private fun generateMcpToken(): String {
+        val bytes = ByteArray(24).also { java.security.SecureRandom().nextBytes(it) }
+        // java.util.Base64 要 API 26，minSdk 23 用 android.util
+        return android.util.Base64.encodeToString(
+            bytes,
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING,
+        )
+    }
+
+    /** AI 助手权限级别；级联：管理 ⊃ 播放控制 ⊃ 只读 */
+    enum class McpPermissionLevel(val value: Int, val label: String) {
+        READ_ONLY(0, "只读"),
+        CONTROL(1, "播放控制"),
+        ADMIN(2, "管理");
+
+        companion object {
+            fun fromValue(value: Int): McpPermissionLevel =
+                entries.firstOrNull { it.value == value } ?: CONTROL
+        }
+    }
 
     /** 上一次最新版本 */
     var appLastLatestVersion by SpState.string(KEY.APP_LAST_LATEST_VERSION.name, "")
@@ -2242,6 +2299,10 @@ object Configs {
             appBackgroundPlayEnable = appBackgroundPlayEnable,
             castReceiverEnabled = castReceiverEnabled,
             castDeviceName = castDeviceName,
+            mcpEnable = mcpEnable,
+            mcpToken = mcpToken,
+            mcpPermissionLevel = mcpPermissionLevel,
+            mcpShowNotice = mcpShowNotice,
             appLastLatestVersion = appLastLatestVersion,
             cachePathExternal = cachePathExternal,
             appAgreementAgreed = appAgreementAgreed,
@@ -2431,6 +2492,10 @@ object Configs {
         configs.appBackgroundPlayEnable?.let { appBackgroundPlayEnable = it }
         configs.castReceiverEnabled?.let { castReceiverEnabled = it }
         configs.castDeviceName?.let { castDeviceName = it }
+        configs.mcpEnable?.let { mcpEnable = it }
+        configs.mcpToken?.let { mcpToken = it }
+        configs.mcpPermissionLevel?.let { mcpPermissionLevel = it }
+        configs.mcpShowNotice?.let { mcpShowNotice = it }
         configs.appLastLatestVersion?.let { appLastLatestVersion = it }
         configs.cachePathExternal?.let { cachePathExternal = it }
         configs.appAgreementAgreed?.let { appAgreementAgreed = it }
@@ -2634,6 +2699,10 @@ object Configs {
         val appBackgroundPlayEnable: Boolean? = null,
         val castReceiverEnabled: Boolean? = null,
         val castDeviceName: String? = null,
+        val mcpEnable: Boolean? = null,
+        val mcpToken: String? = null,
+        val mcpPermissionLevel: McpPermissionLevel? = null,
+        val mcpShowNotice: Boolean? = null,
         val appLastLatestVersion: String? = null,
         val cachePathExternal: Boolean? = null,
         val appAgreementAgreed: Boolean? = null,

@@ -67,6 +67,7 @@ import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPla
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerDecoderRegexScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsBackupScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsCastPanelScreen
+import com.github.mytv.android.ui.screen.settings.subcategories.SettingsMcpScreen
 import com.github.mytv.android.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
 import com.github.mytv.android.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
 import com.github.mytv.android.ui.utils.Configs
@@ -294,6 +295,7 @@ fun SettingsScreen(
                     SettingsNavPage(SettingsCategories.CAST, if (isPortraitState.value) null else navRailState) {
                         SettingsCastScreen(
                             toCastPanelScreen = { navController.navigateSingleTop(SettingsSubCategories.CAST_PANEL.name) },
+                            toMcpScreen = { navController.navigateSingleTop(SettingsSubCategories.MCP.name) },
                             toPythonServiceScreen = {
                                 navController.navigateSingleTop(SettingsSubCategories.PYTHON_SERVICE.name)
                             },
@@ -699,6 +701,12 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.CAST_PANEL.name) {
                     SettingsCastPanelScreen(
+                        onBackPressed = navigateUpInPane,
+                    )
+                }
+
+                composable(SettingsSubCategories.MCP.name) {
+                    SettingsMcpScreen(
                         onBackPressed = navigateUpInPane,
                     )
                 }

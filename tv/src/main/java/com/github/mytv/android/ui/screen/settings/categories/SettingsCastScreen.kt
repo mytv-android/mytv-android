@@ -23,6 +23,7 @@ import com.github.mytv.android.ui.utils.Configs
 fun SettingsCastScreen(
     modifier: Modifier = Modifier,
     toCastPanelScreen: () -> Unit = {},
+    toMcpScreen: () -> Unit = {},
     toPythonServiceScreen: () -> Unit = {},
     toComponentsScreen: () -> Unit = {},
     onBackPressed: () -> Unit = {},
@@ -59,6 +60,22 @@ fun SettingsCastScreen(
                     supportingContent = stringResource(R.string.settings_cast_panel_link_desc),
                     valueLabel = Mdns.deviceDisplayName(),
                     onSelect = toCastPanelScreen,
+                    link = true,
+                )
+            }
+        }
+
+        settingsSection(R.string.settings_mcp_section, key = "cast_mcp") {
+            item(key = "cast_mcp") {
+                SettingsListItem(
+                    headlineContent = stringResource(R.string.settings_mcp_title),
+                    supportingContent = stringResource(R.string.settings_mcp_summary),
+                    valueLabel = if (Configs.mcpEnable) {
+                        Configs.mcpPermissionLevel.label
+                    } else {
+                        stringResource(R.string.settings_mcp_off)
+                    },
+                    onSelect = toMcpScreen,
                     link = true,
                 )
             }

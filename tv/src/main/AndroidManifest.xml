@@ -375,6 +375,14 @@
             android:exported="false"
             android:multiprocess="false" />
 
+        <!-- AI 助手（MCP）跨进程状态读取 / 播放控制：与 PlayerActivity 同在 :player 进程，
+             只在主进程的 MCP 端点调用，进程未运行时不加载 -->
+        <provider
+            android:name=".mcp.PlayerRemoteProvider"
+            android:authorities="${applicationId}.player.remote"
+            android:exported="false"
+            android:process=":player" />
+
     </application>
 
 </manifest>

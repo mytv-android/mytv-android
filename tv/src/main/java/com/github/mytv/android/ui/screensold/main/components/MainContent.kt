@@ -72,6 +72,8 @@ import com.github.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
 import com.github.mytv.core.data.entities.iptvsource.IptvSourceList
 import com.github.mytv.android.cast.CastPlayBridge
+import com.github.mytv.android.mcp.RemoteControlBridge
+import com.github.mytv.android.mcp.RemoteControlHandler
 import com.github.mytv.android.ui.material.OutlineText
 import com.github.mytv.android.ui.material.PopupContent
 import com.github.mytv.android.ui.material.Snackbar
@@ -283,6 +285,42 @@ fun MainContent(
         }
         PlayerMediaKeyBridge.attach(mainContentState, mediaKeyHandler)
         onDispose { PlayerMediaKeyBridge.detach(mainContentState) }
+    }
+
+    // AI 助手（MCP）远程读取状态与播放控制：主进程经 ContentProvider.call 进到
+    // RemoteControlBridge，再在这里落到已有的换台/seek/切源入口上。
+    DisposableEffect(mainContentState) {
+        val handler = RemoteControlHandler(
+            state = mainContentState,
+            channelGroupListProvider = filteredChannelGroupListProvider,
+            favoriteChannelListProvider = favoriteChannelListProvider,
+            historyChannelListProvider = historyChannelListProvider,
+            epgListProvider = epgListProvider,
+            onSeekByDelta = { deltaMs -> seekByKey(mainContentState, deltaMs) },
+            onSwitchSource = { name ->
+                val source = settingsViewModel.iptvSourceList.firstOrNull { it.name == name }
+                if (source == null) {
+                    false
+                } else {
+                    settingsViewModel.iptvSourceCurrent = source
+                    Configs.iptvChannelGroupHiddenList = emptySet()
+                    Configs.iptvChannelHiddenList = emptySet()
+                    settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
+                    settingsViewModel.iptvChannelLastPlayLineIdx = 0
+                    onIptvSourceChangedInPlace(source, null)
+                    true
+                }
+            },
+        )
+        RemoteControlBridge.attach(mainContentState) { request -> handler.handle(request) }
+        onDispose { RemoteControlBridge.detach(mainContentState) }
+    }
+
+    // 冷启动命令（MCP 换台等）要等频道表就绪后再执行，与夏杰语音换台同一等待条件
+    LaunchedEffect(uiState, channelCatalogReady) {
+        if (uiState is MainUiState.Ready && channelCatalogReady) {
+            RemoteControlBridge.consumePendingCommand()
+        }
     }
 
     // AirPlay 视频推送控制（scrub/rate）等跨进程命令入口：PlayerActivity.onNewIntent

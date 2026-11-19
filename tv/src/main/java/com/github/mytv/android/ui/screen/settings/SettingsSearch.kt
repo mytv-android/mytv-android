@@ -1182,6 +1182,25 @@ fun rememberSettingsSearchEntries(
         subCategory = SettingsSubCategories.LOG,
     )
 
+    list += SettingsSearchEntry(
+        category = SettingsCategories.CAST,
+        title = stringResource(R.string.settings_mcp_title),
+        description = stringResource(R.string.settings_mcp_summary),
+        isSwitch = true,
+        switchOn = Configs.mcpEnable,
+        onToggle = {
+            Configs.mcpEnable = !Configs.mcpEnable
+            if (Configs.mcpEnable) Configs.ensureMcpToken()
+        },
+    )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.CAST,
+        title = stringResource(R.string.settings_mcp_level),
+        description = stringResource(R.string.settings_mcp_level_desc),
+        value = Configs.mcpPermissionLevel.label,
+        subCategory = SettingsSubCategories.MCP,
+    )
+
     // 脚本服务、组件（下载管理）
     list += SettingsSearchEntry(
         category = SettingsCategories.CAST,
