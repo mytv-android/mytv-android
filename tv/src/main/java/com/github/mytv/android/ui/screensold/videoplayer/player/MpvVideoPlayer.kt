@@ -251,6 +251,9 @@ class MpvVideoPlayer(
                     applyLavfProbeOptions(playData)
                     mpv?.setPropertyString("vid", "auto")
                     mpv?.setPropertyString("aid", "auto")
+                    // 字幕选择同样不能带到下一路：sid 是实例级属性，上一台选过的轨会一直压着
+                    // 新源的自动选择（用户关过字幕的频道尤其明显，之后每台都停在关闭状态）
+                    mpv?.setPropertyString("sid", "auto")
                     mpv?.setPropertyString("keepaspect", "no")
                     mpv?.command(arrayOf("loadfile", url, "replace"))
                     mpv?.setPropertyString("pause", if (userPaused) "yes" else "no")
@@ -1017,15 +1020,21 @@ class MpvVideoPlayer(
 
     override fun selectSubtitleTrack(track: Metadata.Subtitle?) {
         setTrackProperty("sid", track?.index)
+        // mpv 要等 sid 生效后才更新 track-list 的 selected 标记，主动刷一次让列表即时反映新选择
+        scheduleMetadataRefresh()
     }
 
     private fun setTrackProperty(property: String, index: Int?) {
         if (!initialized || destroyed) return
-        val value = index?.toString() ?: "no"
         coroutineScope.launch(Dispatchers.IO) {
             kernelMutex.withLock {
                 if (!initialized || destroyed) return@withLock
-                runCatching { mpv?.setPropertyString(property, value) }
+                // 轨道 id 走整型属性（与 MPV Android 的 TrackDelegate 一致），"关闭"才用 no
+                if (index != null) {
+                    runCatching { mpv?.setPropertyInt(property, index) }
+                } else {
+                    runCatching { mpv?.setPropertyString(property, "no") }
+                }
             }
         }
     }
@@ -1530,7 +1539,8 @@ class MpvVideoPlayer(
         }
         logger.d(
             "MPV 流: format=$fileFormat pixel=$pixelFormat gamma=$videoGamma " +
-                "primaries=$primaries cache=${cacheTime}s speed=$cacheSpeed hwdec=$hwdecCurrent",
+                "primaries=$primaries cache=${cacheTime}s speed=$cacheSpeed hwdec=$hwdecCurrent " +
+                "tracks=v${videoTracks.size}/a${audioTracks.size}/s${subtitleTracks.size}",
         )
         val meta = Metadata(
             video = videoTracks.firstOrNull { it.isSelected == true } ?: videoTracks.firstOrNull(),
