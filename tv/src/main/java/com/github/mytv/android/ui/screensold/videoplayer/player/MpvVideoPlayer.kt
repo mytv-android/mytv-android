@@ -1533,6 +1533,8 @@ class MpvVideoPlayer(
                         isSelected = selected,
                         mimeType = codec,
                         language = language,
+                        // HLS 字幕轨的 lang 经常是空的，轨道名只在 sub 分支读，别拖慢音视频轨
+                        title = propString("track-list/$index/title")?.takeIf { it.isNotBlank() },
                     ),
                 )
             }

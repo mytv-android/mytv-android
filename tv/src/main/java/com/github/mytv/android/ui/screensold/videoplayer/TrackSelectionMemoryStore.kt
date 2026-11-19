@@ -98,11 +98,13 @@ object TrackSelectionMemoryStore {
         val bitrate: Int? = null,
         val mimeType: String? = null,
         val language: String? = null,
+        val title: String? = null,
     ) {
         fun toMetadata() = VideoPlayer.Metadata.Subtitle(
             bitrate = bitrate,
             mimeType = mimeType,
             language = language,
+            title = title,
         )
 
         companion object {
@@ -110,6 +112,7 @@ object TrackSelectionMemoryStore {
                 bitrate = track.bitrate,
                 mimeType = track.mimeType,
                 language = track.language,
+                title = track.title,
             )
         }
     }

@@ -2021,25 +2021,36 @@ abstract class VideoPlayer(
             val bitrate: Int? = null,
             val mimeType: String? = null,
             val language: String? = null,
+            /** 内核自带的轨道名（mpv 的 track-list/N/title、MKV 的轨道名等）。 */
+            val title: String? = null,
         ) {
             override fun equals(other: Any?): Boolean {
                 if (other !is Subtitle) return false
 
-                return bitrate == other.bitrate && mimeType == other.mimeType && language == other.language
+                return bitrate == other.bitrate && mimeType == other.mimeType &&
+                    language == other.language && title == other.title
             }
 
             override fun hashCode(): Int {
                 var result = (bitrate ?: 0)
                 result = 31 * result + (mimeType?.hashCode() ?: 0)
                 result = 31 * result + (language?.hashCode() ?: 0)
+                result = 31 * result + (title?.hashCode() ?: 0)
                 return result
             }
 
+            /**
+             * 列表项文字。HLS 字幕轨、部分 TS/MKV 轨既没有 language 也没有 title，
+             * 只剩一个 mimeType——三者全空时也不能给空行，退回「字幕」。
+             */
             val shortLabel: String
                 get() = listOfNotNull(
+                    title?.takeIf { it.isNotBlank() },
                     language?.humanizeLanguage(),
+                    mimeType?.substringAfter('/')?.takeIf { it.isNotBlank() }?.uppercase(),
                 )
                     .joinToString(", ")
+                    .ifBlank { "字幕" }
         }
     }
 }
