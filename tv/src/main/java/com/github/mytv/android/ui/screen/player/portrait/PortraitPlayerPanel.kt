@@ -4,8 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,10 +47,7 @@ import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.remainingMi
 import com.github.mytv.core.designsystem.Icon.Filled
 import com.github.mytv.core.designsystem.Icon.Outlined
 import com.github.mytv.android.R
-import com.github.mytv.android.ui.material.TagDefaults
-import com.github.mytv.android.ui.material.TagSize
-import com.github.mytv.android.ui.screen.components.PlayerQualityTagView
-import com.github.mytv.android.ui.screen.components.playerQualityTags
+import com.github.mytv.android.ui.screen.components.PlayerTags
 import com.github.mytv.android.ui.screen.components.portrait.Corners
 import com.github.mytv.android.ui.screen.components.ChannelLogo
 import com.github.mytv.android.ui.screen.components.portrait.PortraitConnectedButtonGroup
@@ -438,11 +433,10 @@ fun PortraitPlayerTabs(
  * 线路分体按钮 secondaryContainer）。整块铺 primaryContainer 在「跟随背景取色」等方案下是一大片高饱和亮色，
  * 压过视频，也和主题背景不协调。台标用 80dp 宽的 16:9 台标位，真实台标优先（见 ChannelLogo）。
  * - 首行：台标 + 小字（台名；回看为「回放 · 台名」；无节目信息时写明）+ 单行标题 + 收藏切换。
- * - Tag 行：画质与音轨 Tag（分辨率/HDR/声道等，判定见 playerQualityTags），中性底 6dp；横屏频道信息面板有同一批标记；无元数据时不占位。
+ * - Tag 行：与横屏频道信息浮层同一份播放状态 Tag（线路类型/画质增强/画质与音轨/帧率码率，见 PlayerTags）；收藏、回看、时移、线路序号这张卡另有入口，不重复摆。
  * - 进度行：起止时间夹着平直进度条（不用波浪，见 ProgressBar），剩余时间跟在结束时间后，同一行；只在直播且有节目时出现。
  * - 底行：线路分体按钮（多线路时），单独一行；只有一条线路时整行不出现。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NowPlayingCard(
     mainContentState: MainContentState,
@@ -529,24 +523,22 @@ private fun NowPlayingCard(
                 }
             }
 
-            // 横屏频道信息面板的画质/音轨 Tag 在竖屏的落点：元数据没到时（WebView 线路等）整行不占位
-            val qualityTags = playerQualityTags(mainContentState.videoPlayerState.metadata)
-            if (qualityTags.isNotEmpty()) {
-                // 中性底：内容色（onSurface）10%，文字次要色；圆角 6 由 Tag 自带
-                val qualityTagColors = TagDefaults.colors(contentColor = colors.onSurfaceVariant)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    qualityTags.forEach { qualityTag ->
-                        PlayerQualityTagView(
-                            tag = qualityTag,
-                            size = TagSize.Default,
-                            colors = qualityTagColors,
-                        )
-                    }
-                }
-            }
+            // 与横屏频道信息浮层同一份 Tag（见 PlayerTags）；这张卡另有爱心按钮、「回放 · 台名」
+            // 前缀、视频角 LiveBadge 与底部的线路分体按钮，收藏/回看/时移/线路序号不重复摆，
+            // 帧率与码率这里允许换行、不做整组省略
+            PlayerTags(
+                modifier = Modifier.fillMaxWidth(),
+                channelProvider = { channel },
+                channelLineIdxProvider = { mainContentState.currentChannelLineIdx },
+                isInTimeShiftProvider = { mainContentState.isInTimeShift },
+                currentPlaybackEpgProgrammeProvider = { mainContentState.currentPlaybackEpgProgramme },
+                playerMetadataProvider = { mainContentState.videoPlayerState.metadata },
+                realtimeBitrateProvider = { mainContentState.videoPlayerState.realtimeBitrate },
+                isFavoriteProvider = isFavoriteProvider,
+                showPlaybackStateTags = false,
+                showLineIndexTag = false,
+                mediaInfoMustFitOneRow = false,
+            )
 
             if (liveProgramme != null) {
                 // 进度条与剩余时间同一行：起止时间夹着进度条，剩余时间跟在结束时间后
