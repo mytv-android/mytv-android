@@ -253,3 +253,60 @@ ts_send_header / ps_send_header / sply_send_header / shout_send_header   本地 
 - `batch_decode.py`：批量解码 tvbus 列表并按 broker 分组（750 条 0 失败）；
 - 官方 `tvbus.exe`（tvbus.pc）在 Windows 上可直接跑：`tvbus.exe init 4000 8902`，
   stdin 输 `start <tvbus://地址>` / `stop` / `quit`，stdout 出现 `[Prepared] <m3u8>` 才算通。
+
+---
+
+## 8. 能不能不引 .so，自己写一个内核？（2026-11-20 评估）
+
+### 8.1 先把工作量拆开
+
+| 步骤 | 官方 .so 是否必需 | 自研难度 |
+| --- | --- | --- |
+| ① `tvbus://` → `sop://broker/chid`（Base58+DES） | 否 | **低**，约 60 行，已有 4 个 golden vector 验证 |
+| ② broker 会话（`application/vnd.brk` 二进制体 + `X-Message-Seed`） | 是 | 高，wire format 无公开规范 |
+| ③ peer 发现与连接（TCP / KCP、NAT 判断） | 是 | 高 |
+| ④ block 互换与重组（位图、`sync_time`、`stream_header`、keyframe 标记） | 是 | 很高 |
+| ⑤ 重组成 TS 并用本地 HTTP 吐 HLS | 是 | 中（本地 HTTP server 与 TS 封装有现成可抄） |
+| ⑥ 喂给 5 个播放器（Media3 / IJK / FS / MPV / VLC） | 否 | **零**——本地 m3u8 五个播放器都能直接吃 |
+
+**「.so 是解析器」是误解**：它不解码视频（那是 5 个播放器的活），它干的是 ②③④⑤ 这一整段
+P2P 传输 + 本地重封装。「直接喂给 5 个播放器」这个判断完全正确，但前提得先有人把 m3u8 产出来。
+
+### 8.2 现成结论：没有
+
+GitHub 全站搜过 **[已验证]**：`application/vnd.brk` 只有 `NativeWasmTv` 那个逐字节透传的 Java 中继；
+`speer_msg` / `libtvcore` / `tvbus protocol` 均无第三方实现、无协议文档。所有开源客户端
+（FongMi、Kodi-SopPlus、NativeWasmTv）**都是包官方二进制**，没有一个自己实现协议。
+所以没有结论可抄，只能自己逆向。
+
+### 8.3 逆向难度（本机实测 `libtvcore-arm64.so`）
+
+**[已验证]**：
+
+- `.text` 2,437,232 字节 ARM64；
+- 无 `.debug_info` / `.debug_line`，无本地 `.symtab`（静态符号已剥离）；
+- 但 `.dynsym` 147,216 字节 ≈ 6,134 项，默认可见度下非静态函数都带 C++ mangled 名
+  （`sopch2_init_sc`、`speer_msg_get_block_data`、`broker_curl_compose_request_message` 就是），
+  对逆向帮助很大；
+- 本机没有 objdump / readelf / radare2 / gdb，动手前要先搭工具链。
+
+### 8.4 决定性障碍：现在没有可测样本
+
+这是最要命的一条。当前手里**没有一个能播的 tvbus 源**：官方 demo `-104`、750 条港澳列表全是本机
+broker、sopplus 列表 API 401、换 broker 重试无效（见第 6 节）。没有能播的源、也没有官方引擎做对照，
+自研内核写出来**无法自测**，只能盲写。按仓库既有规矩（先抄结论 → 逆向算法并用 golden 向量逐字节
+自测 → 抓包只用于确认），现在正卡在第 1、2 步之间：没有结论可抄，也没有向量可对。
+
+### 8.5 建议
+
+1. **立刻可做、零风险**：Kotlin 地址解码器（不引任何 .so，约 100 行），外加导入列表时把
+   「本机 broker 源」标注为不可移植。这部分独立成立，后面走哪条路都用得上。
+2. **自研内核的前置条件**（缺一不可）：
+   a. 用官方引擎在模拟器上把一个真源跑通、拿到 `onPrepared`；
+   b. 同步抓一份 broker + peer 报文样本作为 golden vector；
+   c. 从 `sopch2_init_sc` / `broker_curl_compose_request_message` 入手，把 ②④ 的帧格式钉下来。
+3. **语言选型：建议 Kotlin 先落地。** 这段活的瓶颈是协议与状态机的正确性，不是吞吐；Kotlin 省掉
+   JNI 桥、能直接复用仓库已有的本地 HTTP server 与协程，逆向期迭代最快。等 profiling 指出热点
+   （预计只有 block 缓冲与本地 HTTP 吐流）再把热路径下沉到 Rust（仓库已有 `rust-core` 先例）。
+4. **长期风险**：BinStream 同时握着两端，协议说改就改；.so 会随上游更新，自研内核只会静默失效。
+   这一点要和「省 13MB、免闭源二进制」的收益一起权衡。
