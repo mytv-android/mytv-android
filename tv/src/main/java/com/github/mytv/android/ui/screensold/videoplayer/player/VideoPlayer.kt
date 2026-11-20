@@ -1142,6 +1142,15 @@ abstract class VideoPlayer(
 
     protected fun triggerError(error: PlaybackException?) {
         coroutineScope.launch {
+            // 起播超时定时器必须在任何守卫之前取消。播放器在后台（pauseForLifecycle 把
+            // playbackAllowed 置 false）期间补发的缓冲/错误事件会被下面的守卫整条跳过，
+            // 定时器因此留着；回到前台它才到点，于是误报一次 ERROR_LOAD_TIMEOUT，
+            // 上层据此换线/重载——「从设置页回来播放失败」就是这么来的。
+            // 放在这里还顺带让「监听器抛异常」不再漏掉取消。
+            if (error != PlaybackException.LOAD_TIMEOUT) {
+                loadTimeoutJob?.cancel()
+                loadTimeoutJob = null
+            }
             if (!playbackAllowed()) return@launch
             if (error != null) {
                 // 已经进入同线路重试或停滞重载流程时，忽略旧播放器随后补发的错误，
@@ -1161,10 +1170,6 @@ abstract class VideoPlayer(
             // error 为 null（如进入缓冲态）时不重置计数，避免重试循环被清零
             if (error != null) retrySameLineAttempt = 0
             onErrorListeners.forEach { it(error) }
-            if (error != PlaybackException.LOAD_TIMEOUT) {
-                loadTimeoutJob?.cancel()
-                loadTimeoutJob = null
-            }
         }
     }
 
@@ -1262,6 +1267,13 @@ abstract class VideoPlayer(
         }
     }
 
+    /**
+     * 起播超时时长（毫秒）：[triggerPrepared] 之后既没就绪也没进缓冲就算起播失败。
+     * 单独开一个可覆写的入口，单测不必初始化 SP 就能把时长压到几十毫秒。
+     */
+    protected open val loadTimeoutMs: Long
+        get() = Configs.videoPlayerLoadTimeout
+
     protected fun triggerPrepared() {
         // Reset synchronously at the source lifecycle boundary.  If this stayed at the
         // end of the launched callback, an early native metadata invalidation could publish
@@ -1274,7 +1286,7 @@ abstract class VideoPlayer(
             onPreparedListeners.forEach { it() }
             loadTimeoutJob?.cancel()
             loadTimeoutJob = launch {
-                delay(Configs.videoPlayerLoadTimeout)
+                delay(loadTimeoutMs)
                 triggerError(PlaybackException.LOAD_TIMEOUT)
             }
             cancelInterruptWatchdog()

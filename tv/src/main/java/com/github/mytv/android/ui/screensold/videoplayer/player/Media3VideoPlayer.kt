@@ -1241,7 +1241,18 @@ class Media3VideoPlayer(
         }
 
         override fun onPlayerError(ex: androidx.media3.common.PlaybackException) {
-            if (released || !playbackAllowed()) return
+            // media3 报错时已把 playbackInfo 打成 STATE_IDLE 并挂上 playbackError，播放就此停摆。
+            // 后台（去设置页/息屏）这条被守卫整条吞掉，回前台 play() 对 IDLE 是空操作，
+            // 表现就是画面冻结/黑屏且不报错。至少留一行日志，否则现场分不清是冻结还是黑屏、
+            // 也看不出 play() 里的 IDLE 兜底有没有被触发。
+            if (released) return
+            if (!playbackAllowed()) {
+                logger.w(
+                    "后台期间播放器错误被守卫吞掉: ${ex.errorCodeName}," +
+                        " state=${videoPlayer.playbackState}, 回前台将按 IDLE 重新起播",
+                )
+                return
+            }
             if (HeapAwareLoadControl.isBufferLimitError(ex)) {
                 logger.w("Media3 播放缓冲触发内存保护，停止加载并交给有次数限制的线路重试")
                 videoPlayer.stop()
@@ -1666,6 +1677,21 @@ class Media3VideoPlayer(
     override fun play() {
         if (released || !playbackAllowed()) return
         playRequested = true
+        // 后台期间 ExoPlayer 可能已经被停掉而我们不知道：SurfaceView 的 surface 在 Activity
+        // STOP 时销毁，ExoPlayer 摘掉旧输出 surface 超过 detachSurfaceTimeoutMs（默认 2s）就
+        // 自己 stopInternal(ERROR_CODE_TIMEOUT)；那个错误在后台被 onPlayerError 的
+        // playbackAllowed 守卫挡掉，上层根本收不到。IDLE 播放器的 play() 是空操作，
+        // 于是「从设置页回来画面冻结/黑屏」。此时重新走一遍起播链路，与换台一致。
+        if (videoPlayer.playbackState == Player.STATE_IDLE) {
+            val currentLine = line
+            if (currentLine == null) {
+                videoPlayer.play()
+                return
+            }
+            logger.w("播放器在后台已被停止（state=IDLE），重新起播: ${currentLine.name}")
+            prepare(currentLine)
+            return
+        }
         videoPlayer.play()
     }
 
@@ -1897,6 +1923,12 @@ class Media3VideoPlayer(
     }
 
     override fun reattachSurface() {
+        // 三个 elvis 全落空只可能是播放器实例刚重建、VideoScreen 的 AndroidView 还没重组：
+        // 这段窗口里视频输出是 null，画面全黑，日志里必须是可见的。
+        if (rawVideoSurface == null && surfaceView == null && textureView == null) {
+            logger.w("reattachSurface 时还没有任何视频输出（播放器实例可能刚重建），本次不绑定")
+            return
+        }
         rawVideoSurface?.let { videoPlayer.setVideoSurface(it) }
             ?: surfaceView?.let { videoPlayer.setVideoSurfaceView(it) }
             ?: textureView?.let { videoPlayer.setVideoTextureView(it) }

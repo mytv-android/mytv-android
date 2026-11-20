@@ -9,6 +9,8 @@ import org.junit.Test
 import com.github.mytv.android.ui.screensold.videoplayer.player.PlaybackInterruptWatchdogAction
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.nextPlaybackInterruptWatchdogAction
+import com.github.mytv.core.data.entities.channel.ChannelLine
+import java.util.concurrent.atomic.AtomicInteger
 
 class PlaybackPausePolicyTest {
     @Test
@@ -101,9 +103,60 @@ class PlaybackPausePolicyTest {
         )
     }
 
-    private class RecordingVideoPlayer : VideoPlayer(CoroutineScope(Dispatchers.Unconfined)) {
+    /**
+     * 去设置页（ON_STOP 只 pause）之后内核才补发「进缓冲」：这条事件以前被
+     * triggerError 的 playbackAllowed 守卫整条跳过，起播超时定时器因此留在后台继续跑，
+     * 回前台它才到点，误报一次 ERROR_LOAD_TIMEOUT。
+     */
+    @Test
+    fun backgroundedBufferingStillCancelsLoadTimeout() {
+        val player = RecordingVideoPlayer(testLoadTimeoutMs = 100)
+        val state = VideoPlayerState(player, CoroutineScope(Dispatchers.Unconfined))
+        state.initialize()
+
+        val errors = AtomicInteger()
+        state.onError { errors.incrementAndGet() }
+
+        state.prepare(ChannelLine(name = "cctv1"))
+        // 起播：定时器已武装
+        player.prepared()
+        // 离开播放页：pauseForLifecycle 把 playbackAllowed 置 false，但不取消定时器
+        player.playbackAllowed = { false }
+        // 内核此刻才补发「进缓冲」
+        player.emitError(null)
+        // 从设置页回来
+        player.playbackAllowed = { true }
+
+        Thread.sleep(500)
+        assertEquals(0, errors.get())
+        state.release()
+    }
+
+    /** 对照组：真的没人取消定时器时它必须到点，否则上面那条会假绿 */
+    @Test
+    fun uncancelledLoadTimeoutStillFires() {
+        val player = RecordingVideoPlayer(testLoadTimeoutMs = 100)
+        val state = VideoPlayerState(player, CoroutineScope(Dispatchers.Unconfined))
+        state.initialize()
+
+        val errors = AtomicInteger()
+        state.onError { errors.incrementAndGet() }
+
+        state.prepare(ChannelLine(name = "cctv1"))
+        player.prepared()
+
+        Thread.sleep(500)
+        assertEquals(1, errors.get())
+        state.release()
+    }
+
+    private class RecordingVideoPlayer(
+        private val testLoadTimeoutMs: Long = 10_000L,
+    ) : VideoPlayer(CoroutineScope(Dispatchers.Unconfined)) {
         var pauseCalls = 0
         var playCalls = 0
+
+        override val loadTimeoutMs: Long get() = testLoadTimeoutMs
 
         override fun play() { playCalls++ }
         override fun pause() { pauseCalls++ }
@@ -121,5 +174,11 @@ class PlaybackPausePolicyTest {
         override fun setSubtitleTextureView(textureView: android.view.TextureView) = Unit
         override fun setSurfaceFrameRate(frameRate: Float) = Unit
         override fun reattachSurface() = Unit
+
+        /** 内核在 ExoPlayer.prepare() 之后调用：武装起播超时定时器 */
+        fun prepared() = triggerPrepared()
+
+        /** 模拟内核补发的播放器事件；null 即「进缓冲」 */
+        fun emitError(error: VideoPlayer.PlaybackException?) = triggerError(error)
     }
 }
