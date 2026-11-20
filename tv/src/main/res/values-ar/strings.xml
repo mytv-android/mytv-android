@@ -1121,6 +1121,16 @@
     <string name="settings_section_app_storage">التخزين والأذونات</string>
     <string name="settings_app_update_channel_desc">يحصل إصدار المعاينة على الميزات الجديدة أسرع لكنه قد يكون أقل استقرارًا</string>
     <string name="settings_app_clear_cache_desc">شعارات القنوات والمعاينات وغيرها من الملفات المؤقتة</string>
+    <string name="settings_cache_title">إدارة الذاكرة المؤقتة</string>
+    <string name="settings_cache_summary">اعرض استخدام الذاكرة المؤقتة حسب الفئة وامسح فئة واحدة فقط</string>
+    <string name="settings_section_cache_usage">استخدام الذاكرة المؤقتة</string>
+    <string name="settings_cache_image">شعارات القنوات والصور</string>
+    <string name="settings_cache_iptv">مصادر الاشتراك</string>
+    <string name="settings_cache_epg">دليل البرامج</string>
+    <string name="settings_cache_script">ملفات خدمات البرمجة النصية المؤقتة</string>
+    <string name="settings_cache_apk">حزم التحديث</string>
+    <string name="settings_cache_other">ملفات مؤقتة أخرى</string>
+    <string name="settings_cache_clear_all">مسح كل الذاكرة المؤقتة</string>
     <string name="settings_app_permissions_desc">عرض الأذونات التي يحتاجها التطبيق والغرض منها</string>
     <string name="settings_app_restore_desc">إعادة جميع الإعدادات إلى حالتها بعد التثبيت</string>
     <string name="settings_section_debug_playback">استكشاف مشكلات التشغيل</string>

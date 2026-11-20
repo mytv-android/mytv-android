@@ -66,6 +66,7 @@ import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPla
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerProxyRuleScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsVideoPlayerDecoderRegexScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsBackupScreen
+import com.github.mytv.android.ui.screen.settings.subcategories.SettingsCacheScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsCastPanelScreen
 import com.github.mytv.android.ui.screen.settings.subcategories.SettingsMcpScreen
 import com.github.mytv.android.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
@@ -333,6 +334,9 @@ fun SettingsScreen(
                         SettingsAppScreen(
                             settingsViewModel = settingsViewModel,
                             toPermissionsScreen = { navController.navigateSingleTop(SettingsSubCategories.PERMISSIONS.name) },
+                            toCacheManagementScreen = {
+                                navController.navigateSingleTop(SettingsSubCategories.CACHE_MANAGEMENT.name)
+                            },
                             onCheckUpdate = onCheckUpdate,
                             onReload = onReload,
                             onBackPressed = navigateUpInPane,
@@ -695,6 +699,13 @@ fun SettingsScreen(
 
                 composable(SettingsSubCategories.APP_BACKUP.name) {
                     SettingsBackupScreen(
+                        onBackPressed = navigateUpInPane,
+                    )
+                }
+
+                composable(SettingsSubCategories.CACHE_MANAGEMENT.name) {
+                    SettingsCacheScreen(
+                        onReload = onReload,
                         onBackPressed = navigateUpInPane,
                     )
                 }

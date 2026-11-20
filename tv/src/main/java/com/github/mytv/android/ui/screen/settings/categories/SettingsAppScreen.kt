@@ -34,13 +34,14 @@ import kotlinx.coroutines.launch
 
 /**
  * 应用与系统：开机（自动打开 / 只启动后台服务，二者互斥）、更新（渠道、弹窗提醒）、
- * 存储与权限（清除缓存、缓存位置、权限子页、恢复初始设置）。
+ * 存储与权限（缓存管理、清除缓存、缓存位置、权限子页、恢复初始设置）。
  */
 @Composable
 fun SettingsAppScreen(
     modifier: Modifier = Modifier,
     settingsViewModel: SettingsViewModel = settingsVM,
     toPermissionsScreen: () -> Unit = {},
+    toCacheManagementScreen: () -> Unit = {},
     onCheckUpdate: () -> Unit = {},
     onReload: () -> Unit = {},
     onBackPressed: () -> Unit = {},
@@ -103,6 +104,15 @@ fun SettingsAppScreen(
         }
 
         settingsSection(R.string.settings_section_app_storage, key = "app_storage") {
+            item(key = "app_cache_management") {
+                SettingsListItem(
+                    headlineContent = stringResource(R.string.settings_cache_title),
+                    supportingContent = stringResource(R.string.settings_cache_summary),
+                    onSelect = toCacheManagementScreen,
+                    link = true,
+                )
+            }
+
             item(key = "app_clear_cache") {
                 var totalSize by remember { mutableLongStateOf(0L) }
                 var cacheRefreshKey by remember { mutableLongStateOf(0L) }

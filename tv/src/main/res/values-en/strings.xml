@@ -1235,6 +1235,16 @@
     <string name="settings_section_app_storage">Storage &amp; permissions</string>
     <string name="settings_app_update_channel_desc">Preview gets new features sooner but may be less stable</string>
     <string name="settings_app_clear_cache_desc">Channel logos, previews and other temporary files</string>
+    <string name="settings_cache_title">Cache management</string>
+    <string name="settings_cache_summary">See cache usage by category and clear just one of them</string>
+    <string name="settings_section_cache_usage">Cache usage</string>
+    <string name="settings_cache_image">Channel logos and images</string>
+    <string name="settings_cache_iptv">Subscriptions</string>
+    <string name="settings_cache_epg">EPG</string>
+    <string name="settings_cache_script">Script service temp files</string>
+    <string name="settings_cache_apk">Update packages</string>
+    <string name="settings_cache_other">Other temp files</string>
+    <string name="settings_cache_clear_all">Clear all caches</string>
     <string name="settings_app_permissions_desc">See which permissions the app needs and why</string>
     <string name="settings_app_restore_desc">Return every setting to how it was after install</string>
     <string name="settings_section_debug_playback">Troubleshoot playback</string>

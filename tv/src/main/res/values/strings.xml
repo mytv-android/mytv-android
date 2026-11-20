@@ -1256,6 +1256,16 @@
     <string name="settings_section_app_storage">存储与权限</string>
     <string name="settings_app_update_channel_desc">预览版本更早拿到新功能，也可能不稳定</string>
     <string name="settings_app_clear_cache_desc">台标、预览图等临时文件</string>
+    <string name="settings_cache_title">缓存管理</string>
+    <string name="settings_cache_summary">按类别查看缓存占用，可只清除其中一类</string>
+    <string name="settings_section_cache_usage">缓存占用</string>
+    <string name="settings_cache_image">台标与图片</string>
+    <string name="settings_cache_iptv">订阅源</string>
+    <string name="settings_cache_epg">节目单</string>
+    <string name="settings_cache_script">脚本服务临时文件</string>
+    <string name="settings_cache_apk">更新安装包</string>
+    <string name="settings_cache_other">其它临时文件</string>
+    <string name="settings_cache_clear_all">清除全部缓存</string>
     <string name="settings_app_permissions_desc">查看应用需要的权限和用途</string>
     <string name="settings_app_restore_desc">所有设置回到刚安装时的状态</string>
     <string name="settings_section_debug_playback">排查播放问题</string>

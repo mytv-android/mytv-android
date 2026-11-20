@@ -510,6 +510,7 @@ enum class SettingsSubCategories {
     CAST_PANEL,
     MCP,
     APP_BACKUP,
+    CACHE_MANAGEMENT,
 
     // 原先是一级分类的页面，改版后从分类页里进入
     WEBVIEW_PLAYER,

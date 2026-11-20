@@ -222,6 +222,12 @@ fun rememberSettingsSearchEntries(
         description = stringResource(R.string.settings_app_clear_cache_desc),
     )
     list += SettingsSearchEntry(
+        category = SettingsCategories.APP,
+        title = stringResource(R.string.settings_cache_title),
+        description = stringResource(R.string.settings_cache_summary),
+        subCategory = SettingsSubCategories.CACHE_MANAGEMENT,
+    )
+    list += SettingsSearchEntry(
         category = SettingsCategories.SYNC,
         title = stringResource(R.string.ui_backup_manager),
         description = stringResource(R.string.ui_backup_manager_desc),
