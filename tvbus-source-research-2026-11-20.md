@@ -354,3 +354,110 @@ broker、sopplus 列表 API 401、换 broker 重试无效（见第 6 节）。�
   （`TVCore.setOption` 已留好口，但没有可信的 key 名单，不猜）。
 - 已知体验缺口：`getPlayableData()` 期间没有缓冲指示器（Stalker/JS 那几条老路也一样），
   tvbus 起播最长要等 45 秒，这段时间画面是停的。
+
+---
+
+## 10. 找到一个能用的源（2026-11-20）
+
+前 9 节的结论是"光有地址不够"。补完这一节后结论变成：**地址 + provider 引擎 + 预制鉴权 +
+包名签名伪装，四件套齐了就能播**，而且四件套都已经在公开配置里找到了。
+
+### 10.1 源在哪
+
+| 物料 | 地址 |
+| --- | --- |
+| 频道列表（4744 地址 / 26 分组） | `https://raw.githubusercontent.com/LinWei630718/iptvtw/refs/heads/main/tvbus/yogurtTv.txt` |
+| 配套 live config（DIYP/TVBox 格式） | 同仓库 `tvbus/123.json` 的 `YogurtTv` 条目 |
+| 另一套（小云，11752 地址） | 同仓库 `tvbus/xiaoyun.m3u` + `tvbus/xy.so` |
+| 第三套（台灣直播） | `ppsmin/tv` 的 `config.json`，`so` 在 `onz.345889.xyz`（已 404） |
+
+频道列表的格式**正好是本 App 的 TXT 订阅格式**（`分组,#genre#` + `名称,tvbus://a#tvbus://b` 多线路，
+`TxtIptvParser` 的 `res[1].split("#")` 本来就支持）。按"解出远程 broker"过滤后：
+**1088 个频道 / 5601 个地址 / 26 个分组**（其余是本机 broker 导出，见第 5.3 节）。
+
+### 10.2 活跃 broker
+
+```
+broker.6868a.cc:443      broker.6868b.cc:443      broker.f666666.xyz:443
+broker1.6868a.cc:443     broker1.6868b.cc:443     broker2.6868b.cc:443
+broker1.f666666.xyz:443  broker2.f666666.xyz:443
+```
+
+DNS 可解析、TCP 443 可连。broker 报文本身没走通——`application/vnd.brk` 的二进制体加
+`X-Message-Seed` 的格式还没逆出来，裸 POST 一律被服务端直接断开。
+
+### 10.3 样本（解出后）
+
+| 频道 | `tvbus://` | `sop://` |
+| --- | --- | --- |
+| HOY TV | `tvbus://7ZN7Rv6FkW2uucVq8gfhFpkwKqSTJEt2v1JGuTmSGWn7gHa82f` | `sop://broker.6868a.cc:443/20338` |
+| HOY 資訊台 | `tvbus://6s5LUcBcDf6dcCibfzjpoU4rNjwNYcyESCB6wU6ortRiAoz7PT` | `sop://broker.6868a.cc:443/40008` |
+| Now News | `tvbus://8X2KT5zASrNgJTXe75vFbFJ1jCi5TmhZSagKtkmdDF5MjBXUXW` | `sop://broker.6868a.cc:443/43002` |
+| RTHK TV 31 | `tvbus://7pUtWvkSyfHd52LE7ag8BkDBqUjoDYFk9WRhXwtDVwxgMxbB3G` | `sop://broker.6868a.cc:443/40003` |
+| TVB Plus | `tvbus://8jCU4JsfqXoWBGiUr8Vgpd4XvRMGzF63iC6KMYxDYpbH8i4EnX` | `sop://broker.6868a.cc:443/20098` |
+| TVB 明珠台 | `tvbus://8NLd2KqJ344hKdRuGDAYc83JBWr6yihTGB8GhoswrKDXE3KGA6` | `sop://broker.6868a.cc:443/23111` |
+| TVB 財經體育資訊台 | `tvbus://7ipGd7mpJK97XwSkncvQm9Uz53mmx7y5sWiHzxf3VKd5dbEheT` | `sop://broker.6868a.cc:443/20104` |
+
+### 10.4 播放它还差什么（已全部逆清）
+
+**① provider 引擎，公开 SDK 的播不了。** 公开 SDK 的 `.so` 只有 15 个 JNI 方法；provider 的有 **29 个**
+**[已验证，符号表对比]**，多出来的正是被砍掉的：
+
+```
+setAuthUrl  setUsername  setPassword  setMKBroker  setDomainSuffix
+setSockPath getSockPath  setTCPOnly   setTotalConns  setInboundConns
+setUrl      description  diagnose     err2String    getVersion  getPlayPort
+```
+
+ytv9x 的两个引擎（`tvbus.so` 3,059,312 B / `xy.so` 2,021,768 B）**都是 ELF32 ARM**，
+所以它是"按 `so` 字段下载这一个文件"，不能走 `NativeComponent` 的按 ABI 选包那套。
+
+**② 本机鉴权。** `auth: local://tvbus` + `resp` 是预制响应：
+
+```json
+{"result_code":"0","result":"ok","keys":{"user_id":"0027000005f5c398",
+ "peer_id":"0ec044591d9e1418","session_key":"0a49662f37674af5"}}
+```
+
+FongMi 的做法（`Core.getAuth()`）：`resp` 非空就把鉴权 URL 换成本地服务
+`Server.get().getAddress("/tvbus")`，引擎来取时返回这段 JSON。照做即可：起一个回环 HTTP 服务
+吐 `resp`，再 `setAuthUrl` 指过去，`setUsername`/`setPassword` 传 `name`/`pass`。
+
+**③ 包名/签名伪装——纯 Java 就能过，不需要 root/Xposed。** `pkg: com.svc.vlive.home.ytv9x`
+配的 `sign` 是个**自签名假证书** **[已验证，openssl 解析]**：
+
+```
+subject = C=xyz, ST=zzyy, L=yxyx, O=xyxy, OU=yyxx, CN=xxyy
+notBefore 2019-03-26   notAfter 2119-03-02   serial 2108F284
+```
+
+没有真 App 是用它签的，所以引擎那道签名校验**任何真实 APK 都过不了**——这不是"我们的签名不对"，
+是这道校验本来就只能靠伪装满足。FongMi 的解法（`com.fongmi.hook.Hook`）：
+
+```java
+public class Hook extends PackageManager {
+    public String getPackageName() { return pkgn; }
+    public PackageInfo getPackageInfo(String p, int f) {
+        PackageInfo info = new PackageInfo();
+        info.signatures = new Signature[]{new Signature(sign)};  // sign 是证书 DER
+        return info;
+    }
+    public int checkSignatures(String a, String b) { return SIGNATURE_MATCH; }
+}
+```
+
+再由 `App` 在 hook 非空时让 `getPackageManager()` / `getPackageName()` 返回它。
+我们照搬：一个 `ContextWrapper` 重写这两个方法，把包出来的 Context 传给 `TVCore.init()` 就行。
+
+### 10.5 还差的最后一块：配置怎么进 App
+
+core 是**订阅级**的（一个 `lives` 条目一份），不是频道级。本 App 现在没有 DIYP live-config 这种源类型，
+`IptvSource` 也没有承载 core 的字段。三条路：
+
+| 方案 | 改动 | 代价 |
+| --- | --- | --- |
+| (a) 新增源类型吃 DIYP JSON | `IptvSource` + DB + 解析器 | 最正统，但触发规则 13 的面板与文档同步 |
+| (b) TXT/M3U 里加一行 `#core#{...}` 指令 | 解析器加一个分支 + 按源存 core | 改动最小，`#genre#` 就是现成先例；语法非标准 |
+| (c) 设置里加全局"tvbus 引擎配置" | 设置项 + 读写 | 最省事，但多 provider 时互相覆盖 |
+
+**推荐 (b)**：解析器本来就按行处理，core 按订阅源维度存、换源即换，不碰数据库 schema。
