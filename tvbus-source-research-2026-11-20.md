@@ -1,0 +1,238 @@
+# tvbus 源调研（2026-11-20）
+
+调研目标：搞清 `tvbus://` 源的原理、拿到可用样本、判断接进 mytv-android 的代价。
+本文所有结论分两类标注：**[已验证]**（我在本机跑过代码/二进制）、**[他人实测]**（来自公开仓库的落地记录）。
+
+---
+
+## 0. 一句话结论
+
+tvbus 是 BinStream（binstream.io）的 **P2P 直播协议 + 闭源 native 引擎**。频道地址
+`tvbus://<Base58>` 解开就是 `sop://<broker主机>:<端口>/<频道号>`；客户端靠官方 `libtvcore.so`
+从 broker 拿 peer 列表、按 block 序号向 peer 要 HLS 分片，再在
+`http://127.0.0.1:<playPort>/<chid>/index.m3u8` 起一个**本地 HLS 服务**喂给播放器。
+
+**要接进来必须带官方 .so（4 ABI 合计约 13MB）**；而且网上绝大多数公开 tvbus 列表解出来是
+`sop://127.0.0.1:53812/...` 这种**导出机器自己的本机 broker**，脱离原 App 不可用 —— 这是这次
+调研最关键的结论。
+
+---
+
+## 1. 上游物料
+
+| 仓库 | 说明 |
+| --- | --- |
+| `binstreamio/tvbus.android` | 官方 Android SDK，最后代码推送 2025-02。`tvbus/src/main/jniLibs/<abi>/libtvcore.so` |
+| `binstreamio/tvbus.pc` / `.pc.demo` | 官方 PC SDK（Cygwin `tvbus.exe` + Electron demo，2018 年，v5.5.5） |
+| `L2501/Kodi-SopPlus` | Kodi 移植，带官方频道列表快照 `channels1.json`（97 条） |
+| `FongMi/TV` | `player/extractor/TVBus.java`，最完整的 Java 集成范例 |
+| `buhanzhe/NativeWasmTv` | 独立兼容插件 + 750 条真机实测记录（`tools/regression/TVBUS.md`） |
+
+引擎体积 **[已验证]**：arm64-v8a 2,503,972 / armeabi-v7a 2,021,736 / x86 4,372,248 / x86_64 4,085,768 字节。
+
+Java 侧只有 JNI 桥 `com.tvbus.engine.TVCore`，native 方法共 15 个 **[已验证，从 .so 符号表]**：
+`initialise / init / run / start / start2 / stop / stop2 / quit / setListener / setServPort /
+setPlayPort / setRunningMode / setOption / getVersion / getPlayPort`。
+C++ 类是 `CTVBus` / `CTVBusImpl` + `CMKFetcher`（broker 走 libcurl）。
+
+---
+
+## 2. 地址编码：Base58 + DES **[已验证]**
+
+`tvbus://` 后面那段不是哈希，是可解密的 Base58 文本，明文就是 `sop://` 地址。算法（移植自
+`buhanzhe/NativeWasmTv/app/src/main/java/xiao/bu/tv/TvbusAddress.java`）：
+
+1. Base58 解码（Bitcoin 字母表 `123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz`），
+   前导 `1` 还原成前导 0 字节；
+2. 长度不满足 `(len-4) % 8 == 0` 时**砍掉第 1 字节**；
+3. 依次取出偏移 **2、3、6、8** 四个字节作 seed，每取一个就从缓冲里删掉该字节（后续偏移因此左移）；
+4. 用 seed 四个字节的**十六进制 ASCII 字符、半字节交换**拼出 8 字节 DES key：
+   `key[6]=hex(seed[0])[1], key[7]=hex(seed[0])[0], key[4..5]=seed[1], key[2..3]=seed[2], key[0..1]=seed[3]`；
+5. `DES/ECB/NoPadding` 分 8 字节解密，每块遇 `0x00` 截断，拼接后按 UTF-8 解码；
+6. 明文必须以 `sop://` 开头。
+
+> DES key 只由密文自带的 4 字节推导（有效熵 32 bit，且 key 字节只能是 `0-9a-f` 的 ASCII），
+> **这不是加密，只是防肉眼直读**。所以任何客户端都能离线解出真实 broker。
+
+我用 pycryptodome 复现并跑通了全部 4 个 golden vector **[已验证]**：
+
+| `tvbus://` 地址 | 解出的 `sop://` |
+| --- | --- |
+| `tvbus://4ZACZkKJitMUWJmnmYe7gJb5koaGhv8b1JcvwSoCeT5936qBL14MEVGtaBefW` | `sop://brk7mas2yv.livepocket.app:443/11` |
+| `tvbus://5EJDj97SMeKKB8MWLNTe1AenAPmJp38C72BTkvBvTvxfiBVnGBAnhuEEe8jdj` | `sop://brk7mas2yv.livepocket.app:443/12` |
+| `tvbus://38TRb4vQYyBPj58zv1KcJv99R91XqmVfsdVpqmKkTZHoW8xd1k` | `sop://127.0.0.1:53812/6000` |
+| `tvbus://8NLd2KqJ344hKdRuGDAYc83JBWr6yihTGB8GhoswrKDXE3KGA6` | `sop://broker.6868a.cc:443/23111` |
+
+前两个是官方 demo 自带的测试频道（BBB-H264 / BBB-H265）；后两个与 `NativeWasmTv` 的单测期望值逐字节一致。
+
+---
+
+## 3. 播放链路
+
+集成契约（FongMi `TVBus.java` 与 `NativeWasmTv` 一致）：
+
+```java
+tvcore = new TVCore(soPath).listener(this)   // 先挂 listener，再 init
+          .auth(...).name(...).pass(...).domain(...).broker(...);
+tvcore.serv(0).play(8902).mode(1).init();    // 服务端口 0、播放端口 8902、运行模式 1
+run();                                       // 引擎线程常驻，不等 init 返回
+tvcore.start(url);                           // 或 start(url, accessCode) 播私有频道
+```
+
+回调 JSON（官方 demo 的 `MainActivity.java`）**[已验证]**：
+
+| 回调 | 内容 |
+| --- | --- |
+| `onInited` | `{"tvcore":0}` 就绪 |
+| `onPrepared` | `{"hls":"http://127.0.0.1:8902/<chid>/index.m3u8"}`；有的源给 `{"http":…}`（http-mpegts） |
+| `onInfo` | `{"hls_last_conn":n,"buffer":n,"download_rate":n}`（buffer 百分比 + 下载速率） |
+| `onStop` | `{"errno":-113}` 等 |
+| `onStart` / `onQuit` | 状态 |
+
+本地 HLS 的 URL 模板在二进制里写死了 **[已验证，tvbus.exe 字符串]**：
+`http://127.0.0.1:%d/%lu/index.m3u8`。播放端用普通 ExoPlayer + `TsExtractor`/HLS 即可，
+**不需要任何自定义解协议逻辑**。
+
+引擎侧还暴露一批可选设置（`.so` 符号）**[已验证]**：`setAuthUrl / setUsername / setPassword /
+setDomainSuffix / setMKBroker / setOption(key,value) / setTCPOnly / setKCPOnly / setPPPublic /
+setCacheType / setMKCache / setMKInterface / setMKBWLimit / setMKQCLimit / setMKConnTimeout /
+setInboundConns / setTotalConns / setUserID / setPeerID / setSessionKey / setAccessCode / setSockPath`。
+
+---
+
+## 4. broker 与 P2P 协议（从二进制符号 + Java 中继还原）**[已验证/部分推断]**
+
+**broker 走 HTTP**（`TvbusBroker.java` 是一个逐字节透传的本机中继，不改写身份与签名）：
+
+- `POST <broker>/<chid>` 与 `POST <broker>/v1/new_peer`，`Content-Type: application/vnd.brk`；
+- 请求与响应都带 `X-Message-Seed` 头（消息种子，原样往返）；
+- 端口 443 用 `https://`，其余端口用 `http://`；
+- 诊断端点：`https://diagnose.binstream.live:8443/v1/tvbus` **[二进制字符串]**。
+
+**对等层消息**（`libtvcore-arm64.so` 符号表）**[已验证]**：
+
+```
+speer_msg_get/put_stream_peerslist(_broker)     取/推 peer 列表（可经 broker 中转）
+speer_msg_get/put_stream_header                 流头（编码参数等）
+speer_msg_get/put_block_data                    按 block 序号取/推数据块
+speer_msg_exchange_block_info                   交换可用 block 位图
+speer_msg_sync_time(_broker)                    时间同步（直播定位用）
+speer_msg_get/put_peer_info                     本机信息上报
+speer_new_program / speer_new_resource_header
+save_resource_peers / insert_into_peersList / speer_peersList_expire
+speer_is_private_ip                             NAT/私网判断
+hook_so / hook_sc / hook_broker / hook_as_time_connect   连接状态机
+cdn_feed_seg_req / cdn_feed_segs_dl             P2P 缺 peer 时的 CDN 回源兜底
+ts_send_header / ps_send_header / sply_send_header / shout_send_header   本地 HLS 重封装
+```
+
+即：**直播流被切成带序号的 block，peer 之间按序号互换 block，broker 负责介绍 peer 与中继**
+（没有 peer 时退回 CDN 拉流）。传输支持 TCP 与 KCP（可靠 UDP）两种。
+
+**实测 **[已验证]**：`tvbus.exe`（2018 官方版）对 demo 地址能 `[Inited]: 0 0 0`，但 `start` 之后
+60 秒没有 `[Prepared]`，本地 8902 也没有 m3u8 —— 老引擎与现在的 broker 协议不兼容。
+对 `51.15.38.157:3918` 与 `live.zhaohezuo.top:80` 直接发畸形 POST，服务端都是**直接关闭连接、
+不回 HTTP 响应**，说明 broker 侧有二进制体 + seed 的校验，不是随便就能探活的。
+
+---
+
+## 5. 样本
+
+### 5.1 官方 demo 频道（SDK 里写死的）**[已验证]**
+
+| 频道 | `tvbus://` | 解出 |
+| --- | --- | --- |
+| BBB-H264 | `tvbus://4ZACZkKJitMUWJmnmYe7gJb5koaGhv8b1JcvwSoCeT5936qBL14MEVGtaBefW` | `sop://brk7mas2yv.livepocket.app:443/11` |
+| BBB-H265 | `tvbus://5EJDj97SMeKKB8MWLNTe1AenAPmJp38C72BTkvBvTvxfiBVnGBAnhuEEe8jdj` | `sop://brk7mas2yv.livepocket.app:443/12` |
+
+### 5.2 sopplus.tv 公共频道列表（Kodi 插件快照，97 条，2020-02）**[已验证：750/750、97/97 全部解码成功]**
+
+列表 API：`http://chlist.sopplus.tv/v1/channels`（另有 `/v2/channels`）—— **现在返回 401，需要凭据**。
+快照里 96/97 条都指向同一个 broker `sop://51.15.38.157:3918/<chid>`：
+
+| 频道 | `tvbus://` | 解出 |
+| --- | --- | --- |
+| CBNSTV3 | `tvbus://12SJAy4pepF4LHgaB6EymAeVDFLqahKZNUXHjaB5Yk31R7GLnhW` | `sop://51.15.38.157:3918/3783071` |
+| SKY NEWS HD | `tvbus://12PNdc5ovdf1r4XG9anK5ChwYW7fLViGURvfj1vVKAYAZ8dBUU8` | `sop://51.15.38.157:3918/9578364` |
+| SR-Gametime | `tvbus://1B1KXuuEcktBcBRCfYFfryA4sNJDsQ9NP2jpbmc62e5pFMAnVd` | `sop://51.15.38.157:3918/6890226` |
+| jade（私有） | `tvbus://1xYhmD5kE6bK2j4FyNUhjVjrwmwj6igphfdpmyH9fvfRAjvmWf` | `sop://51.15.38.157:3918/2617156` |
+| pearl（私有） | `tvbus://1PJ3cgTdBx4o4QHH9vgLTLH54zdQYPAdEwjL4Bj8GaQv1LEBff` | `sop://51.15.38.157:3918/4483413` |
+| 凤凰卫视香港台 | `tvbus://12sRsVsHunbSaGra5WoiBZF7d4zhDKovZhVMDxUe2AvDbACg7hF` | `sop://222.186.57.55:3918/1629` |
+
+快照字段：`chid / name / address / startTime / qs / qc / users / trending / from / type`
+（`type=private` 的需要 access code，即 `start -c <code>`）。
+
+### 5.3 流传最广的"港澳 750 条"列表 **[已验证：全部解码]**
+
+`cyh92/live/source/tvbus.txt`、`etag2000/IPTV/tvbus.txt`、`asdjkl6/.../最新易播源.txt` 等：
+
+| 频道 | `tvbus://` | 解出 |
+| --- | --- | --- |
+| 翡翠台 | `tvbus://38TRb4vQYyBPj58zv1KcJv99R91XqmVfsdVpqmKkTZHoW8xd1k` | `sop://127.0.0.1:53812/6000` |
+| 明珠台 | `tvbus://4mTXvojFCB6UAbYp5W4dpi5YSb34uBmwSmr8nVweafEbdwUhWg` | `sop://127.0.0.1:53812/6001` |
+| VIU TV | `tvbus://4JRw27G3S36JhrMtF1VMUspUFYf6MJVpE8sG8RwHwPoC7z9zLY` | `sop://127.0.0.1:53812/6002` |
+| HOY TV76 | `tvbus://2wzXRR6atmfS6pCdb3gKMsQKTNRwPLq9WSZNSnrYuqmuKrSut9` | `sop://127.0.0.1:53812/6007` |
+
+**750 条地址 100% 解成 `sop://127.0.0.1:53812/<chid>`，chid 覆盖 6000–6727 共 538 个**。
+这是某个 provider App 在**导出机器自己的本机 broker（53812）**，地址里根本不含远程 broker。
+也就是说：**这类列表离开原 App 就是死的**，除非自己实现一个等价的 broker 中继去转远端。
+
+另有一批 55 条的列表（`etag2000/IPTV/tvbus.txt`）指向远程 broker
+`sop://live.zhaohezuo.top:80/<chid>`（chid 10/49/175…），这类才是"可移植"的形态。
+
+### 5.4 已知 broker 主机
+
+| 主机 | 来源 / 现状 |
+| --- | --- |
+| `brk7mas2yv.livepocket.app:443` | 官方 demo 当前指向 |
+| `p2p.aliiptv.com` | FongMi 参考 App 的默认 broker |
+| `br4.667788c.cc:80` | NativeWasmTv 从可播源里提取到的远程 broker |
+| `broker.6868a.cc:443` | 已 NXDOMAIN（Google 与 Cloudflare DoH 均返回 status 3） |
+| `chlist.sopplus.tv` | 官方频道列表 API（401） |
+| `diagnose.binstream.live:8443` | 官方诊断端点 |
+| `51.15.38.157:3918` / `222.186.57.55:3918` | 2020 年 sopplus 公开列表 broker |
+
+---
+
+## 6. 现实可行性（别人已经踩过的坑）
+
+以下为 `buhanzhe/NativeWasmTv/tools/regression/TVBUS.md` 的真机记录 **[他人实测，MI 6 / Android 7.1.1]**：
+
+- 用官方公开 SDK 引擎播**从 Super Live App 提取的真源**：8 个里 6 个出画并推进播放时钟
+  （arm64 Release，含东方卫视、凤凰卫视香港台、广东珠江、广东体育、NBA TV、tvN）；
+- 流传的 750 条港澳列表：**每一条都是 `errno=-113, extra_errno=7`**，没有一个出 `onPrepared`；
+- 官方 demo 地址：`-104`；
+- 换 `p2p.aliiptv.com` 或 `br4.667788c.cc` 当 broker 重试：`-104` 或 `-113/100502`；
+  "broker 请求返回 HTTP 200"不等于能播；
+- Super Live App 自带的引擎：全部源 `-120`；
+- 官方 arm32 V0.6.29 在 init 阶段就 `tvcore=-102`。
+
+结论：**tvbus 源现在能不能播，取决于有没有配对的 provider 引擎/broker 组合，光有地址不够。**
+公开 demo 频道当前也播不了（我用 2018 官方 PC 引擎复现了同样的失败）。
+
+---
+
+## 7. 若要接进 mytv-android
+
+1. **地址解析**：Kotlin 移植 Base58+DES（约 60 行：`BigInteger` + `javax.crypto.Cipher`
+   `DES/ECB/NoPadding`，API 23 可用）；`sop://` 明文地址直接透传。顺便在列表导入时
+   识别并标注"本机 broker 源（不可移植）"。
+2. **引擎分发**：仓库已有 `NativeLibraryManager` 的按 ABI 下载/校验模式（见 CLAUDE.md 第 14 条），
+   4 个 `.so` 约 13MB，按需下载、按 ABI 落 `files/tvbus/<abi>/`，参考 NativeWasmTv 的
+   原子替换 + 30 分钟更新检查。
+3. **JNI 桥**：照抄 `com.tvbus.engine.TVCore` 的 15 个 native 方法即可，Java 侧不到 60 行。
+4. **播放**：`onPrepared` 拿到 `http://127.0.0.1:8902/<chid>/index.m3u8` 后走**既有 HLS 路径**；
+   `buffer`/`download_rate` 可以进播放信息条；换台必须 `stop()`、退出必须 `quit()`。
+5. **源描述符**（provider 私有源才需要）：`core.so` + `auth / name / pass / domain / broker /
+   option[{key,values}]`，对应 FongMi live config；`resp` 是鉴权响应URL，`pkg/sign` 身份 hook 明确不支持。
+6. **风险与体验**：闭源二进制、13MB 按 ABI 下载、broker 随时换域名、多数公开列表不可移植、
+   失败只有 `errno` 数字可展示（-104/-113/-120/-102），UI 上要给"引擎未就绪 / 源不可用"的明确反馈。
+
+---
+
+## 附：本机验证脚本
+
+- `tvbus_decode.py`：Base58+DES 解码器，跑通 4 个 golden vector；
+- `batch_decode.py`：批量解码 tvbus 列表并按 broker 分组（750 条 0 失败）；
+- 官方 `tvbus.exe`（tvbus.pc）在 Windows 上可直接跑：`tvbus.exe init 4000 8902`，
+  stdin 输 `start <tvbus://地址>` / `stop` / `quit`，stdout 出现 `[Prepared] <m3u8>` 才算通。
