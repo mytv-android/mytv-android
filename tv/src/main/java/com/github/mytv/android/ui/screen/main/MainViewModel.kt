@@ -43,6 +43,7 @@ import com.github.mytv.android.ui.utils.AppRefreshCoordinator
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.IptvChannelProcessor
 import com.github.mytv.android.ui.utils.IptvSourceLoader
+import com.github.mytv.android.ui.utils.SpStateRegistry
 import com.github.mytv.android.widget.HomeWidgetUpdater
 import java.util.Calendar
 import com.github.mytv.android.R
@@ -58,6 +59,12 @@ class MainViewModel : ViewModel() {
     private var _epgRolloverJob: Job? = null
     private var _autoRefreshJob: Job? = null
     private var lastEpgRefreshDate: String? = null
+
+    /**
+     * 最近一次发起加载的订阅源。播放器进程可能在收藏跨源播放时改写 SP，
+     * 回前台按它判断是否需要换源重载（不等到加载成功才记，失败时也不会每次回前台重来）。
+     */
+    private var loadedSource: IptvSource? = null
 
     private data class EpgLoadResult(
         val epgList: EpgList,
@@ -154,11 +161,27 @@ class MainViewModel : ViewModel() {
     }
 
     /**
+     * 回到前台时对账当前订阅源：收藏跨源播放会由播放器进程改写 SP 中的当前源，
+     * 本进程停在旧源的目录上（源名已变、列表还是旧的），需要按新源重新加载。
+     */
+    fun applySourceIfChanged() {
+        // 还没加载过（启动时 init 正在排队 / 即将发起）就交给 init 自己处理，避免重复取消
+        val previous = loadedSource ?: return
+        // 跨进程写入的通知是异步投递到主线程的，这里先按需对账这两个键再读
+        SpStateRegistry.refreshKeys(
+            setOf(Configs.KEY.IPTV_SOURCE_CURRENT_IDX.name, Configs.KEY.IPTV_SOURCE_LIST.name),
+        )
+        if (Configs.iptvSourceCurrent == previous) return
+        init()
+    }
+
+    /**
      * Internal init called by [AppRefreshCoordinator] for session-start deduplication.
      * Does not cancel existing jobs — the coordinator decides whether to run it.
      */
     internal fun initInternal() {
         val source = Configs.iptvSourceCurrent
+        loadedSource = source
         _uiState.value = MainUiState.Loading(
             context?.getString(R.string.ui_iptv_source_loading) ?: ""
         )
@@ -182,6 +205,7 @@ class MainViewModel : ViewModel() {
         _epgRolloverJob?.cancel()
         _autoRefreshJob?.cancel()
         val source = Configs.iptvSourceCurrent
+        loadedSource = source
         _uiState.value = MainUiState.Loading(
             context?.getString(R.string.ui_iptv_source_loading) ?: ""
         )
@@ -204,6 +228,7 @@ class MainViewModel : ViewModel() {
         _epgRolloverJob?.cancel()
         _autoRefreshJob?.cancel()
         val source = Configs.iptvSourceCurrent
+        loadedSource = source
         _uiState.value = MainUiState.Loading(
             context?.getString(R.string.ui_iptv_source_loading) ?: ""
         )
@@ -242,6 +267,7 @@ class MainViewModel : ViewModel() {
         cacheTime: Long = Configs.iptvSourceCacheTime,
         silent: Boolean = false,
     ) {
+        loadedSource = source
         try {
             flow {
                 emit(

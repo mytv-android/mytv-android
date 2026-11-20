@@ -353,6 +353,7 @@ class MainActivity : AppCompatActivity() {
             startService(it)
         }
         MainViewModel.instance?.checkEpgRollover()
+        MainViewModel.instance?.applySourceIfChanged()
         // 被系统回收后重建时，onCreate 里推迟的启动判断在这里做：框架已在此之前投递完 pending new intents
         if (!startupLaunchEvaluated) {
             startupLaunchEvaluated = true
