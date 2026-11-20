@@ -310,3 +310,39 @@ broker、sopplus 列表 API 401、换 broker 重试无效（见第 6 节）。�
    （预计只有 block 缓冲与本地 HTTP 吐流）再把热路径下沉到 Rust（仓库已有 `rust-core` 先例）。
 4. **长期风险**：BinStream 同时握着两端，协议说改就改；.so 会随上游更新，自研内核只会静默失效。
    这一点要和「省 13MB、免闭源二进制」的收益一起权衡。
+
+---
+
+## 9. 已落地：走 .so 分发（2026-11-20）
+
+最终选了官方 .so 分发，没自研内核。
+
+**资产**：`mytv-android/mytv-lib` Release
+[tvbus-libs-v0.6.51](https://github.com/mytv-android/mytv-lib/releases/tag/tvbus-libs-v0.6.51)，
+四个 ABI 原样转包上游 `binstreamio/tvbus.android` tag `V0.6.51`（libtvcore build 651），
+上传后按字节数与 sha256 回读校验通过。
+
+**代码**：
+
+| 文件 | 作用 |
+| --- | --- |
+| `tv/src/main/java/com/tvbus/engine/Listener.kt` | 回调接口，包名/方法名由 JNI 符号固定，不能改 |
+| `tv/src/main/java/com/tvbus/engine/TVCore.kt` | JNI 桥，只包 .so 实际导出的 12 个方法 |
+| `.../player/tvbus/TvbusAddress.kt` | Base58+DES 解码 + `sop://` 路由校验 |
+| `.../player/tvbus/TvbusEngine.kt` | 进程内单例：确保组件就绪、起播、拿本地播放地址 |
+| `.../player/tvbus/TvbusAddressTest.kt` | 7 个单测，含 4 组 golden vector |
+| `NativeLibraryManager.kt` | 新增 `TVBUS` 组件（`tvbus_libs`，`archiveIntoAbiDirectory`，`autoDownload`） |
+| `VideoPlayerState.kt` | `prepare()` 识别 `tvbus://`/`sop://`，先过引擎再走既有播放路径 |
+
+**验证情况**：
+
+- 解码器：脱离 Gradle 用 Android Studio JBR + kotlin-compiler-embeddable 单独编译运行，
+  4 组 golden vector 全过，真实 750 条港澳列表 750/750 解码成功、broker 分布与 Python 版一致；
+  7 个 JUnit 单测全过。
+- `TvbusEngine`/`TVCore`/`Listener`：按仓库真实 API 签名做桩后单独编译通过（顺带抓出一个
+  `Byte and Int` 的编译错误）。
+- **未验证**：真机起播。当前手里没有一个能播的 tvbus 源（见第 6 节），所以
+  「引擎能否 init、onPrepared 能否给出本地 m3u8、五个内核能否播本地 HLS」都没有设备实测。
+- 未做：多视图/EPG 预览面板的 tvbus 支持（它们绕过 `VideoPlayerState` 直接调
+  `player.prepare`）；provider 私有源的 `auth/name/pass/domain/broker/option` 描述符接入
+  （`TVCore.setOption` 已留好口，但没有可信的 key 名单，不猜）。

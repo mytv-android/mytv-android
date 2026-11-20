@@ -115,6 +115,23 @@ enum class NativeComponent(
         // 版本随 APK 一起升级后旧目录会被清掉，起播时自动补下，别让用户卡在“组件未就绪”
         autoDownload = true,
     ),
+    TVBUS(
+        displayName = "TVBus P2P引擎",
+        version = "0.6.51",
+        dirName = "tvbus_libs",
+        soFiles = listOf("libtvcore.so"),
+        sha256ByAbi = mapOf(
+            "arm64-v8a" to "86fe98ce3dbfb55cad580cbf5d987452c7a2abca54a470347d24a4135f6e3fcb",
+            "armeabi-v7a" to "3029fa374b02ae3fb4d44eb8fe975bf864934175537b4c7848da6b61d8db2c5f",
+            "x86" to "07d29ca2494b3633072c334e41472a276145b59981378eca343311175bda0f45",
+            "x86_64" to "fb0ec102512ffcfe4e5e9acea472a950643222d542d2ae2ffd5f0e3700ebbc84",
+        ),
+        urlPrefix = "tvbus-libs",
+        // 线上包根目录直放 libtvcore.so（没有 <abi>/ 前缀），解包时直接落进 ABI 目录
+        archiveIntoAbiDirectory = true,
+        // 上游 binstreamio/tvbus.android tag V0.6.51（libtvcore build 651）四 ABI 原样转包
+        autoDownload = true,
+    ),
     ONNX_RUNTIME_AI(
         displayName = "AI Lite ONNX运行库",
         version = "1.20.0-0.13.0",
