@@ -49,6 +49,15 @@ data class ChannelLine(
      * 分组级参数 EXOBM：Media3 起播缓冲（毫秒），仅对当前频道生效，不写入全局设置
      */
     val exoStartBufferMs: Int? = null,
+
+    /**
+     * tvbus 源的 provider 配置（订阅里 `#core#` 指令行的 JSON 原文）：
+     * 引擎地址、预制鉴权响应、包名与签名伪装。普通源为 null。
+     *
+     * 只在内存里跟着线路走、不落库：`channel_lines` 表只写不读（见 LibraryMappers），
+     * 播放永远用新解析出来的线路，重启后由下次刷新重新带上。
+     */
+    val tvbusCore: String? = null,
     var proceedUrl: String? = null,
 ) {
     val playableUrl:String
@@ -68,7 +77,7 @@ data class ChannelLine(
             && licenseType == other.licenseType && licenseKey == other.licenseKey
             && playbackType == other.playbackType && playbackFormat == other.playbackFormat
             && hosts == other.hosts && stalkerNeedsCreateLink == other.stalkerNeedsCreateLink
-            && stalkerStreamId == other.stalkerStreamId
+            && stalkerStreamId == other.stalkerStreamId && tvbusCore == other.tvbusCore
     }
 
     override fun hashCode(): Int {
@@ -88,6 +97,7 @@ data class ChannelLine(
         result = 31 * result + hosts.hashCode()
         result = 31 * result + (stalkerNeedsCreateLink?.hashCode() ?: 0)
         result = 31 * result + (stalkerStreamId?.hashCode() ?: 0)
+        result = 31 * result + (tvbusCore?.hashCode() ?: 0)
         return result
     }
 

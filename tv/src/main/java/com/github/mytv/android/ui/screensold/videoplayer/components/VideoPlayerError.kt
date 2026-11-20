@@ -227,7 +227,7 @@ internal fun getErrorCodeDesc(error: String): String? {
         "IJK_ERROR_NOT_VALID_FOR_PROGRESSIVE_PLAYBACK" -> "该视频不支持渐进式播放，请检查视频源。"
         "IJK_ERROR_UNKNOWN" -> "未知错误，请稍后再试。"
         "VLC_ERROR_ENCOUNTERED_ERROR" -> "VLC 播放器报错，请查看上方详情。"
-        // 未登记的错误码不重复展示：10086–10098 这批的 errorCodeName 本身就是可读消息，
+        // 未登记的错误码不重复展示：10086–10099 这批的 errorCodeName 本身就是可读消息，
         // 错误码行已经显示过一遍，再回一条只会得到同样的文本。
         else -> null
     }

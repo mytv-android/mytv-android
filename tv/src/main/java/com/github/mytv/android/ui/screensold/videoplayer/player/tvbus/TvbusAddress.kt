@@ -70,7 +70,7 @@ object TvbusAddress {
             throw TvbusAddressException("地址不是合法的 sop:// 寻址串", e)
         }
         if (!"sop".equals(uri.scheme, ignoreCase = true) || uri.host.isNullOrEmpty() ||
-            uri.rawUserInfo != null || uri.fragment != null || uri.port > 65535
+            uri.rawUserInfo != null || uri.fragment != null
         ) {
             throw TvbusAddressException("地址缺少 broker 主机")
         }

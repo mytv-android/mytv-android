@@ -12,9 +12,10 @@ tvbus 是 BinStream（binstream.io）的 **P2P 直播协议 + 闭源 native 引�
 从 broker 拿 peer 列表、按 block 序号向 peer 要 HLS 分片，再在
 `http://127.0.0.1:<playPort>/<chid>/index.m3u8` 起一个**本地 HLS 服务**喂给播放器。
 
-**要接进来必须带官方 .so（4 ABI 合计约 13MB）**；而且网上绝大多数公开 tvbus 列表解出来是
-`sop://127.0.0.1:53812/...` 这种**导出机器自己的本机 broker**，脱离原 App 不可用 —— 这是这次
-调研最关键的结论。
+**要接进来必须带官方 .so（4 ABI 合计约 13MB）**。网上绝大多数公开 tvbus 列表解出来是
+`sop://127.0.0.1:53812/...` 这种**导出机器自己的本机 broker**，脱离原 App 不可用 —— 但第 10 节
+找到了 1088 个频道走远程 broker 的可用列表，配齐「provider 引擎 + 预制鉴权 + 包名签名伪装」
+（第 10.4 节）就能播，配置入口用订阅里的 `#core#` 指令行（第 10.5 节）。
 
 ---
 
@@ -327,10 +328,16 @@ broker、sopplus 列表 API 401、换 broker 重试无效（见第 6 节）。�
 | 文件 | 作用 |
 | --- | --- |
 | `tv/src/main/java/com/tvbus/engine/Listener.kt` | 回调接口，包名/方法名由 JNI 符号固定，不能改 |
-| `tv/src/main/java/com/tvbus/engine/TVCore.kt` | JNI 桥，只包 .so 实际导出的 12 个方法 |
+| `tv/src/main/java/com/tvbus/engine/TVCore.kt` | JNI 桥，公开 SDK 的 12 个方法 + provider 引擎才有的 5 个 setter |
 | `.../player/tvbus/TvbusAddress.kt` | Base58+DES 解码 + `sop://` 路由校验 |
 | `.../player/tvbus/TvbusEngine.kt` | 进程内单例：确保组件就绪、起播、拿本地播放地址 |
+| `.../player/tvbus/TvbusCore.kt` | provider 配置（`#core#` JSON）解析 |
+| `.../player/tvbus/TvbusEngineStore.kt` | provider 引擎按 URL 下载缓存 |
+| `.../player/tvbus/TvbusAuthServer.kt` | 回环鉴权服务，吐预制 `resp` |
+| `.../player/tvbus/TvbusIdentity.kt` | 包名/签名伪装 |
 | `.../player/tvbus/TvbusAddressTest.kt` | 7 个单测，含 4 组 golden vector |
+| `.../player/tvbus/TvbusCoreTest.kt` | 5 个单测，真实 provider 配置 |
+| `.../parser/TxtIptvParserTvbusCoreTest.kt`、`M3uIptvParserTvbusCoreTest.kt` | `#core#` 端到端，12 条 |
 | `NativeLibraryManager.kt` | 新增 `TVBUS` 组件（`tvbus_libs`，`archiveIntoAbiDirectory`，`autoDownload`） |
 | `VideoPlayer.kt` `getPlayableData()` | 起播前解地址的总漏斗里加 tvbus 分支，五个内核共用 |
 
@@ -345,15 +352,17 @@ broker、sopplus 列表 API 401、换 broker 重试无效（见第 6 节）。�
 
 - 解码器：脱离 Gradle 用 Android Studio JBR + kotlin-compiler-embeddable 单独编译运行，
   4 组 golden vector 全过，真实 750 条港澳列表 750/750 解码成功、broker 分布与 Python 版一致；
-  7 个 JUnit 单测全过。
+  `TvbusAddressTest` 7 个 JUnit 单测全过。
 - `TvbusEngine`/`TVCore`/`Listener`：按仓库真实 API 签名做桩后单独编译通过（顺带抓出一个
   `Byte and Int` 的编译错误）。
-- **未验证**：真机起播。当前手里没有一个能播的 tvbus 源（见第 6 节），所以
-  「引擎能否 init、onPrepared 能否给出本地 m3u8、五个内核能否播本地 HLS」都没有设备实测。
-- 未做：provider 私有源的 `auth/name/pass/domain/broker/option` 描述符接入
-  （`TVCore.setOption` 已留好口，但没有可信的 key 名单，不猜）。
+- `#core#` 链路：`TvbusCoreTest` 5 条 + 两个解析器 12 条，见第 10.5 节。
+- **未验证**：真机起播。第 10 节找到了能播的源（1088 频道 / 26 分组 / 8 个活跃 broker），
+  但「引擎能否 init、`onPrepared` 能否给出本地 m3u8、五个内核能否播本地 HLS」仍然没有设备实测。
+- 未验证：引擎自带的 libcurl 是否读 App 的代理设置（`Configs.proxy` 对 tvbus 源可能无效）。
 - 已知体验缺口：`getPlayableData()` 期间没有缓冲指示器（Stalker/JS 那几条老路也一样），
   tvbus 起播最长要等 45 秒，这段时间画面是停的。
+- 已知限制：一个进程只持有一个引擎实例（本地 HLS 服务占着 8902）。换一个 provider 的引擎
+  只能重启应用，`ensureReady` 会直接抛错说明这件事（上游 FongMi 是 `System.exit(0)`）。
 
 ---
 
@@ -449,15 +458,82 @@ public class Hook extends PackageManager {
 再由 `App` 在 hook 非空时让 `getPackageManager()` / `getPackageName()` 返回它。
 我们照搬：一个 `ContextWrapper` 重写这两个方法，把包出来的 Context 传给 `TVCore.init()` 就行。
 
-### 10.5 还差的最后一块：配置怎么进 App
+**④ JNI 签名必须反汇编核，不能照着方法名猜。** 猜错不是抛 `UnsatisfiedLinkError`，是**直接崩**
+（参数个数对不上时 native 会读到栈上别的数据）。所以把 provider 的 `tvbus.so`
+（3,059,312 B，ELF32 ARM）下回来，用 capstone 按 Thumb 解，按 AAPCS 数入口栈参数
+（`push {8}` + `sub sp,#0x10` 之后读 `[sp,#0x30]` = 入口栈上第一个参数）：
 
-core 是**订阅级**的（一个 `lives` 条目一份），不是频道级。本 App 现在没有 DIYP live-config 这种源类型，
-`IptvSource` 也没有承载 core 的字段。三条路：
+| 符号 | 入口栈读 | 结论签名 |
+| --- | --- | --- |
+| `setAuthUrl` / `setMKBroker` / `setUsername` / `setPassword` / `setDomainSuffix` | 1 个（`[sp,#0x30]`） | `(jlong, String) -> void` |
+| `setOption` | 2 个（`[sp,#0x48]`、`[sp,#0x4c]`） | `(jlong, String, String) -> void` |
+| `setServPort` / `setPlayPort` | 1 个 16 位 | `(jlong, int) -> void` |
+| `setRunningMode` | 1 个 32 位 | `(jlong, int) -> void` |
+| `setListener` | 1 个（`[sp,#0x10]`） | `(jlong, Object) -> void` |
+| `start` | 1 个 | `(jlong, String) -> void` |
+| `start2` | 2 个 | `(jlong, String, String) -> void` |
+| `run` / `stop` / `quit` | 0 个（`mov r0,r2` 尾调内部函数） | `(jlong) -> int/void` |
+| `init` | **0 个** | provider 引擎是 `(jlong) -> int`，**不吃 Context** |
+
+最后一条是个坑：公开 SDK 的 `init` 吃 4 个参数（带 Context，demo 就那么调），provider 引擎的
+只吃 3 个。多传的这个参数被 callee 忽略，两套引擎可以共用同一个 Kotlin 声明
+`init(handle: Long, context: Context)`——所以照公开 SDK 的写法声明是安全的，
+反过来说"provider 引擎不需要 Context"并不要求我们改声明。
+
+顺带确认了两件事：公开 SDK 0.6.51 四个 ABI 的 sha256 与 `NativeLibraryManager.kt` 里记录的一致，
+符号表只有 15 个 native 方法，那 5 个 setter 在它里面确实不存在——所以 `applyConfig` 必须逐个 try；
+provider 引擎那 29 个符号里，我们没有声明的那 12 个（`stop2`/`getVersion`/`getPlayPort`/
+`description`/`diagnose`/`err2String`/`setSockPath`/`getSockPath`/`setTCPOnly`/
+`setTotalConns`/`setInboundConns`/`setUrl`）目前都没有调用场景，不为了"包全"而猜签名。
+
+### 10.5 配置怎么进 App：已落地 `#core#` 指令行（2026-11-20）
+
+core 是**订阅级**的（一个 `lives` 条目一份），不是频道级。本 App 没有 DIYP live-config 这种源类型，
+`IptvSource` 也没有承载 core 的字段。三条路里选了 **(b)**：
 
 | 方案 | 改动 | 代价 |
 | --- | --- | --- |
 | (a) 新增源类型吃 DIYP JSON | `IptvSource` + DB + 解析器 | 最正统，但触发规则 13 的面板与文档同步 |
-| (b) TXT/M3U 里加一行 `#core#{...}` 指令 | 解析器加一个分支 + 按源存 core | 改动最小，`#genre#` 就是现成先例；语法非标准 |
+| **(b) TXT/M3U 里加一行 `#core#{...}` 指令** | 解析器加一个分支 | **改动最小，`#genre#` 就是现成先例；语法非标准** |
 | (c) 设置里加全局"tvbus 引擎配置" | 设置项 + 读写 | 最省事，但多 provider 时互相覆盖 |
 
-**推荐 (b)**：解析器本来就按行处理，core 按订阅源维度存、换源即换，不碰数据库 schema。
+用法——把 live config 里 `core` 段的 JSON 原样抄成一行，放在频道行之前：
+
+```
+#core#{"so":"https://.../tvbus.so","auth":"local://tvbus","resp":"{...}","name":"123","pass":"345","pkg":"com.svc.vlive.home.ytv9x","sign":"308203...","broker":"https://br.example:443","domain":"sopplus.tv"}
+央视,#genre#
+HOY TV,tvbus://7ZN7Rv6FkW2uucVq8gfhFpkwKqSTJEt2v1JGuTmSGWn7gHa82f
+```
+
+**为什么整行收下**：`resp` 里是嵌套 JSON，带逗号、冒号和 `#`。按频道行拆（`split(",")`）或按
+`#` 拆都会把它切碎，所以两个解析器都在**按行拆分之前**单独接住这一行。
+
+**落地文件**：
+
+| 文件 | 作用 |
+| --- | --- |
+| `.../player/tvbus/TvbusCore.kt` | `core` 段的 JSON → data class；`option[{key,values[]}]` 展开成平铺键值对 |
+| `.../player/tvbus/TvbusEngineStore.kt` | provider 引擎按 URL 哈希下载缓存（不是 `NativeComponent` 那套按 ABI 选包，ytv9x 只有 ELF32 ARM 一个文件，也没有可信 sha256 可校验） |
+| `.../player/tvbus/TvbusAuthServer.kt` | 只绑 127.0.0.1 的最小回环 HTTP，把 `resp` 原样吐给引擎（这段 JSON 带 session_key，不能暴露到局域网） |
+| `.../player/tvbus/TvbusIdentity.kt` | `ContextWrapper` + 假 `PackageManager`：`getPackageName`/`getPackageInfo`/`checkSignatures` 给假值，其余 ~85 个成员转真实现 |
+| `IptvParser.kt` / `TxtIptvParser.kt` / `M3uIptvParser.kt` | `ChannelItem.tvbusCore` → `ChannelLine.tvbusCore` |
+| `ChannelLine.kt` | 新增 `tvbusCore: String?`，进 `equals`/`hashCode` |
+
+**不落库**：`channel_lines` 表只写不读（`LibraryMappers` 只有 domain→entity 一个方向），
+播放永远用新解析出来的线路，所以 core 跟着线路在内存里走就行，**不需要数据库迁移**；
+重启后由下次刷新重新带上。
+
+**一个踩过的坑**：M3U 解析器在每条 `#EXTINF` 之前会把 `addedChannel` 重置成空 `ChannelItem`
+（`acceptNewConfig` 那套），第一版没在那里带上 `tvbusCore`，结果只有 `#core#` 后面第一条频道
+拿得到配置。`TxtIptvParserTvbusCoreTest` / `M3uIptvParserTvbusCoreTest` 的
+"channelsBeforeCoreLineKeepNull" 和 "coreLineAppliesToFollowingChannels" 两条就是钉这个的。
+
+**验证情况**：`TvbusCore.parse` 5 条（真实 YogurtTv 配置、option 展开、空字段、坏 JSON、
+身份判据）、两个解析器各 7/5 条（含"配置到达 `ChannelLine`"的端到端）、`TvbusAddress` 7 条，
+全部在 Android Studio JBR + kotlin-compiler-embeddable 下脱离 Gradle 跑过。
+`M3uIptvParserTest` 有 2 条**在改动之前就是红的**（`Host=` 行的期望与实现不一致，
+与 tvbus 无关，已用 `git show HEAD:` 版本对照确认）。
+
+**仍未验证**：真机起播（引擎能否 init、`onPrepared` 能否给出本地 m3u8、五个内核能否播本地 HLS）。
+另有一个未验证的疑点：引擎自带的 libcurl 大几率不读 App 的代理设置，
+`Configs.proxy` 对 tvbus 源可能无效。

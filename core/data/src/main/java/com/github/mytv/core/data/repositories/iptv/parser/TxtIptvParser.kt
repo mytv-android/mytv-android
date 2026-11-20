@@ -22,8 +22,16 @@ class TxtIptvParser : IptvParser {
             var groupName: String? = null
             var groupConfig: Map<String, String> = emptyMap()
             var categoryConfig: Map<String, String> = emptyMap()
+            // tvbus 源的 provider 配置，写在 `#core#{...}` 行里，对其后所有频道生效
+            var tvbusCore: String? = null
             lines.forEach { line ->
                 if (line.isBlank()) return@forEach
+
+                // tvbus provider 配置（JSON 里可能带逗号和 #，必须整行收下，不能按频道行拆）
+                if (line.trimStart().startsWith("#core#")) {
+                    tvbusCore = line.trimStart().substringAfter("#core#").trim().ifEmpty { null }
+                    return@forEach
+                }
 
                 // 一级分组声明（如 央视,#group#），非频道行；行尾参数作为其下各二级分组的兜底
                 if (line.contains("#group#")) {
@@ -65,10 +73,11 @@ class TxtIptvParser : IptvParser {
                                 name = res[0].trim(),
                                 groupName = groupName ?: "其他",
                                 groupConfig = groupConfig,
-                                url = url.trim().removePrefix("webview://"), 
+                                url = url.trim().removePrefix("webview://"),
                                 hybridType = IptvParser.ChannelItem.HybridType.WebView,
                                 hosts = combinedHosts,
-                            ) 
+                                tvbusCore = tvbusCore,
+                            )
                         } else if (url.startsWith("video://")) {
                             IptvParser.ChannelItem(
                                 name = res[0].trim(),
@@ -77,6 +86,7 @@ class TxtIptvParser : IptvParser {
                                 url = url.trim().removePrefix("video://"),
                                 hybridType = IptvParser.ChannelItem.HybridType.WebViewVideo,
                                 hosts = combinedHosts,
+                                tvbusCore = tvbusCore,
                             )
                         }else if (url.startsWith("javascript://")) {
                             IptvParser.ChannelItem(
@@ -86,6 +96,7 @@ class TxtIptvParser : IptvParser {
                                 url = url.trim().removePrefix("javascript://"),
                                 hybridType = IptvParser.ChannelItem.HybridType.JavaScript,
                                 hosts = combinedHosts,
+                                tvbusCore = tvbusCore,
                             )
                         }else{
                             IptvParser.ChannelItem(
@@ -94,6 +105,7 @@ class TxtIptvParser : IptvParser {
                                 groupConfig = groupConfig,
                                 url = url.trim(),
                                 hosts = combinedHosts,
+                                tvbusCore = tvbusCore,
                             )
                         }
                     })

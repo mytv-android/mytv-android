@@ -41,6 +41,7 @@ import com.github.mytv.core.data.utils.JSEngine
 import com.github.mytv.core.data.utils.Globals
 import com.github.mytv.android.ui.screensold.videoplayer.player.tvbus.TVBUS_ERROR_CODE
 import com.github.mytv.android.ui.screensold.videoplayer.player.tvbus.TvbusAddress
+import com.github.mytv.android.ui.screensold.videoplayer.player.tvbus.TvbusCore
 import com.github.mytv.android.ui.screensold.videoplayer.player.tvbus.TvbusEngine
 import com.github.mytv.core.util.utils.humanizeAudioChannels
 import com.github.mytv.core.util.utils.humanizeBitrate
@@ -638,12 +639,18 @@ abstract class VideoPlayer(
             // tvbus:// / sop://：P2P 引擎起播后给一个本地 HLS 地址，五个内核都能直接吃。
             // 切回普通源时把引擎当前频道收掉，别让 P2P 在后台白拉。
             if (TvbusAddress.matches(uri)) {
-                if (!TvbusEngine.ensureReady()) {
+                val config = TvbusCore.parse(line.tvbusCore)
+                if (line.tvbusCore != null && config == null) {
+                    // 订阅带了 #core# 但解析不出来：多半是 JSON 被截断，明说比闷头用公开引擎好
+                    triggerError(PlaybackException("TVBus 配置解析失败", TVBUS_ERROR_CODE))
+                    return null
+                }
+                if (!TvbusEngine.ensureReady(config)) {
                     triggerError(PlaybackException("TVBus 引擎未就绪", TVBUS_ERROR_CODE))
                     return null
                 }
                 return try {
-                    val playbackUrl = TvbusEngine.play(uri)
+                    val playbackUrl = TvbusEngine.play(uri, config)
                     logger.i("tvbus 起播成功: $playbackUrl")
                     ExtractedPlayData(url = playbackUrl, headers = headers)
                 } catch (e: CancellationException) {

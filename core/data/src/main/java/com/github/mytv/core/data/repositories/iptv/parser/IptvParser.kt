@@ -105,6 +105,12 @@ interface IptvParser {
          * 与 DRM 的 [licenseKey] 分开，避免门户频道被误判为受 DRM 保护。
          */
         val stalkerStreamId: String? = null,
+
+        /**
+         * tvbus 源的 provider 配置（订阅里 `#core#` 指令行的 JSON 原文），普通源为 null。
+         * 见 [com.github.mytv.core.data.entities.channel.ChannelLine.tvbusCore]。
+         */
+        val tvbusCore: String? = null,
     ) {
         companion object {
             private fun List<ChannelItem>.toChannelList(groupNum: Int = 0): ChannelList {
@@ -141,6 +147,7 @@ interface IptvParser {
                                             playbackFormat = it.playbackFormat,
                                             stalkerNeedsCreateLink = it.stalkerNeedsCreateLink,
                                             stalkerStreamId = it.stalkerStreamId,
+                                            tvbusCore = it.tvbusCore,
                                             proceedUrl = null,
                                         )
                                     }

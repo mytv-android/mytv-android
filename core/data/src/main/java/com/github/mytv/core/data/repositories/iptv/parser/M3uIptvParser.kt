@@ -43,6 +43,8 @@ class M3uIptvParser : IptvParser {
             // 解析完成后统一回填到该分组的所有频道上。
             val groupConfigs = mutableMapOf<String, MutableMap<String, String>>()
             var acceptNewConfig = true
+            // tvbus provider 配置，`#core#` 指令行的 JSON 原文，对其后所有频道生效
+            var tvbusCore: String? = null
             lines.forEach { line ->
                 if (line.isBlank()) return@forEach
                 if (line.startsWith("#EXTKU9OPT")) {
@@ -76,6 +78,8 @@ class M3uIptvParser : IptvParser {
                         httpCookie = null,
                         playbackType = null,
                         playbackFormat = null,
+                        // 重置只清频道自身属性，tvbus 配置要跨频道带着走
+                        tvbusCore = tvbusCore,
                     )
                     acceptNewConfig = true
                 }
@@ -230,6 +234,11 @@ class M3uIptvParser : IptvParser {
                             } else null
                         }.toMap()
                         addedChannel = addedChannel.copy(hosts = host + globalHosts)
+                    }
+                    // tvbus provider 配置（JSON 里可能带逗号和 #，整行收下，不按频道行拆）
+                    else if (line.startsWith("#core#")) {
+                        tvbusCore = line.substringAfter("#core#").trim().ifEmpty { null }
+                        addedChannel = addedChannel.copy(tvbusCore = tvbusCore)
                     }
                     else if (line.startsWith("#") || line.startsWith("//")) {
                         return@forEach
