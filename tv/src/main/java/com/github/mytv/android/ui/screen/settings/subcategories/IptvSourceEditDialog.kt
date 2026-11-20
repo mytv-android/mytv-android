@@ -45,6 +45,7 @@ fun IptvSourceEditDialog(
     var format by remember { mutableStateOf(initial.format ?: "m3u_plus") }
     var mac by remember { mutableStateOf(initial.mac ?: "") }
     var httpUserAgent by remember { mutableStateOf(initial.httpUserAgent ?: "") }
+    var httpHeaders by remember { mutableStateOf(initial.httpHeaders ?: "") }
     var httpProxy by remember { mutableStateOf(initial.httpProxy ?: "") }
     var epg by remember { mutableStateOf(initial.epg ?: "") }
     var autoRefresh by remember { mutableStateOf(initial.autoRefresh.takeIf { it > 0 }?.toString() ?: "") }
@@ -90,6 +91,7 @@ fun IptvSourceEditDialog(
                         format = format,
                         mac = StalkerPortalClient.normalizeMac(mac) ?: mac.trim().ifBlank { null },
                         httpUserAgent = httpUserAgent.trim().ifBlank { null },
+                        httpHeaders = httpHeaders.trim().ifBlank { null },
                         httpProxy = httpProxy.trim().ifBlank { null },
                         epg = epg.trim().ifBlank { null },
                         autoRefresh = autoRefresh.trim().toIntOrNull()?.takeIf { it > 0 } ?: 0,
@@ -209,6 +211,15 @@ fun IptvSourceEditDialog(
             value = httpUserAgent,
             onValueChange = { httpUserAgent = it },
             label = stringResource(R.string.ui_iptv_source_user_agent),
+        )
+        SettingsTextField(
+            value = httpHeaders,
+            onValueChange = { httpHeaders = it },
+            label = stringResource(R.string.ui_iptv_source_custom_headers),
+            supportingText = stringResource(R.string.ui_iptv_source_custom_headers_hint),
+            placeholder = "{\"Referer\":\"https://a.com\",\"Cookie\":\"k=v\"}",
+            singleLine = false,
+            monospace = true,
         )
         SettingsTextField(
             value = httpProxy,

@@ -74,10 +74,21 @@ class IptvRepository(
         log.d("开始解析订阅源（${source.name}）...")
         val epgList = measureTimedValue {
             val list = parser.parse(raw)
+            val sourceHeaders = source.resolvedHeaders()
             val processedList = list.map { item ->
                 var newItem = item
-                if (newItem.httpUserAgent.isNullOrBlank() && !source.httpUserAgent.isNullOrBlank()) {
-                    newItem = newItem.copy(httpUserAgent = source.httpUserAgent)
+                // 源级自定义请求头补齐频道缺项：频道/线路自己声明过的优先
+                if (sourceHeaders.isNotEmpty()) {
+                    newItem = newItem.copy(
+                        httpUserAgent = newItem.httpUserAgent?.takeIf { it.isNotBlank() }
+                            ?: sourceHeaders["User-Agent"]?.takeIf { it.isNotBlank() },
+                        httpReferrer = newItem.httpReferrer?.takeIf { it.isNotBlank() }
+                            ?: sourceHeaders["Referer"]?.takeIf { it.isNotBlank() },
+                        httpOrigin = newItem.httpOrigin?.takeIf { it.isNotBlank() }
+                            ?: sourceHeaders["Origin"]?.takeIf { it.isNotBlank() },
+                        httpCookie = newItem.httpCookie?.takeIf { it.isNotBlank() }
+                            ?: sourceHeaders["Cookie"]?.takeIf { it.isNotBlank() },
+                    )
                 }
                 if (source.sourceType == 3) {
                     val session = rawRepository.stalkerSession
@@ -293,6 +304,29 @@ class IptvRepository(
     }
 }
 
+/**
+ * 解析源级自定义请求头 JSON，如 {"User-Agent":"x","Referer":"y"}；
+ * 非法 JSON 与空键空值忽略。与分组级参数 HEADERS 同格式。
+ */
+internal fun parseSourceHeaders(text: String?): Map<String, String> {
+    val content = text?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyMap()
+    return runCatching { Globals.json.decodeFromString<Map<String, String>>(content) }
+        .getOrElse { emptyMap() }
+        .filterKeys { it.isNotBlank() }
+        .filterValues { it.isNotBlank() }
+}
+
+/**
+ * 源级最终请求头：自定义请求头叠加专用 UA 字段（UA 字段优先）。
+ * 既用于拉取该源，也用于给源下频道补缺请求头。
+ */
+internal fun IptvSource.resolvedHeaders(): Map<String, String> {
+    val map = LinkedHashMap<String, String>()
+    map.putAll(parseSourceHeaders(httpHeaders))
+    httpUserAgent?.takeIf { it.isNotBlank() }?.let { map["User-Agent"] = it }
+    return map
+}
+
 private class IptvRawRepository(
     private val source: IptvSource,
     ioDispatcher: CoroutineDispatcher,
@@ -363,10 +397,13 @@ private class IptvRawRepository(
                     // FTP/SMB/WebDAV 等网络协议源（代理仅 WebDAV 生效）
                     networkEndpoint != null -> networkEndpoint.fetchRawText(source, proxyUri)
                     source.sourceType == 2 -> fetchXtreamRaw(xtreamEndpoint!!, source, proxyUri)
-                    else -> url.request(Globals.context, { builder ->
-                        source.httpUserAgent?.let { builder.addHeader("User-Agent", it) }
-                        builder
-                    }, proxyUri) { responseBody -> readBodyText(responseBody, url) } ?: ""
+                    else -> {
+                        val headers = source.resolvedHeaders()
+                        url.request(Globals.context, { builder ->
+                            headers.forEach { (key, value) -> builder.header(key, value) }
+                            builder
+                        }, proxyUri) { responseBody -> readBodyText(responseBody, url) } ?: ""
+                    }
                 }
                 body
             } catch (ex: kotlinx.coroutines.CancellationException) {
@@ -465,7 +502,7 @@ private suspend fun fetchXtreamFromPlayerApi(
     var allowedOutputFormats = emptyList<String>()
     val accountValid = listOf("", "&action=get_account_info", "&action=get_profile").any { action ->
         runCatching {
-            val obj = xtreamHttpGet(apiBase + action, proxyUri, userAgent).let {
+            val obj = xtreamHttpGet(apiBase + action, proxyUri, userAgent, source).let {
                 Globals.json.parseToJsonElement(it)
             }.jsonObject
             if (obj["user_info"] !is JsonObject) return@runCatching false
@@ -482,10 +519,10 @@ private suspend fun fetchXtreamFromPlayerApi(
     if (!accountValid) throw IllegalStateException("player_api账号验证失败")
 
     val categoryNames = runCatching {
-        parseXtreamCategories(xtreamHttpGet("$apiBase&action=get_live_categories", proxyUri, userAgent))
+        parseXtreamCategories(xtreamHttpGet("$apiBase&action=get_live_categories", proxyUri, userAgent, source))
     }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyMap())
 
-    val streamsBody = xtreamHttpGet("$apiBase&action=get_live_streams", proxyUri, userAgent)
+    val streamsBody = xtreamHttpGet("$apiBase&action=get_live_streams", proxyUri, userAgent, source)
     val m3u = buildXtreamLiveM3u(
         endpoint,
         streamsBody,
@@ -504,13 +541,14 @@ private suspend fun fetchXtreamFromGetPhp(endpoint: XtreamEndpoint, source: Iptv
     val url = "${endpoint.baseUrl}/get.php?username=${xtreamQuery(endpoint.userName)}&password=${xtreamQuery(endpoint.password)}" +
         if (source.format.isNullOrBlank()) "" else "&type=${source.format}"
     val userAgent = source.httpUserAgent?.takeIf { it.isNotBlank() } ?: XTREAM_CLIENT_USER_AGENT
-    return xtreamHttpGet(url, proxyUri, userAgent)
+    return xtreamHttpGet(url, proxyUri, userAgent, source)
 }
 
-private suspend fun xtreamHttpGet(url: String, proxyUri: String?, userAgent: String): String {
+private suspend fun xtreamHttpGet(url: String, proxyUri: String?, userAgent: String, source: IptvSource): String {
     return url.request(Globals.context, { builder ->
-        builder.addHeader("User-Agent", userAgent)
-        builder.addHeader("Accept", "application/json")
+        source.resolvedHeaders().forEach { (key, value) -> builder.header(key, value) }
+        builder.header("User-Agent", userAgent)
+        builder.header("Accept", "application/json")
         builder
     }, proxyUri) { responseBody -> readBodyText(responseBody, url) } ?: ""
 }

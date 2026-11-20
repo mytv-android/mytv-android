@@ -974,6 +974,8 @@
     <string name="ui_iptv_source_output_type">输出类型</string>
     <string name="ui_iptv_source_mac">MAC 地址</string>
     <string name="ui_iptv_source_user_agent">UA</string>
+    <string name="ui_iptv_source_custom_headers">自定义请求头</string>
+    <string name="ui_iptv_source_custom_headers_hint">JSON 格式，如 {"Referer":"https://a.com","Cookie":"k=v"}；拉取该源与源下频道播放都生效，频道自己声明过的项优先</string>
     <string name="ui_iptv_source_epg_url">EPG 地址</string>
     <string name="ui_iptv_source_epg_url_hint">节目单开启「跟随订阅源」时优先使用</string>
     <string name="ui_iptv_source_auto_refresh">自动刷新 (小时)</string>

@@ -74,6 +74,12 @@ data class IptvSource(
     val httpUserAgent: String? = null,
 
     /**
+     * 自定义请求头（JSON），如 {"Referer":"https://a.com","Cookie":"k=v"}
+     * 拉取该源与源下频道播放时使用；频道/线路自己声明过的项优先，这里只补缺
+     */
+    val httpHeaders: String? = null,
+
+    /**
      * 代理
      */
     val httpProxy: String? = null,
@@ -119,6 +125,7 @@ data class IptvSource(
         result = 31 * result + (format?.hashCode() ?: 0)
         result = 31 * result + (transformJs?.hashCode() ?: 0)
         result = 31 * result + (httpUserAgent?.hashCode() ?: 0)
+        result = 31 * result + (httpHeaders?.hashCode() ?: 0)
         result = 31 * result + (httpProxy?.hashCode() ?: 0)
         result = 31 * result + (epg?.hashCode() ?: 0)
         result = 31 * result + disableChannelPreview.hashCode()

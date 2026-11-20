@@ -333,6 +333,10 @@ private fun IptvSourceItem(
                     Text("UA: ${iptvSource.httpUserAgent}")
                 }
 
+                if (!iptvSource.httpHeaders.isNullOrBlank()) {
+                    Text("${stringResource(R.string.ui_iptv_source_custom_headers)}: ${iptvSource.httpHeaders}")
+                }
+
                 if (iptvSourceDetail is IptvSourceDetail.Ready) {
                     val info = StringBuilder().apply {
                         if (iptvSourceDetail.lastUpdate > 0) {
