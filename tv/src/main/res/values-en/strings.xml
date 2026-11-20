@@ -562,6 +562,7 @@
     <string name="ui_player_view_asr_status_off">Off</string>
     <string name="ui_player_view_asr_select">Tap to select</string>
     <string name="ui_player_view_asr_downloading">Downloading…</string>
+    <string name="ui_player_view_asr_downloading_fmt">Downloading %1$s</string>
     <string name="ui_player_view_asr_extracting">Extracting…</string>
     <string name="ui_player_view_asr_download_error">Download failed: %s</string>
     <string name="ui_player_view_asr_engine_downloading_fmt">Downloading ASR engine: %d%%</string>

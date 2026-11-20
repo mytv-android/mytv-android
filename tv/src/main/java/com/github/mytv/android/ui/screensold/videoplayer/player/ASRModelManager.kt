@@ -34,7 +34,13 @@ object ASRModelManager {
 
     sealed class DownloadState {
         data object Idle : DownloadState()
-        data class Downloading(val progress: Float, val modelId: String) : DownloadState()
+        data class Downloading(
+            val progress: Float,
+            val modelId: String,
+            /** 已下载字节；镜像不发 Content-Length 时 [totalBytes] 为 -1、[progress] 恒为 0，UI 改显示体积 */
+            val downloadedBytes: Long = 0L,
+            val totalBytes: Long = -1L,
+        ) : DownloadState()
         data class Extracting(val modelId: String) : DownloadState()
         data class Done(val modelId: String) : DownloadState()
         data class Error(val modelId: String, val message: String) : DownloadState()
@@ -100,8 +106,8 @@ object ASRModelManager {
         try {
             _downloadState.value = DownloadState.Downloading(0f, model.id)
             val url = proxiedUrl(model.downloadUrl)
-            downloadFile(url, tmpFile) { progress ->
-                _downloadState.value = DownloadState.Downloading(progress, model.id)
+            downloadFile(url, tmpFile) { progress, downloaded, total ->
+                _downloadState.value = DownloadState.Downloading(progress, model.id, downloaded, total)
             }
 
             _downloadState.value = DownloadState.Extracting(model.id)
@@ -128,7 +134,7 @@ object ASRModelManager {
             url
         }
 
-    private fun downloadFile(urlStr: String, dest: File, onProgress: (Float) -> Unit) {
+    private fun downloadFile(urlStr: String, dest: File, onProgress: (Float, Long, Long) -> Unit) {
         var connection: HttpURLConnection? = null
         var redirectCount = 0
         var currentUrl = urlStr
@@ -159,7 +165,7 @@ object ASRModelManager {
             connection.contentLengthLong
         } else {
             connection.contentLength.toLong()
-        }.coerceAtLeast(1L)
+        }
         connection.inputStream.use { input ->
             FileOutputStream(dest).use { output ->
                 val buffer = ByteArray(8192)
@@ -168,7 +174,9 @@ object ASRModelManager {
                 while (input.read(buffer).also { bytesRead = it } != -1) {
                     output.write(buffer, 0, bytesRead)
                     totalRead += bytesRead
-                    onProgress((totalRead.toFloat() / totalSize).coerceIn(0f, 1f))
+                    // 镜像可能走 chunked 不发 Content-Length：这时只报已下载字节，百分比留 0 交给 UI 显示体积
+                    val progress = if (totalSize > 0) (totalRead.toFloat() / totalSize).coerceIn(0f, 1f) else 0f
+                    onProgress(progress, totalRead, totalSize)
                 }
             }
         }

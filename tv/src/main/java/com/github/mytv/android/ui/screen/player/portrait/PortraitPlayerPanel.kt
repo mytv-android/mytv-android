@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -440,8 +439,8 @@ fun PortraitPlayerTabs(
  * 压过视频，也和主题背景不协调。台标用 80dp 宽的 16:9 台标位，真实台标优先（见 ChannelLogo）。
  * - 首行：台标 + 小字（台名；回看为「回放 · 台名」；无节目信息时写明）+ 单行标题 + 收藏切换。
  * - Tag 行：画质与音轨 Tag（分辨率/HDR/声道等，判定见 playerQualityTags），中性底 6dp；横屏频道信息面板有同一批标记；无元数据时不占位。
- * - 进度行：起止时间夹着平直进度条（不用波浪，见 ProgressBar），只在直播且有节目时出现。
- * - 底行：左边线路分体按钮（多线路时），右边剩余时间，与上方的结束时间对齐；两者都没有就不出现，卡片只剩首行。
+ * - 进度行：起止时间夹着平直进度条（不用波浪，见 ProgressBar），剩余时间跟在结束时间后，同一行；只在直播且有节目时出现。
+ * - 底行：线路分体按钮（多线路时），单独一行；只有一条线路时整行不出现。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -550,6 +549,7 @@ private fun NowPlayingCard(
             }
 
             if (liveProgramme != null) {
+                // 进度条与剩余时间同一行：起止时间夹着进度条，剩余时间跟在结束时间后
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -562,35 +562,32 @@ private fun NowPlayingCard(
                             .height(4.dp),
                     )
                     Text(timeFormat.format(liveProgramme.endAt), style = timeStyle, color = colors.onSurfaceVariant)
+                    Text(
+                        text = stringResource(R.string.ui_portrait_remaining_minutes, liveProgramme.remainingMinutes(now)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
 
-            if (hasLines || liveProgramme != null) {
+            if (hasLines) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 32.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (hasLines) {
-                        LineSplitButton(
-                            label = stringResource(
-                                R.string.ui_portrait_line_format,
-                                mainContentState.currentChannelLineIdx + 1,
-                                channel.lineList.size,
-                            ),
-                            onNextLine = onNextLine,
-                            onShowLines = onShowLines,
-                        )
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
-                    if (liveProgramme != null) {
-                        Text(
-                            text = stringResource(R.string.ui_portrait_remaining_minutes, liveProgramme.remainingMinutes(now)),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant,
-                        )
-                    }
+                    LineSplitButton(
+                        label = stringResource(
+                            R.string.ui_portrait_line_format,
+                            mainContentState.currentChannelLineIdx + 1,
+                            channel.lineList.size,
+                        ),
+                        onNextLine = onNextLine,
+                        onShowLines = onShowLines,
+                    )
                 }
             }
         }

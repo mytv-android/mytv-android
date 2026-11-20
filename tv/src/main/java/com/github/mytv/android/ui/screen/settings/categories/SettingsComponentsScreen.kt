@@ -44,6 +44,7 @@ import com.github.mytv.android.ui.screensold.videoplayer.player.RealtimeVulkanRu
 import com.github.mytv.android.ui.screensold.videoplayer.player.SherpaNativeLoader
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.core.util.utils.humanizeBytes
 
 private data class ComponentDeleteTarget(
     val displayName: String,
@@ -508,8 +509,12 @@ fun SettingsComponentsScreen(
                         title = model.name,
                         description = model.language + " · " + model.size,
                         stateText = when {
-                            isBusy && asrDownloadState is ASRModelManager.DownloadState.Downloading ->
-                                "下载中 ${((asrDownloadState as ASRModelManager.DownloadState.Downloading).progress * 100).toInt()}%"
+                            isBusy && asrDownloadState is ASRModelManager.DownloadState.Downloading -> {
+                                val downloading = asrDownloadState as ASRModelManager.DownloadState.Downloading
+                                // 镜像不发 Content-Length 时百分比恒 0，改显示已下载体积
+                                if (downloading.totalBytes > 0) "下载中 ${(downloading.progress * 100).toInt()}%"
+                                else "下载中 ${downloading.downloadedBytes.humanizeBytes()}"
+                            }
 
                             isBusy -> "解压中…"
                             model.isCloud -> "云端"

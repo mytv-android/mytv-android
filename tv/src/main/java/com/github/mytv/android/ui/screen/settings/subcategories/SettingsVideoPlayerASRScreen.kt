@@ -39,6 +39,7 @@ import com.github.mytv.android.ui.screensold.videoplayer.player.ASRModelManager
 import com.github.mytv.android.ui.screensold.videoplayer.player.ASRModels
 import com.github.mytv.android.ui.screensold.videoplayer.player.SherpaNativeLoader
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.core.util.utils.humanizeBytes
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -403,57 +404,6 @@ fun SettingsVideoPlayerASRScreen(
             SherpaNativeLoader.State.Idle, SherpaNativeLoader.State.Ready -> { /* no-op */ }
         }
 
-        // 模型下载进度
-        when (val state = downloadState) {
-            is ASRModelManager.DownloadState.Downloading -> {
-                item {
-                    val model = ASRModels.findById(state.modelId)
-                    Text(
-                        text = "${model?.name ?: state.modelId}: ${(state.progress * 100).toInt()}%",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 48.dp, vertical = 2.dp),
-                    )
-                    LinearProgressIndicator(
-                        progress = { state.progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 48.dp, vertical = 2.dp),
-                        strokeCap = StrokeCap.Round,
-                    )
-                }
-            }
-            is ASRModelManager.DownloadState.Extracting -> {
-                item {
-                    val model = ASRModels.findById(state.modelId)
-                    Text(
-                        text = "${model?.name ?: state.modelId}: ${stringResource(R.string.ui_player_view_asr_extracting)}",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 48.dp, vertical = 4.dp),
-                    )
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 48.dp, vertical = 2.dp),
-                        strokeCap = StrokeCap.Round,
-                    )
-                }
-            }
-            is ASRModelManager.DownloadState.Error -> {
-                item {
-                    Text(
-                        text = stringResource(R.string.ui_player_view_asr_download_error, state.message),
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 48.dp, vertical = 4.dp),
-                    )
-                }
-            }
-            else -> { /* Idle or Done */ }
-        }
-
         // 模型列表 — 按分类分组展示
         for ((category, models) in ASRModels.grouped) {
             item(key = "category-${category.name}") {
@@ -491,7 +441,7 @@ fun SettingsVideoPlayerASRScreen(
                                 when {
                                     isSelected -> stringResource(R.string.ui_player_view_asr_status_on)
                                     isDownloaded -> stringResource(R.string.ui_player_view_asr_select)
-                                    isDownloading -> stringResource(R.string.ui_player_view_asr_downloading)
+                                    isDownloading -> asrDownloadingLabel(downloadState)
                                     else -> stringResource(R.string.ui_player_view_asr_model_not_downloaded)
                                 }
                             )
@@ -508,6 +458,47 @@ fun SettingsVideoPlayerASRScreen(
                             if (isDownloaded && !model.isCloud) pendingDeleteModelId = model.id
                         },
                     )
+                }
+                // 下载进度紧跟在对应模型行下面：用户在哪儿按的，进度与报错就出在哪儿
+                val downloading = downloadState as? ASRModelManager.DownloadState.Downloading
+                val extracting = downloadState as? ASRModelManager.DownloadState.Extracting
+                val error = downloadState as? ASRModelManager.DownloadState.Error
+                val showProgress = downloading?.modelId == model.id || extracting?.modelId == model.id
+                if (showProgress || error?.modelId == model.id) {
+                    item(key = "${model.id}-progress") {
+                        if (error?.modelId == model.id) {
+                            Text(
+                                text = stringResource(R.string.ui_player_view_asr_download_error, error.message),
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 48.dp, vertical = 4.dp),
+                            )
+                        } else {
+                            Text(
+                                text = asrDownloadingLabel(downloadState),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 48.dp, vertical = 2.dp),
+                            )
+                            val barModifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 48.dp, vertical = 2.dp)
+                            if (downloading != null) {
+                                LinearProgressIndicator(
+                                    progress = { downloading.progress },
+                                    modifier = barModifier,
+                                    strokeCap = StrokeCap.Round,
+                                )
+                            } else {
+                                // 解压没有字节进度，用不定态条
+                                LinearProgressIndicator(
+                                    modifier = barModifier,
+                                    strokeCap = StrokeCap.Round,
+                                )
+                            }
+                        }
+                    }
                 }
                 // 云端模型凭据紧跟在模型项下面填写（应用内或网页面板均可配置）
                 if (model.isCloud && isSelected) {
@@ -583,6 +574,22 @@ fun SettingsVideoPlayerASRScreen(
             }
         }
     }
+}
+
+/**
+ * 下载中模型行的尾注与进度标题：已知总量显示百分比；镜像走 chunked 不发 Content-Length 时
+ * （[ASRModelManager.DownloadState.Downloading.totalBytes] 为 -1、进度恒 0）退成已下载体积，
+ * 否则进度条会一直停在 0% 看不出动静。
+ */
+@Composable
+private fun asrDownloadingLabel(state: ASRModelManager.DownloadState): String = when (state) {
+    is ASRModelManager.DownloadState.Downloading -> stringResource(
+        R.string.ui_player_view_asr_downloading_fmt,
+        if (state.totalBytes > 0) "${(state.progress * 100).toInt()}%"
+        else state.downloadedBytes.humanizeBytes(),
+    )
+    is ASRModelManager.DownloadState.Extracting -> stringResource(R.string.ui_player_view_asr_extracting)
+    else -> stringResource(R.string.ui_player_view_asr_downloading)
 }
 
 @Preview(device = "id:automotive_1408p_landscape_with_play")
