@@ -65,6 +65,23 @@ C++ 类是 `CTVBus` / `CTVBusImpl` + `CMKFetcher`（broker 走 libcurl）。
 
 前两个是官方 demo 自带的测试频道（BBB-H264 / BBB-H265）；后两个与 `NativeWasmTv` 的单测期望值逐字节一致。
 
+### 2.1 `sop://` 是什么（IANA 未注册的私有定位符，不是线路协议）
+
+`sop` **不在 IANA URI Schemes 注册表里**（472 个已注册 scheme 中查无此项，同期 `rtsp` 在册），
+是 BinStream 私有的应用层 scheme，与产品名 SopPlus 同源（官方 SDK 的 demo 模块就叫 `:sopplus`、
+`app_name = "SopPlus"`，官方频道列表域名 `chlist.sopplus.tv`，引擎内域后缀常量 `.sopplus.tv`）。
+
+关键点：**`sop://` 是定位符（locator），不是传输协议。** 它只回答"找哪个 broker、哪个端口、
+哪个频道号"；`TvbusAddress.route()` 直接按端口把它翻成一个 HTTP URL（443 → `https://`，其余 →
+`http://`）**[已验证]**，也就是说 broker 那一跳就是普通 HTTP。解出 `sop://` 之后**不能直接喂播放器**，
+必须过引擎，只有 `onPrepared` 回来的 `http://127.0.0.1:8902/<chid>/index.m3u8` 才能给 ExoPlayer。
+
+引擎内部满眼都是 sop（说明它是引擎核心抽象而非外层包装）**[已验证，符号与字符串]**：
+`sop_object`（每频道对象）、`sopglb`（sop global）、`sopch2_*`（sop channel v2）、`sop_address`、
+`soptime`、`hook_so` / `hook_sc` 两套对称连接状态机、`channel.sopserv.com/soplist.xml`
+（2018 版的频道列表端点，现已不应答）。`so`/`sc` 推测是 source/client 两个对称角色
+（每个 peer 既上传又下载，故有两套）——**推断，无文档确认**。
+
 ---
 
 ## 3. 播放链路
