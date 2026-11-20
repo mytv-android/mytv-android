@@ -332,7 +332,14 @@ broker、sopplus 列表 API 401、换 broker 重试无效（见第 6 节）。�
 | `.../player/tvbus/TvbusEngine.kt` | 进程内单例：确保组件就绪、起播、拿本地播放地址 |
 | `.../player/tvbus/TvbusAddressTest.kt` | 7 个单测，含 4 组 golden vector |
 | `NativeLibraryManager.kt` | 新增 `TVBUS` 组件（`tvbus_libs`，`archiveIntoAbiDirectory`，`autoDownload`） |
-| `VideoPlayerState.kt` | `prepare()` 识别 `tvbus://`/`sop://`，先过引擎再走既有播放路径 |
+| `VideoPlayer.kt` `getPlayableData()` | 起播前解地址的总漏斗里加 tvbus 分支，五个内核共用 |
+
+**为什么挂在 `VideoPlayer.getPlayableData()`**：那是仓库既有的"起播前把地址解开"的唯一总漏斗，
+五个内核的 `prepare()` 全都走 `super.prepare()` → `getPlayableData()`，里面已经住着
+`ku9-json://`、Stalker `create_link`、WebViewVideo、JavaScript 四类同类逻辑。挂在别处要么只覆盖
+单条起播路径（`MainContentState` / `VideoPlayerState`），要么要把五个内核各改一遍。
+放在这里还顺带覆盖了多视图与 EPG 预览（它们直接调 `player.prepare()`）。
+错误走仓库既有约定：`triggerError(PlaybackException(msg, 10099))` + `return null`。
 
 **验证情况**：
 
@@ -343,6 +350,7 @@ broker、sopplus 列表 API 401、换 broker 重试无效（见第 6 节）。�
   `Byte and Int` 的编译错误）。
 - **未验证**：真机起播。当前手里没有一个能播的 tvbus 源（见第 6 节），所以
   「引擎能否 init、onPrepared 能否给出本地 m3u8、五个内核能否播本地 HLS」都没有设备实测。
-- 未做：多视图/EPG 预览面板的 tvbus 支持（它们绕过 `VideoPlayerState` 直接调
-  `player.prepare`）；provider 私有源的 `auth/name/pass/domain/broker/option` 描述符接入
+- 未做：provider 私有源的 `auth/name/pass/domain/broker/option` 描述符接入
   （`TVCore.setOption` 已留好口，但没有可信的 key 名单，不猜）。
+- 已知体验缺口：`getPlayableData()` 期间没有缓冲指示器（Stalker/JS 那几条老路也一样），
+  tvbus 起播最长要等 45 秒，这段时间画面是停的。

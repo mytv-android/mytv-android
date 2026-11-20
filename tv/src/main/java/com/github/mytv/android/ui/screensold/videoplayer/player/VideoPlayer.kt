@@ -39,6 +39,9 @@ import com.github.mytv.core.data.network.request
 import com.github.mytv.core.data.repositories.iptv.StalkerPlayback
 import com.github.mytv.core.data.utils.JSEngine
 import com.github.mytv.core.data.utils.Globals
+import com.github.mytv.android.ui.screensold.videoplayer.player.tvbus.TVBUS_ERROR_CODE
+import com.github.mytv.android.ui.screensold.videoplayer.player.tvbus.TvbusAddress
+import com.github.mytv.android.ui.screensold.videoplayer.player.tvbus.TvbusEngine
 import com.github.mytv.core.util.utils.humanizeAudioChannels
 import com.github.mytv.core.util.utils.humanizeBitrate
 import com.github.mytv.core.util.utils.humanizeLanguage
@@ -630,6 +633,29 @@ abstract class VideoPlayer(
                     )
                 }
                 logger.w("ku9-json 解析失败，回退原始地址: $uri")
+            }
+
+            // tvbus:// / sop://：P2P 引擎起播后给一个本地 HLS 地址，五个内核都能直接吃。
+            // 切回普通源时把引擎当前频道收掉，别让 P2P 在后台白拉。
+            if (TvbusAddress.matches(uri)) {
+                if (!TvbusEngine.ensureReady()) {
+                    triggerError(PlaybackException("TVBus 引擎未就绪", TVBUS_ERROR_CODE))
+                    return null
+                }
+                return try {
+                    val playbackUrl = TvbusEngine.play(uri)
+                    logger.i("tvbus 起播成功: $playbackUrl")
+                    ExtractedPlayData(url = playbackUrl, headers = headers)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    triggerError(PlaybackException("TVBus 起播失败: ${e.message}", TVBUS_ERROR_CODE))
+                    logger.e("TVBus 起播失败: ${e.message}", e)
+                    null
+                }
+            } else if (TvbusEngine.isChannelActive) {
+                TvbusEngine.stopChannel()
             }
 
             if (line.hybridType == ChannelLine.HybridType.StalkerPortal) {

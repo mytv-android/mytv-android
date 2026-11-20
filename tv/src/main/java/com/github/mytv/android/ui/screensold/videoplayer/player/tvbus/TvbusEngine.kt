@@ -15,6 +15,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
+/** tvbus 源专用错误码，接在既有 100xx 段（10086–10098）之后 */
+const val TVBUS_ERROR_CODE = 10099
+
 /**
  * tvbus 引擎的进程内单例。
  *
@@ -38,6 +41,9 @@ object TvbusEngine {
 
     /** 一次起播对应一个等待中的 onPrepared/onStop */
     @Volatile private var pending: CompletableDeferred<String>? = null
+
+    /** 引擎当前是否正播着一个频道；切回普通源时据此收尾，别让 P2P 在后台白拉 */
+    @Volatile private var channelActive = false
 
     private val listener = object : Listener {
         override fun onInited(result: String) {
@@ -75,9 +81,13 @@ object TvbusEngine {
         }
     }
 
+    val isChannelActive: Boolean get() = channelActive
+
     /**
      * 下载引擎、装载 .so 并起引擎主循环。已在运行时直接返回 true。
      * 组件缺失会自动补下并在这里等完，调用方不需要自己接"组件就绪重试"。
+     *
+     * System.load 与引擎 init 都压到 IO：调用方是各内核的起播协程，不保证不在主线程。
      */
     suspend fun ensureReady(): Boolean = initMutex.withLock {
         core?.let { return@withLock true }
@@ -86,22 +96,24 @@ object TvbusEngine {
             log.w("tvbus 引擎组件未就绪: $state")
             return@withLock false
         }
-        try {
-            val soFile = NativeLibraryManager.installedFile(NativeComponent.TVBUS, "libtvcore.so")
-            val instance = TVCore(soFile.absolutePath)
-            instance.setServPort(0)
-            instance.setPlayPort(PLAY_PORT)
-            instance.setRunningMode(1)
-            instance.setListener(listener)
-            // FongMi 口径：init 的返回码不影响 run，run 必须调；start 也不必等 init 回来
-            val initResult = instance.init(Globals.context)
-            log.i("engine init=$initResult")
-            Thread({ instance.run() }, "tvbus-engine").apply { isDaemon = true }.start()
-            core = instance
-            true
-        } catch (e: Throwable) {
-            log.w("tvbus 引擎初始化失败: ${e.message}", e)
-            false
+        withContext(Dispatchers.IO) {
+            try {
+                val soFile = NativeLibraryManager.installedFile(NativeComponent.TVBUS, "libtvcore.so")
+                val instance = TVCore(soFile.absolutePath)
+                instance.setServPort(0)
+                instance.setPlayPort(PLAY_PORT)
+                instance.setRunningMode(1)
+                instance.setListener(listener)
+                // FongMi 口径：init 的返回码不影响 run，run 必须调；start 也不必等 init 回来
+                val initResult = instance.init(Globals.context)
+                log.i("engine init=$initResult")
+                Thread({ instance.run() }, "tvbus-engine").apply { isDaemon = true }.start()
+                core = instance
+                true
+            } catch (e: Throwable) {
+                log.w("tvbus 引擎初始化失败: ${e.message}", e)
+                false
+            }
         }
     }
 
@@ -119,6 +131,7 @@ object TvbusEngine {
         stopChannel()
         val deferred = CompletableDeferred<String>()
         pending = deferred
+        channelActive = true
         withContext(Dispatchers.IO) {
             if (accessCode.isNullOrEmpty()) instance.start(address) else instance.start(address, accessCode)
         }
@@ -126,6 +139,7 @@ object TvbusEngine {
             withTimeout(PREPARE_TIMEOUT_MS) { deferred.await() }
         } catch (e: Throwable) {
             // 超时/取消都要把等待位清掉，否则下一个频道的回调会补进这一个 deferred
+            channelActive = false
             pending = null
             deferred.cancel()
             throw e
@@ -135,12 +149,13 @@ object TvbusEngine {
     }
 
     /**
-     * 停止当前频道；换台/停止播放/播放器释放时调用。
+     * 停止当前频道；换源（含切回普通源）/停止播放时调用。
      *
      * 引擎本身按进程生命周期留着：本地 HLS 服务占着 8902，重新 initialise 会撞端口，
      * 而 run() 是个啥都不干的常驻线程，留着比反复重建便宜。
      */
     fun stopChannel() {
+        channelActive = false
         val deferred = pending
         pending = null
         deferred?.cancel()

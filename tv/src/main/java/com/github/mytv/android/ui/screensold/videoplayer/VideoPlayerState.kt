@@ -37,11 +37,8 @@ import com.github.mytv.android.ui.screensold.videoplayer.player.NativeComponent
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.WebViewVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.WindowDisplayModeRequester
-import com.github.mytv.android.ui.screensold.videoplayer.player.tvbus.TvbusAddress
-import com.github.mytv.android.ui.screensold.videoplayer.player.tvbus.TvbusEngine
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.core.data.utils.Constants
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -96,9 +93,6 @@ class VideoPlayerState(
     private var latestPlaybackRequest: PlaybackRequest? = null
     private var prepareOnResume = false
 
-    /** tvbus 源正在等引擎起播；换台/释放时取消 */
-    private var tvbusResolveJob: Job? = null
-
     init {
         instance.playbackAllowed = { foregroundPlaybackAllowed }
     }
@@ -110,9 +104,6 @@ class VideoPlayerState(
         if (!allowed) {
             pauseForLifecycle()
             prepareOnResume = latestPlaybackRequest != null
-            tvbusResolveJob?.cancel()
-            tvbusResolveJob = null
-            TvbusEngine.stopChannel()
             instance.stop()
         }
     }
@@ -163,11 +154,6 @@ class VideoPlayerState(
             prepareOnResume = true
             return
         }
-        // tvbus 源要先过 P2P 引擎换成本地播放地址，才能交给播放内核
-        if (TvbusAddress.matches(line.url.substringBefore('$'))) {
-            prepareTvbus(line, isReplay, replayWindowMs)
-            return
-        }
         prepareOnResume = false
         replayPlayback = isReplay
         networkStreamPlayback = line.url.isNetworkStreamUrl()
@@ -196,53 +182,6 @@ class VideoPlayerState(
             resumeAfterLifecycle()
         } else {
             instance.play()
-        }
-    }
-
-    /**
-     * tvbus 源：先把 P2P 引擎跑起来（组件缺失时在这里等它下完），
-     * 拿到引擎在 127.0.0.1 上吐出的本地播放地址，再走既有的播放路径。
-     *
-     * 解码失败、broker 连不上、引擎不给播放地址，都归结为 ERROR_TVBUS_ENGINE，
-     * 详情进 errorDetail；组件没下完走既有的"组件未就绪"提示。
-     */
-    private fun prepareTvbus(line: ChannelLine, isReplay: Boolean, replayWindowMs: Long) {
-        prepareOnResume = false
-        replayPlayback = isReplay
-        // 引擎给出的本地地址是 http，按网络流处理
-        networkStreamPlayback = true
-        lifecyclePausedAtRealtimeMs = null
-        clearError()
-        componentNotReady = null
-        metadata = VideoPlayer.Metadata()
-        realtimeBitrate = null
-        realtimeFrameRate = null
-        asrAheadLeadMs = null
-        instance.resetSameLineRetryCount()
-        instance.stop()
-        publishBuffering(true)
-        tvbusResolveJob?.cancel()
-        tvbusResolveJob = coroutineScope.launch {
-            try {
-                if (!TvbusEngine.ensureReady()) {
-                    triggerComponentNotReady(NativeComponent.TVBUS)
-                    return@launch
-                }
-                val playbackUrl = TvbusEngine.play(line.url.substringBefore('$'))
-                publishBuffering(false)
-                // 本地地址不是 tvbus/sop，重新进来不会再次进入本方法
-                prepare(
-                    line.copy(url = playbackUrl, proceedUrl = playbackUrl),
-                    isReplay,
-                    replayWindowMs,
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                publishBuffering(false)
-                triggerError("ERROR_TVBUS_ENGINE($TVBUS_ERROR_CODE)")
-                errorDetail = e.message
-            }
         }
     }
 
@@ -290,9 +229,6 @@ class VideoPlayerState(
         latestPlaybackRequest = null
         prepareOnResume = false
         lifecyclePausedAtRealtimeMs = null
-        tvbusResolveJob?.cancel()
-        tvbusResolveJob = null
-        TvbusEngine.stopChannel()
         instance.stop()
     }
 
@@ -643,10 +579,6 @@ class VideoPlayerState(
         foregroundPlaybackAllowed = false
         latestPlaybackRequest = null
         prepareOnResume = false
-        tvbusResolveJob?.cancel()
-        tvbusResolveJob = null
-        // 只停当前频道，不释放引擎：本地 HLS 服务占着 8902，重建会撞端口
-        TvbusEngine.stopChannel()
         bufferingIndicatorJob?.cancel()
         bufferingIndicatorJob = null
         clearVideoEnhancementView()
@@ -841,9 +773,6 @@ internal fun shouldResumeAfterLifecycle(userPaused: Boolean): Boolean = !userPau
 private const val LIVE_RESUME_BEHIND_THRESHOLD_MS = 30_000L
 
 /** 直播恢复追边仅适用于网络流；本地文件（file 路径/无 scheme）恢复仍从暂停处继续 */
-/** tvbus 源专用错误码，接在既有 100xx 段（10086–10098）之后 */
-private const val TVBUS_ERROR_CODE = 10099
-
 private fun String.isNetworkStreamUrl(): Boolean =
     substringBefore(':').lowercase() in
         setOf("http", "https", "rtp", "udp", "rtsp", "rtsps", "rtmp", "mms")
