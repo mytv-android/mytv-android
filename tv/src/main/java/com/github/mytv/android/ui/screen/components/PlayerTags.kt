@@ -258,7 +258,7 @@ fun PlayerTags(
         if (Configs.videoPlayerFrameInterpolationMode !=
             Configs.VideoPlayerFrameInterpolationMode.OFF &&
             Configs.videoPlayerInterpolationTargetFps !=
-            Configs.videoPlayerInterpolationTargetFps.AUTO
+            Configs.VideoPlayerInterpolationTargetFps.AUTO
         ) {
             Tag(
                 text = stringResource(
