@@ -10,7 +10,8 @@ import com.github.mytv.core.data.entities.channel.ChannelList
  * 聚合配置的频道合并
  *
  * 把多个订阅源的频道列表按标准频道名（standardName）归并为同一频道的多线路：
- * - 分组按首次出现顺序保留，同名频道归入首次出现的分组
+ * - 归并只发生在同一分组内：不同分组的同名频道视为不同频道，各自保留
+ * - 分组按首次出现顺序保留，同名分组归并为一组
  * - 线路按源顺序拼接（越早的源优先级越高），并按 URL 去重
  * - 频道元数据（台标/节目单名/节目单ID）取首个非空值
  */
@@ -21,8 +22,8 @@ object AggregatedChannelMerger {
 
         val groups = mutableListOf<MutableGroup>()
         val groupIdxByName = LinkedHashMap<String, Int>()
-        // 标准频道名 -> 已归并频道所在位置（分组下标 to 分组内频道下标）
-        val channelPositionByKey = HashMap<String, Pair<Int, Int>>()
+        // 分组下标 + 标准频道名 -> 已归并频道所在分组内的下标（只在同一分组内归并）
+        val channelIdxByKey = HashMap<Pair<Int, String>, Int>()
 
         validLists.forEach { groupList ->
             groupList.forEach { group ->
@@ -34,18 +35,16 @@ object AggregatedChannelMerger {
 
                 group.channelList.forEach { channel ->
                     val key = channel.standardName.ifBlank { channel.name }
-                    val position = key.takeIf { it.isNotBlank() }
-                        ?.let { channelPositionByKey[it] }
+                    val prevChannelIdx = key.takeIf { it.isNotBlank() }
+                        ?.let { channelIdxByKey[groupIdx to it] }
 
-                    if (position == null) {
+                    if (prevChannelIdx == null) {
                         key.takeIf { it.isNotBlank() }?.let {
-                            channelPositionByKey[it] = groupIdx to channelList.size
+                            channelIdxByKey[groupIdx to it] = channelList.size
                         }
                         channelList.add(channel)
                     } else {
-                        val (prevGroupIdx, prevChannelIdx) = position
-                        val prevChannel = groups[prevGroupIdx].channels[prevChannelIdx]
-                        groups[prevGroupIdx].channels[prevChannelIdx] = prevChannel.mergedWith(channel)
+                        channelList[prevChannelIdx] = channelList[prevChannelIdx].mergedWith(channel)
                     }
                 }
             }

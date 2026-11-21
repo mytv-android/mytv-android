@@ -54,14 +54,33 @@ class AggregatedChannelMergerTest {
     }
 
     @Test
-    fun merge_sameChannelInDifferentGroups_mergesIntoFirstGroup() {
+    fun merge_sameChannelInDifferentGroups_keptAsSeparateChannels() {
         val sourceA = groupList("体育" to listOf(channel("CCTV5", urls = listOf("https://a/cctv5.m3u8"))))
         val sourceB = groupList("高清" to listOf(channel("CCTV5", urls = listOf("https://b/cctv5.m3u8"))))
 
         val merged = AggregatedChannelMerger.merge(listOf(sourceA, sourceB))
 
-        assertEquals(listOf("体育"), merged.map { it.name })
-        assertEquals(2, merged.single().channelList.single().lineList.size)
+        assertEquals(listOf("体育", "高清"), merged.map { it.name })
+        assertEquals(listOf("https://a/cctv5.m3u8"), merged[0].channelList.single().lineList.map { it.url })
+        assertEquals(listOf("https://b/cctv5.m3u8"), merged[1].channelList.single().lineList.map { it.url })
+    }
+
+    @Test
+    fun merge_sameGroupNameInBothSources_mergesWithinGroupRegardlessOfOrder() {
+        val sourceA = groupList(
+            "央视" to listOf(channel("CCTV1", urls = listOf("https://a/cctv1.m3u8"))),
+            "体育" to listOf(channel("CCTV5", urls = listOf("https://a/cctv5.m3u8"))),
+        )
+        val sourceB = groupList(
+            "体育" to listOf(channel("CCTV5", urls = listOf("https://b/cctv5.m3u8"))),
+            "央视" to listOf(channel("CCTV1", urls = listOf("https://b/cctv1.m3u8"))),
+        )
+
+        val merged = AggregatedChannelMerger.merge(listOf(sourceA, sourceB))
+
+        assertEquals(listOf("央视", "体育"), merged.map { it.name })
+        assertEquals(listOf("https://a/cctv1.m3u8", "https://b/cctv1.m3u8"), merged[0].channelList.single().lineList.map { it.url })
+        assertEquals(listOf("https://a/cctv5.m3u8", "https://b/cctv5.m3u8"), merged[1].channelList.single().lineList.map { it.url })
     }
 
     @Test
