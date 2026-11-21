@@ -347,16 +347,22 @@ class EpgRepository(private val source: EpgSource) :
 }
 
 /**
- * 交给 fetcher 判定的内容类型：gz 线索取 content-type 或 content-disposition 中先出现的那个，
- * 否则原样用 content-type。
+ * 交给 fetcher 判定的内容类型。
  *
- * [XmlEpgFetcher] 不再凭 Content-Type 拒绝下载——合法 XMLTV 被服务器标成 text/html、
- * application/octet-stream 很常见（存成本地 xml 又能正常解析就是这种），按类型拦截只会让
- * 节目单为空。这里只保留 gz 线索，让压缩源走 [XmlGzEpgFetcher]，其余一律下载后按内容判定。
+ * 原先只放行 gz / xml，其余一律置 null：URL 不带 .xml 时 fetcher 落到 [DefaultEpgFetcher]，
+ * 它返回硬编码的空 XML 声明，真实响应体被整体丢弃（合法 XMLTV 被标成 text/plain、
+ * text/html 时节目单直接为空，就是这个原因）。现在补放行 text。
+ *
+ * gz 单独优先一遍：压缩包的线索可能只在 content-disposition 的文件名里。
  */
 internal fun epgContentTypeForFetcher(contentType: String?, contentDisposition: String?): String? {
     listOfNotNull(contentType, contentDisposition)
         .firstOrNull { it.contains("gz", ignoreCase = true) }
+        ?.let { return it }
+    listOfNotNull(contentType, contentDisposition)
+        .firstOrNull {
+            it.contains("xml", ignoreCase = true) || it.contains("text", ignoreCase = true)
+        }
         ?.let { return it }
     return contentType
 }

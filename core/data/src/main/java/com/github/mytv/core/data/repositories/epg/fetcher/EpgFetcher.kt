@@ -18,10 +18,11 @@ interface EpgFetcher {
     suspend fun fetch(body: ResponseBody): InputStream
 
     companion object {
-        // gz 必须先判：XmlEpgFetcher 是非 gz 的兜底，排在前面会把压缩源也一起吞掉
+        // gz 先判：XmlEpgFetcher 也认 text，压缩源的地址带 .gz 时必须先被 XmlGzEpgFetcher 认走
         val instances = listOf(
             XmlGzEpgFetcher(),
             XmlEpgFetcher(),
+            DefaultEpgFetcher(),
         )
     }
 }

@@ -7,6 +7,7 @@ import okhttp3.ResponseBody
 import okio.buffer
 import okio.source
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -21,27 +22,35 @@ class XmlEpgFetcherTest {
     }
 
     @Test
-    fun isSupport_acceptsAnyContentType() {
-        // 不再凭 Content-Type 拒绝下载：合法 XMLTV 被服务器标成 text/html 很常见
-        assertTrue(fetcher.isSupport("http://a/epg", "text/html; charset=utf-8"))
+    fun isSupport_xmlAndTextOnly() {
+        // 合法 XMLTV 常被标成 text/plain、text/html，这两种要收
         assertTrue(fetcher.isSupport("http://a/epg", "text/plain"))
-        assertTrue(fetcher.isSupport("http://a/epg", "application/octet-stream"))
-        assertTrue(fetcher.isSupport("http://a/epg", "application/json"))
-        assertTrue(fetcher.isSupport("http://a/epg", null))
-        assertTrue(fetcher.isSupport("http://a/epg.php", null))
+        assertTrue(fetcher.isSupport("http://a/epg", "text/xml"))
+        assertTrue(fetcher.isSupport("http://a/epg", "text/html; charset=utf-8"))
+        assertTrue(fetcher.isSupport("http://a/epg", "application/xml"))
+        assertTrue(fetcher.isSupport("http://a/epg", "application/xhtml+xml"))
+        // gz 归 XmlGzEpgFetcher，其余类型不收（由 DefaultEpgFetcher 兜底）
+        assertFalse(fetcher.isSupport("http://a/epg", "application/gzip"))
+        assertFalse(fetcher.isSupport("http://a/epg", "application/json"))
+        assertFalse(fetcher.isSupport("http://a/epg", "application/octet-stream"))
+        // content-type 缺失时按 URL 判断
+        assertTrue(fetcher.isSupport("http://a/epg.xml", null))
+        assertFalse(fetcher.isSupport("http://a/epg", null))
     }
 
     @Test
-    fun contentTypeForFetcher_gzHintFirstThenFallback() {
-        // gz 在 content-type
+    fun contentTypeForFetcher_gzFirstThenXmlOrText() {
+        // gz 优先，且线索可能只在 content-disposition 的文件名里
         assertEquals("application/gzip", epgContentTypeForFetcher("application/gzip", null))
-        // gz 只在 content-disposition（文件名带 .gz）
         assertEquals(
             "attachment; filename=epg.xml.gz",
             epgContentTypeForFetcher("text/html", "attachment; filename=epg.xml.gz"),
         )
-        // 没有 gz：原样返回 content-type，由 fetcher 按内容判定
-        assertEquals("text/html", epgContentTypeForFetcher("text/html", null))
+        // 补放行 text：这是原先被漏掉、导致节目单为空的那一类
+        assertEquals("text/plain", epgContentTypeForFetcher("text/plain", null))
+        assertEquals("application/xml", epgContentTypeForFetcher("application/xml", null))
+        // 都不匹配时原样返回 content-type，由 fetcher 自行拒绝
+        assertEquals("application/json", epgContentTypeForFetcher("application/json", null))
         assertEquals(null, epgContentTypeForFetcher(null, null))
     }
 

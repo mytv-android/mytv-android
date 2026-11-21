@@ -11,13 +11,17 @@ import java.io.SequenceInputStream
 /**
  * 节目单xml数据获取
  *
- * 不再凭 Content-Type 拒绝下载：合法 XMLTV 被服务器标成 text/html、application/octet-stream
- * 很常见（存成本地 xml 又能正常解析就是这种），据此拦截只会让节目单为空。
- * 这里非 gz 一律收下，按内容做一次轻量嗅探，确认不是 XML 就明确报错。
+ * 合法 XMLTV 常被服务器标成 text/plain、text/html（存成本地 xml 又能正常解析就是这种），
+ * 所以 content-type 带 text 也按 XML 收下；gz 归 [XmlGzEpgFetcher]，其余类型不收。
+ * 收下后再按内容嗅探一次，确认不是 XML 就明确报错，免得把错误页当成节目单。
  */
 class XmlEpgFetcher : EpgFetcher {
-    /** gz 由 [XmlGzEpgFetcher] 优先认走；其余一律当 xml 收下并尝试解析 */
-    override fun isSupport(url: String, contentType: String?): Boolean = true
+    override fun isSupport(url: String, contentType: String?): Boolean {
+        if (contentType == null) return url.split("?").first().endsWith(".xml")
+        val type = contentType.lowercase()
+        if (type.contains("gz")) return false
+        return type.contains("xml") || type.contains("text")
+    }
 
     override suspend fun fetch(body: ResponseBody): InputStream = withContext(Dispatchers.IO) {
         val raw = body.byteStream()
@@ -39,7 +43,7 @@ class XmlEpgFetcher : EpgFetcher {
 
     /** XMLTV 根元素 `<?xml` / `<tv` 出现得远比这早；粗判只为给出明确错误，真正校验在解析器 */
     private fun looksLikeXmltv(head: String): Boolean {
-        val text = head.trimStart('\\uFEFF', ' ', '\n', '\r', '\t')
+        val text = head.trimStart('﻿', ' ', '\n', '\r', '\t')
         return text.startsWith("<?xml") || text.contains("<tv")
     }
 
