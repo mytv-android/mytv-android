@@ -1000,9 +1000,12 @@ class VLCVideoPlayer(
         streamStatsMeter?.stop()
         streamStatsMeter = RealtimeStreamStatsMeter(
             scope = coroutineScope,
-            countersProvider = { readVlcStreamCounters() },
+            // libvlc 只给整体读入字节（网速），拿不到按视频轨的字节数：不发布码率，
+            // 让界面回落到清单/轨道声明的码率，而不是把网速说成码率
+            videoBitrateProvider = { null },
             onBitrate = { bps -> triggerRealtimeBitrate(bps) },
             onFrameRate = { fps -> triggerRealtimeFrameRate(fps) },
+            decodedFramesProvider = { readVlcDecodedVideoFrames() },
         )
         prepareJob?.cancel()
         isMediaParsed = false
@@ -1140,10 +1143,10 @@ class VLCVideoPlayer(
     }
 
     /**
-     * 读取 LibVLC 累计流统计（输入读取字节数、解码帧数）：声明码率/帧率缺失时回退实测用。
+     * 读取 LibVLC 累计解码视频帧数：声明帧率缺失时回退实测用。
      * MediaPlayer.getMedia() 会 retain，必须配对 release；未起播/已释放时返回 null。
      */
-    private fun readVlcStreamCounters(): RealtimeStreamStatsMeter.StreamCounters? {
+    private fun readVlcDecodedVideoFrames(): Long? {
         val player = mediaPlayer ?: return null
         if (player.isReleased) return null
         val media = try {
@@ -1152,11 +1155,7 @@ class VLCVideoPlayer(
             null
         } ?: return null
         return try {
-            val stats = media.stats ?: return null
-            RealtimeStreamStatsMeter.StreamCounters(
-                bytes = stats.readBytes.toLong(),
-                frames = stats.decodedVideo.toLong(),
-            )
+            media.stats?.decodedVideo?.toLong()
         } catch (e: Exception) {
             null
         } finally {

@@ -10,11 +10,13 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * IJK / VLC 实测流统计：按秒读取内核累计计数（网络字节数、解码帧数），差分后取最近
- * [WINDOW_SAMPLES] 秒的滑动窗口平均，发布实测码率与实测帧率。直播装载会暂停或追赶缓冲，
- * 秒级瞬时值抖动大，窗口平均才接近真实流速率。
+ * IJK / VLC 实测流统计：按秒向内核要一次「视频流码率」与解码帧数，取最近 [WINDOW_SAMPLES]
+ * 秒的滑动窗口平均后发布。
  *
- * 帧率也可以照抄内核直接给出的速率（如 IJK 解码 fps）；此时 [StreamCounters.frames] 返回
+ * 码率由内核按视频轨自己的数据算，不是网络读入速率：IJK / FS 用包队列里视频包的字节与时长
+ * 之比（[cachedVideoBitrateBps]），VLC 拿不到按轨数据时该轮不发布。
+ *
+ * 帧率也可以照抄内核直接给出的速率（如 IJK 解码 fps）；此时 [decodedFramesProvider] 返回
  * null。暂停/停顿时帧采样为 0，只保持上一次已发布的值，不像码率那样衰减到 0。
  *
  * 采样固定跑在 [Dispatchers.IO]：计数来自内核原生接口，内核线程卡住时这类调用会长时间
@@ -22,21 +24,19 @@ import kotlinx.coroutines.launch
  */
 internal class RealtimeStreamStatsMeter(
     scope: CoroutineScope,
-    private val countersProvider: () -> StreamCounters?,
+    /** 内核算好的视频流码率（bps）；取不到按轨数据时返回 null，本轮不发布码率 */
+    private val videoBitrateProvider: () -> Long?,
     private val onBitrate: (bps: Int) -> Unit,
     private val onFrameRate: (fps: Float) -> Unit,
+    /** 累计解码帧数；null 表示改用 [frameRateProvider] */
+    private val decodedFramesProvider: () -> Long? = { null },
     private val frameRateProvider: () -> Float? = { null },
 ) {
 
-    /** 内核累计计数；取不到的项给 null。 */
-    data class StreamCounters(val bytes: Long?, val frames: Long?)
-
     private val bitrateWindow = ArrayDeque<Long>()
     private val frameRateWindow = ArrayDeque<Float>()
-    private var lastBytes: Long? = null
     private var lastFrames: Long? = null
     private var lastSampleMs = SystemClock.elapsedRealtime()
-    private var hasBytes = false
     private var lastPublishedFrameRate = 0f
 
     private val tickJob: Job = scope.launch(Dispatchers.IO) {
@@ -46,34 +46,25 @@ internal class RealtimeStreamStatsMeter(
             val elapsedMs = (nowMs - lastSampleMs).coerceAtLeast(1L)
             lastSampleMs = nowMs
 
-            val counters = runCatching(countersProvider).getOrNull()
-            counters?.bytes?.let { bytes -> sampleBitrate(bytes, elapsedMs) }
-            counters?.frames?.let { frames -> sampleFrames(frames, elapsedMs) }
-            if (counters?.frames == null) {
+            runCatching(videoBitrateProvider).getOrNull()?.let(::sampleBitrate)
+            val frames = runCatching(decodedFramesProvider).getOrNull()
+            if (frames != null) {
+                sampleFrames(frames, elapsedMs)
+            } else {
                 sampleFrameRate(runCatching(frameRateProvider).getOrNull())
             }
         }
     }
 
-    private fun sampleBitrate(bytes: Long, elapsedMs: Long) {
-        val previous = lastBytes
-        lastBytes = bytes
-        if (previous == null || bytes < previous) {
-            // 首次采样或计数被重置（换源/回绕）：窗口换新，本轮作废
-            bitrateWindow.clear()
-            return
-        }
-        bitrateWindow.addLast((bytes - previous) * 8_000L / elapsedMs)
+    private fun sampleBitrate(bps: Long) {
+        // 0 或明显异常的样本（内核统计未就绪）不进窗口，保持上一次已发布的值
+        if (bps <= 0L || bps > MAX_BITRATE) return
+        bitrateWindow.addLast(bps)
         if (bitrateWindow.size > WINDOW_SAMPLES) {
             bitrateWindow.removeFirst()
         }
-        if (!hasBytes) {
-            // 本地文件或尚未起播：始终没有网络字节，不发布，避免显示误导性的 0
-            if (bitrateWindow.none { it > 0L }) return
-            hasBytes = true
-        }
-        val bps = bitrateWindow.sum() / bitrateWindow.size
-        onBitrate(bps.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+        val averaged = bitrateWindow.sum() / bitrateWindow.size
+        onBitrate(averaged.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
     }
 
     private fun sampleFrames(frames: Long, elapsedMs: Long) {
@@ -114,5 +105,25 @@ internal class RealtimeStreamStatsMeter(
 
         /** 实测帧率合理上限：高于它的采样视为内核统计毛刺。 */
         private const val MAX_FRAME_RATE = 240f
+
+        /** 视频码率合理上限：高于它的采样视为内核统计毛刺。 */
+        private const val MAX_BITRATE = 2_000_000_000L
+
+        /**
+         * 包队列不足这么长的视频内容时，字节/时长之比误差太大，不采这一轮。
+         * 队列通常有几百毫秒到几秒，500ms 以下只在刚起播/严重卡顿时出现。
+         */
+        private const val MIN_CACHED_DURATION_MS = 500L
+
+        /**
+         * 视频包队列里视频包的字节与时长之比就是视频流本身的码率（不是网速）：
+         * 队列只装解复用后的视频包，与下载速度、缓冲水位无关。
+         */
+        fun cachedVideoBitrateBps(cachedBytes: Long, cachedDurationMs: Long): Long? =
+            if (cachedBytes > 0L && cachedDurationMs >= MIN_CACHED_DURATION_MS) {
+                cachedBytes * 8_000L / cachedDurationMs
+            } else {
+                null
+            }
     }
 }

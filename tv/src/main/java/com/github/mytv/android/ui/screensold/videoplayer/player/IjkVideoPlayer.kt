@@ -1095,17 +1095,18 @@ class IjkVideoPlayer(
         streamStatsMeter?.stop()
         streamStatsMeter = RealtimeStreamStatsMeter(
             scope = coroutineScope,
-            countersProvider = {
+            // 视频包队列的字节/时长比即为视频流本身的码率；不用流量统计（那是网速）
+            videoBitrateProvider = {
                 _player?.let { player ->
-                    // 帧数走 IJK 自己算好的解码 fps（见 frameRateProvider），不做累计差分
-                    RealtimeStreamStatsMeter.StreamCounters(
-                        bytes = player.getTrafficStatisticByteCount(),
-                        frames = null,
+                    RealtimeStreamStatsMeter.cachedVideoBitrateBps(
+                        cachedBytes = player.getVideoCachedBytes(),
+                        cachedDurationMs = player.getVideoCachedDuration(),
                     )
                 }
             },
             onBitrate = { bps -> triggerRealtimeBitrate(bps) },
             onFrameRate = { fps -> triggerRealtimeFrameRate(fps) },
+            // 帧率走 IJK 自己算好的解码 fps，不做累计差分
             frameRateProvider = { _player?.getVideoDecodeFramesPerSecond() },
         )
         super.prepare(line)

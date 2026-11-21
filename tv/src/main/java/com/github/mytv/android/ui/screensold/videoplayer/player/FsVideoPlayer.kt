@@ -84,6 +84,7 @@ class FsVideoPlayer(
     private var initJob: Job? = null
     private var prepareJob: Job? = null
     private var positionJob: Job? = null
+    private var streamStatsMeter: RealtimeStreamStatsMeter? = null
     private var subtitleTickJob: Job? = null
     private var componentReadyRetryJob: Job? = null
     @Volatile private var initialized = false
@@ -642,6 +643,7 @@ class FsVideoPlayer(
     override fun stop() {
         super.stop()
         stopPositionPoll()
+        stopStreamStats()
         stopAhead()
         withKernelThread { it.stop() }
     }
@@ -828,6 +830,7 @@ class FsVideoPlayer(
         triggerReady()
         triggerBuffering(false)
         startPositionPoll(target)
+        startStreamStats(target)
         startSubtitleTick(target)
         preparedPlayer = target
         if (asrEnabledForCurrentSource) installAudioSamplesListener(target)
@@ -898,6 +901,7 @@ class FsVideoPlayer(
     override fun onCompletion(mp: IMediaPlayer?) {
         if (mp !== _player) return
         stopPositionPoll()
+        stopStreamStats()
         stopSubtitleTick()
         stopAhead()
         stopAsr()
@@ -921,6 +925,34 @@ class FsVideoPlayer(
     private fun stopPositionPoll() {
         positionJob?.cancel()
         positionJob = null
+    }
+
+    /**
+     * 实测视频码率与帧率：码率取视频包队列的字节/时长比（视频轨本身的码率，不是网速），
+     * 帧率取内核算好的解码 fps。两者都是原生调用，统一下沉到 IO 线程，内核卡住时不拖住 UI。
+     *
+     * 注意 FS 的 cachedDuration 还含已解码进帧队列的那几帧时长，而字节只算包队列：
+     * 帧队列通常只有几帧（几十到一百多毫秒），比出来的码率偏低几个百分点。
+     */
+    private fun startStreamStats(target: FSPlayer) {
+        streamStatsMeter?.stop()
+        streamStatsMeter = RealtimeStreamStatsMeter(
+            scope = coroutineScope,
+            videoBitrateProvider = {
+                RealtimeStreamStatsMeter.cachedVideoBitrateBps(
+                    cachedBytes = target.getVideoCachedBytes(),
+                    cachedDurationMs = target.getVideoCachedDuration(),
+                )
+            },
+            onBitrate = { bps -> triggerRealtimeBitrate(bps) },
+            onFrameRate = { fps -> triggerRealtimeFrameRate(fps) },
+            frameRateProvider = { target.getVideoDecodeFramesPerSecond() },
+        )
+    }
+
+    private fun stopStreamStats() {
+        streamStatsMeter?.stop()
+        streamStatsMeter = null
     }
 
     /**
@@ -1415,6 +1447,7 @@ class FsVideoPlayer(
         prepareJob = null
         positionJob?.cancel()
         positionJob = null
+        stopStreamStats()
         stopSubtitleTick()
         aheadCoordinator.close()
         hlsAheadEnabled = false

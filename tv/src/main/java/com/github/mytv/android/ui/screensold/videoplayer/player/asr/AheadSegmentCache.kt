@@ -189,13 +189,9 @@ class AheadSegmentCacheDataSource(
     class Factory(
         private val upstreamFactory: DataSource.Factory,
         private val cache: AheadSegmentCache,
-        /** 只接收命中缓存的读取事件（码率计量已挂在网络源上，不能再经 addTransferListener 重复挂） */
-        private val hitTransferListener: TransferListener? = null,
     ) : DataSource.Factory {
         override fun createDataSource(): DataSource =
-            AheadSegmentCacheDataSource(upstreamFactory.createDataSource(), cache).also { source ->
-                hitTransferListener?.let(source::addHitTransferListener)
-            }
+            AheadSegmentCacheDataSource(upstreamFactory.createDataSource(), cache)
     }
 
     private val hitListeners = ArrayList<TransferListener>(2)

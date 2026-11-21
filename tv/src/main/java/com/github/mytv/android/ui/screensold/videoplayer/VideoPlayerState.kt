@@ -127,7 +127,11 @@ class VideoPlayerState(
     /** 元数据 */
     var metadata by mutableStateOf(VideoPlayer.Metadata())
 
-    /** 实测实时码率（bps）；无网络数据流（本地文件/未起播）时为 null */
+    /**
+     * 实测视频流码率（bps）：内核按视频轨自己的数据算（IJK/FS 取视频包队列字节/时长比，
+     * Media3 取送进解码器的视频样本字节/时间戳跨度），不是网络下载速率。
+     * 拿不到按轨数据（如 VLC）或未起播时为 null。
+     */
     var realtimeBitrate by mutableStateOf<Int?>(null)
 
     /** 实测实时帧率；声明帧率缺失时回退用，未起播时为 null */

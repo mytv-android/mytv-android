@@ -85,7 +85,7 @@ fun PlayerTags(
                 "${String.format(Locale.US, "%.2f", frameRate).trimEnd('0').trimEnd('.')} FPS"
             },
             // 容器/清单没给声明码率时（TS、无 BANDWIDTH 的流，Media3 的 Format.bitrate 常为空）
-            // 退回实测码率，取不到才不显示
+            // 退回实测视频流码率（不是网速），取不到才不显示
             (video.bitrate?.takeIf { it > 0 } ?: realtimeBitrate?.takeIf { it > 0 })
                 ?.humanizeBitrate(),
         )

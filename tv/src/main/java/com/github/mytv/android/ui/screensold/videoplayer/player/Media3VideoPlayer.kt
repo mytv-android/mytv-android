@@ -43,6 +43,7 @@ import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.drm.HttpMediaDrmCallback
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.hls.HlsMediaSource
@@ -72,6 +73,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -171,7 +173,9 @@ class Media3VideoPlayer(
     private var selectedAudioObservation: HlsAudioTrackObservation? = null
     private var latestAheadGeneration = SourceGeneration(0L)
     private val fallbackFrameGeneration = AtomicLong(Long.MIN_VALUE)
-    private var bitrateMeter: RealtimeBitrateMeter? = null
+
+    /** 视频轨实测码率（解码器样本字节/时间戳跨度）；挂渲染器上，换源时 reset */
+    @Volatile private var videoBitrateTracker: VideoStreamBitrateTracker? = null
 
     /** 实测帧率计量器（播放线程逐帧回调）；声明帧率缺失时回退用，按源重建 */
     @Volatile private var frameRateMeter: RealtimeFrameRateMeter? = null
@@ -236,6 +240,9 @@ class Media3VideoPlayer(
 
     private val contentTypeAttempts = mutableMapOf<Int, Boolean>()
     private var updatePositionJob: Job? = null
+
+    /** 视频码率发布循环 */
+    private var videoBitrateJob: Job? = null
     private val preparation = PlaybackPreparation(coroutineScope)
     private var released = false
     private var playRequested = true
@@ -257,8 +264,18 @@ class Media3VideoPlayer(
         val softAudio = userForceSoftDecode || softDecodeAudioFallback
         val softVideo = (userForceSoftDecode && !audioOnlySoftDecode) || softDecodeVideoFallback
 
+        // 视频码率取送进解码器的视频样本字节/时间戳跨度（视频轨自己的码率），不再是数据源的网络字节速率。
+        // 渲染器建视频、音频解码器时各调一次 getCodecAdapterFactory，所以跟踪器只建一个。
+        var videoTracker: VideoStreamBitrateTracker? = null
         val renderersFactory =
             object : DefaultRenderersFactory(context) {
+                override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory =
+                    videoTracker ?: VideoStreamBitrateTracker(super.getCodecAdapterFactory())
+                        .also {
+                            videoTracker = it
+                            videoBitrateTracker = it
+                        }
+
                 override fun buildAudioSink(
                     context: Context,
                     enableFloatOutput: Boolean,
@@ -770,18 +787,12 @@ class Media3VideoPlayer(
     ): DefaultDataSource.Factory {
         val okHttpDataSourceFactory = OkHttpDataSource.Factory(stack.client)
 
-        // 每个媒体源一个计量器：换台/换线时旧计量器停掉，码率从新源重新统计
-        bitrateMeter?.stop()
-        val meter = RealtimeBitrateMeter(coroutineScope) { bps -> triggerRealtimeBitrate(bps) }
-            .also { okHttpDataSourceFactory.setTransferListener(it) }
-        bitrateMeter = meter
-
         okHttpDataSourceFactory.apply {
             setUserAgent(stack.userAgent ?: "")
             setDefaultRequestProperties(stack.inheritedHeaders)
         }
-        // 领先识别已下完的完整分片直接从内存读，同一分片不下两遍；命中的字节照样计入码率
-        val networkFactory = segmentCache?.let { AheadSegmentCacheDataSource.Factory(okHttpDataSourceFactory, it, meter) }
+        // 领先识别已下完的完整分片直接从内存读，同一分片不下两遍
+        val networkFactory = segmentCache?.let { AheadSegmentCacheDataSource.Factory(okHttpDataSourceFactory, it) }
             ?: okHttpDataSourceFactory
         // 渐进式直播：可见播放器读到的主地址字节原样镜像一份给领先旁路解复用（http(s) 都经这里，DataSpec 不变）
         return DefaultDataSource.Factory(
@@ -1583,8 +1594,9 @@ class Media3VideoPlayer(
         videoPlayer.removeListener(playerListener)
         videoPlayer.removeAnalyticsListener(metadataListener)
         videoPlayer.removeAnalyticsListener(eventLogger)
-        bitrateMeter?.stop()
-        bitrateMeter = null
+        videoBitrateJob?.cancel()
+        videoBitrateJob = null
+        videoBitrateTracker = null
         frameRateMeter?.stop()
         frameRateMeter = null
         videoPlayer.stop()
@@ -1622,6 +1634,9 @@ class Media3VideoPlayer(
         // 每个源一个计量器：换台/换线时旧计量器停掉，帧率从新源重新统计
         frameRateMeter?.stop()
         frameRateMeter = RealtimeFrameRateMeter(coroutineScope) { fps -> triggerRealtimeFrameRate(fps) }
+        // 视频码率：解码器可能被复用不重建，换源时必须显式清零，否则会带上一路源的样本
+        videoBitrateTracker?.reset()
+        startVideoBitratePoll()
         // 重置门控；若 SourceTap / ahead decoder 在本次 getMediaSource 中重新启用会再置为 true
         asrUseGatedDisplay = false
         // Re-attach renderer tap for a normal media source; coordinator state overrides it for HLS.
@@ -1651,6 +1666,20 @@ class Media3VideoPlayer(
                 ?.takeUnless { it == C.TIME_UNSET },
             windowStartTimeMs = window?.windowStartTimeMs ?: C.TIME_UNSET,
         )
+    }
+
+    /** 每秒发布一次视频轨实测码率；取不到（还没起播/样本跨度太短）时保持上一次的值 */
+    private fun startVideoBitratePoll() {
+        videoBitrateJob?.cancel()
+        videoBitrateJob = coroutineScope.launch {
+            while (isActive) {
+                delay(VIDEO_BITRATE_SAMPLE_INTERVAL_MS)
+                // 换源瞬间旧跟踪器可能已清空、新的还没建：本轮跳过，保持上一次的值
+                videoBitrateTracker?.bitrateBps()?.let { bps ->
+                    triggerRealtimeBitrate(bps.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                }
+            }
+        }
     }
 
     private fun startUpdatePositionJob() {
@@ -1932,6 +1961,10 @@ class Media3VideoPlayer(
         rawVideoSurface?.let { videoPlayer.setVideoSurface(it) }
             ?: surfaceView?.let { videoPlayer.setVideoSurfaceView(it) }
             ?: textureView?.let { videoPlayer.setVideoTextureView(it) }
+    }
+
+    private companion object {
+        const val VIDEO_BITRATE_SAMPLE_INTERVAL_MS = 1_000L
     }
 }
 
