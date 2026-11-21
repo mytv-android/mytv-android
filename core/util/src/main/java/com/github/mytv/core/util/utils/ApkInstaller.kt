@@ -67,7 +67,10 @@ object ApkInstaller {
         val targetDir = File(context.filesDir, "apk").apply { mkdirs() }
         val targetApk = File(targetDir, sourceFile.name).apply {
             writeBytes(sourceFile.readBytes())
-            setReadable(true, false) // 兼容 Android 6 安装失败问题
+            // 兼容 Android 6 安装失败问题：安装器是另一个进程，APK 和它所在的目录都要对它可读可进入
+            setReadable(true, false)
+            targetDir.setReadable(true, false)
+            targetDir.setExecutable(true, false)
         }
 
         Log.d(TAG, "Copied APK to: ${targetApk.absolutePath}")
