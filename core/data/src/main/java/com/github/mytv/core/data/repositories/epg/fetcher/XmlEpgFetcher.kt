@@ -43,7 +43,8 @@ class XmlEpgFetcher : EpgFetcher {
 
     /** XMLTV 根元素 `<?xml` / `<tv` 出现得远比这早；粗判只为给出明确错误，真正校验在解析器 */
     private fun looksLikeXmltv(head: String): Boolean {
-        val text = head.trimStart('﻿', ' ', '\n', '\r', '\t')
+        // 跳过 UTF-8 BOM(0xFEFF) 与空白：有的服务器会在 XML 前带 BOM
+        val text = head.dropWhile { it.code == 0xFEFF || it.isWhitespace() }
         return text.startsWith("<?xml") || text.contains("<tv")
     }
 

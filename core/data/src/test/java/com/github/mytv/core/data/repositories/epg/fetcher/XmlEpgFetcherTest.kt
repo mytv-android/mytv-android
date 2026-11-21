@@ -70,6 +70,15 @@ class XmlEpgFetcherTest {
     }
 
     @Test
+    fun fetch_skipsUtf8BomAndLeadingWhitespace() = runBlocking {
+        // 有的服务器会在 XML 前带 UTF-8 BOM；用码点构造，源码里不出现不可见字符
+        val bom = 0xFEFF.toChar().toString()
+        val xml = bom + "\n  " + """<?xml version="1.0"?><tv></tv>"""
+        val stream = fetcher.fetch(bodyOf(xml, "text/xml"))
+        assertEquals(xml, stream.use { it.readBytes().toString(Charsets.UTF_8) })
+    }
+
+    @Test
     fun fetch_longXmltvReassemblesHeadAndRest() = runBlocking {
         // 跨过嗅探长度：头部与剩余部分必须无缝拼回
         val filler = "x".repeat(2000)
