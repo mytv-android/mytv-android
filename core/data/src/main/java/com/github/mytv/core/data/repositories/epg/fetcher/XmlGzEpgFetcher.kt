@@ -12,8 +12,8 @@ import java.util.zip.GZIPInputStream
  */
 class XmlGzEpgFetcher : EpgFetcher {
     override fun isSupport(url: String, contentType: String?): Boolean {
-        if (contentType == null) return url.split("?").first().endsWith(".gz")
-        return contentType.contains("gz", ignoreCase = true)
+        if (url.split("?").first().endsWith(".gz", ignoreCase = true)) return true
+        return contentType?.contains("gz", ignoreCase = true) == true
     }
 
     override suspend fun fetch(body: ResponseBody) = withContext(Dispatchers.IO) {

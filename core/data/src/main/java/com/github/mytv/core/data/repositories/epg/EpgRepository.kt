@@ -347,6 +347,21 @@ class EpgRepository(private val source: EpgSource) :
 }
 
 /**
+ * 交给 fetcher 判定的内容类型：gz 线索取 content-type 或 content-disposition 中先出现的那个，
+ * 否则原样用 content-type。
+ *
+ * [XmlEpgFetcher] 不再凭 Content-Type 拒绝下载——合法 XMLTV 被服务器标成 text/html、
+ * application/octet-stream 很常见（存成本地 xml 又能正常解析就是这种），按类型拦截只会让
+ * 节目单为空。这里只保留 gz 线索，让压缩源走 [XmlGzEpgFetcher]，其余一律下载后按内容判定。
+ */
+internal fun epgContentTypeForFetcher(contentType: String?, contentDisposition: String?): String? {
+    listOfNotNull(contentType, contentDisposition)
+        .firstOrNull { it.contains("gz", ignoreCase = true) }
+        ?.let { return it }
+    return contentType
+}
+
+/**
  * 节目单xml获取
  */
 private class EpgXmlRepository(private val source: EpgSource) :
@@ -375,14 +390,7 @@ private class EpgXmlRepository(private val source: EpgSource) :
                         // val contentEncoding = response.header("content-encoding")
                         val contentType = response.body?.contentType()?.toString()
                         val contentDisposition = response.header("content-disposition")
-                        val detectedContentType = sequenceOf(
-                            // contentEncoding,
-                            contentType,
-                            contentDisposition
-                        ).firstOrNull { header ->
-                            header?.contains("gz", ignoreCase = true) == true ||
-                                header?.contains("xml", ignoreCase = true) == true
-                        }
+                        val detectedContentType = epgContentTypeForFetcher(contentType, contentDisposition)
                         val fetcher = EpgFetcher.instances.first {
                             it.isSupport(request.url.toString(), detectedContentType)
                         }
@@ -395,7 +403,8 @@ private class EpgXmlRepository(private val source: EpgSource) :
                 t.value
             } catch (ex: Exception) {
                 log.e("获取节目单（${source.name}）xml失败", ex)
-                throw HttpException("获取节目单xml失败，请检查网络连接", ex)
+                // 内容不符时原因在 ex.message 里（如「不是 XMLTV」），别一律提示检查网络
+                throw HttpException("获取节目单xml失败：${ex.message ?: "请检查网络连接"}", ex)
             }
         }
     }
