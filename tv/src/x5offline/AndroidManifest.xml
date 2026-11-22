@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      X5 静态内置内核（so 融合）专用，只影响 x5offline flavor。
+
+      TBS 的安装器（com.tencent.smtt.utils.b.g）在 API >= 9 上只从
+      ApplicationInfo.nativeLibraryDir 里找 libtbs.*.so；而 AGP 在 minSdk >= 23 时
+      默认注入 android:extractNativeLibs="false"，这些 .so 不落到文件系统，
+      nativeLibraryDir 是个空目录，preinstallStaticTbs() 必然失败——表现为直播页提示
+      「X5内核不可用」并退回系统内核。这里显式声明让平台把内置内核解压出来。
+      manifest-merger 对 EXTRACT_NATIVE_LIBS 走的是 setAndroidAttributeIfMissing，
+      声明值不会被注入值覆盖。
+    -->
+    <application android:extractNativeLibs="true" />
+
+</manifest>

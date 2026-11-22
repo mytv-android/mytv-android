@@ -45,10 +45,19 @@ class X5CorePreLoadService : JobIntentService() {
             log.i("Android 版本大于 14，跳过 X5 内核初始化")
             return
         }
-        try{
+        // 静态内置内核（x5offline flavor）：so 融合装好后直接初始化 X5 环境，不要再走下面的
+        // 远程下载分支——离线版的意义就在于不依赖网络。在线 SDK 的 preinstallStaticTbs 会抛
+        // IllegalStateException，被 catch 后照旧走下载分支。
+        val staticCoreInstalled = try {
             QbSdk.preinstallStaticTbs(applicationContext)
-        }catch (e: Exception) {
+        } catch (e: Exception) {
             log.e("加载预安装 TBS 内核失败: ${e.message}")
+            false
+        }
+        if (staticCoreInstalled) {
+            log.i("静态内置 TBS 内核就绪，初始化 X5 环境")
+            QbSdk.initX5Environment(applicationContext, cb)
+            return
         }
         if(QbSdk.canLoadX5(applicationContext)) {
             log.i("X5 内核已加载，跳过初始化")

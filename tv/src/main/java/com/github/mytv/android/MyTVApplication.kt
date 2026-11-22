@@ -108,6 +108,17 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, Configurati
                 )
             }
             com.github.mytv.core.util.utils.M3u8AnalysisUtil.updateParallelCount()
+            // 用户选了 X5 内核时，应用一启动就排预加载：内核就绪需要时间（离线版首次还要
+            // 安装内置内核），等进直播页再装必然赶不上，会被判定「X5不可用」退回系统内核。
+            // 服务跑在主进程，安装结果落在磁盘上，:player 进程读 canLoadX5 同样看得到。
+            if (com.github.mytv.android.ui.utils.Configs.webViewCore ==
+                com.github.mytv.android.ui.utils.Configs.WebViewCore.X5
+            ) {
+                X5CorePreLoadService.enqueueWork(
+                    applicationContext,
+                    Intent(applicationContext, X5CorePreLoadService::class.java),
+                )
+            }
             // 通知渠道 ID 已随包名更名（top.yogiczy.mytv.tv.* → com.github.mytv.android.*），
             // 删除旧渠道以免残留在系统通知设置里；重复调用幂等，不存在的渠道是空操作。
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

@@ -71,6 +71,7 @@ import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
 import com.github.mytv.android.ui.utils.Configs
+import kotlinx.coroutines.delay
 
 /**
  * 音频屏保触发条件：开关开启，且当前流已确认没有视频轨。
@@ -99,6 +100,10 @@ private fun preInitX5Core(context: Context) {
     val intent = Intent(context, X5CorePreLoadService::class.java)
     X5CorePreLoadService.enqueueWork(context, intent)
 }
+
+/** X5 内核预加载等待上限：给冷启动时的安装/初始化留时间，超时才回退系统内核 */
+private const val X5_PRELOAD_WAIT_MS = 5_000L
+private const val X5_PRELOAD_POLL_MS = 250L
 
 /**
  * The app's subtitle vertical position setting (bottomPaddingFraction) is applied by
@@ -135,15 +140,28 @@ fun VideoPlayerScreen(
     key(state.instance){
         if (state.instance is WebViewVideoPlayer) {
             val context = LocalContext.current
-            val isX5Available = com.tencent.smtt.sdk.QbSdk.canLoadX5(context)
-            if (Configs.webViewCore == Configs.WebViewCore.X5 && !isX5Available){
-                Configs.webViewCore = Configs.WebViewCore.SYSTEM
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.ui_x5_core_preload_not_supported),
-                    Toast.LENGTH_LONG
-                ).show()
-                preInitX5Core(context)
+            // canLoadX5 为 false 可能只是中间态：离线版首次启动要安装内置内核，在线版可能
+            // 正在下载。先排一次预加载并有限等待，超时才回退系统内核，别把用户选的 X5 无声改掉。
+            if (Configs.webViewCore == Configs.WebViewCore.X5 &&
+                !com.tencent.smtt.sdk.QbSdk.canLoadX5(context)
+            ) {
+                LaunchedEffect(Unit) {
+                    preInitX5Core(context)
+                    val deadline = System.currentTimeMillis() + X5_PRELOAD_WAIT_MS
+                    while (!com.tencent.smtt.sdk.QbSdk.canLoadX5(context) &&
+                        System.currentTimeMillis() < deadline
+                    ) {
+                        delay(X5_PRELOAD_POLL_MS)
+                    }
+                    if (!com.tencent.smtt.sdk.QbSdk.canLoadX5(context)) {
+                        Configs.webViewCore = Configs.WebViewCore.SYSTEM
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.ui_x5_core_preload_not_supported),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
             }
             when (Configs.webViewCore) {
                 Configs.WebViewCore.SYSTEM -> {
