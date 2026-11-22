@@ -1,12 +1,11 @@
 package com.github.mytv.android.ui.screensold.update
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -29,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -42,6 +40,7 @@ import com.github.mytv.core.util.utils.ApkInstaller
 import com.github.mytv.android.BuildConfig
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.material.Button
+import com.github.mytv.android.ui.material.SimplePopup
 import com.github.mytv.android.ui.screen.update.updateVM
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.SAFE_AREA_HORIZONTAL_PADDING
@@ -60,9 +59,12 @@ import java.io.File
  * 开机直进直播时应用停在播放器进程，[com.github.mytv.android.ui.screen.main.MainScreen] 里的
  * 启动检查根本不会执行，所以强提醒必须挂在播放器内容上。强提醒不记「已忽略」：
  * 只要还有新版本，每次进入都重新提醒。
+ *
+ * 提醒本身走 [SimplePopup]：宿主在页面最末尾渲染，自带初始焦点、焦点不出圈与返回处理，
+ * 页面的按键 / 返回拦不到它。
  */
 @Composable
-fun BoxScope.UpdateRemindScreen(
+fun UpdateRemindScreen(
     modifier: Modifier = Modifier,
     suppressedProvider: () -> Boolean = { false },
 ) {
@@ -106,130 +108,112 @@ fun BoxScope.UpdateRemindScreen(
         visible = true
     }
 
-    // 回看结束、预约到点这类同样需要用户操作的提示出现时先让位，等它们关掉再显示。
-    if (!visible) return
-    if (suppressedProvider()) return
-
-    val latestRelease = updateViewModel.latestRelease
-
     fun dismiss() {
         visible = false
     }
 
-    // Android 16 起 target 36 的应用收不到 KEYCODE_BACK，返回需走 OnBackPressedDispatcher。
-    BackHandler { dismiss() }
+    val latestRelease = updateViewModel.latestRelease
 
-    Box(
-        modifier = modifier
-            .matchParentSize()
-            .background(dynamicCinema.surfaces.overlay.copy(alpha = 0.92f))
-            // 播放器根节点在更外层监听按键，这里必须在预览阶段消费掉换台、返回等键，
-            // 只放行方向键和确认键给提醒页自己的焦点导航。
-            .onPreviewKeyEvent { event ->
-                when (event.nativeKeyEvent.keyCode) {
-                    NativeKeyEvent.KEYCODE_DPAD_UP,
-                    NativeKeyEvent.KEYCODE_DPAD_DOWN,
-                    NativeKeyEvent.KEYCODE_DPAD_LEFT,
-                    NativeKeyEvent.KEYCODE_DPAD_RIGHT,
-                    NativeKeyEvent.KEYCODE_DPAD_CENTER,
-                    NativeKeyEvent.KEYCODE_ENTER,
-                    NativeKeyEvent.KEYCODE_NUMPAD_ENTER,
-                    -> false
-
-                    // 返回键等同「忽略并返回」，避免开机直进直播时被 Activity 层的退出兜底接走。
-                    NativeKeyEvent.KEYCODE_BACK -> {
-                        if (event.type == KeyEventType.KeyUp) dismiss()
-                        true
-                    }
-
-                    else -> true
-                }
-            }
-            .padding(if (isPortraitLayout()) 16.dp else SAFE_AREA_HORIZONTAL_PADDING.dp),
+    // 回看结束、预约到点这类同样需要用户操作的提示出现时先让位，等它们关掉再显示。
+    // 用 SimplePopup 而不是叠在页面里的普通 Box：页面自己（设置页导航、播放器根节点）也监听按键和返回，
+    // 平铺的层抢不到焦点、返回回调又比页面先注册（Android 后注册者优先），遥控器会被页面接走。
+    // SimplePopup 在应用末尾的宿主里渲染，自带初始焦点、焦点不出圈与返回处理。
+    SimplePopup(
+        visibleProvider = { visible && !suppressedProvider() },
+        onDismissRequest = ::dismiss,
+        // 遮罩由下面这层 Box 自己画，弹窗宿主不再叠一层 scrim
+        backgroundAlpha = 0f,
     ) {
-        AdaptiveRowOrColumn(
-            modifier = Modifier.align(Alignment.Center),
-            landscapeSpacing = 2.gridColumns(),
-            portraitSpacing = 24.dp,
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(dynamicCinema.surfaces.overlay.copy(alpha = 0.92f))
+                .padding(if (isPortraitLayout()) 16.dp else SAFE_AREA_HORIZONTAL_PADDING.dp),
         ) {
-            Column(
-                modifier = Modifier.adaptiveWidth(5.gridColumns()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+            AdaptiveRowOrColumn(
+                modifier = Modifier.align(Alignment.Center),
+                landscapeSpacing = 2.gridColumns(),
+                portraitSpacing = 24.dp,
             ) {
-                Text(
-                    stringResource(R.string.ui_update_latest_version, latestRelease.version),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = dynamicCinema.surfaces.overlayContent,
-                )
-                Box(
-                    modifier = Modifier
-                        .heightIn(max = 240.dp)
-                        .verticalScroll(descriptionScrollState)
-                        .focusable()
-                        .onKeyEvent {
-                            if (it.type == KeyEventType.KeyDown) {
-                                when (it.nativeKeyEvent.keyCode) {
-                                    NativeKeyEvent.KEYCODE_DPAD_UP -> {
-                                        if (descriptionScrollState.value > 0) {
-                                            coroutineScope.launch {
-                                                descriptionScrollState.animateScrollTo(
-                                                    (descriptionScrollState.value - 100).coerceAtLeast(0)
-                                                )
-                                            }
-                                            true
-                                        } else false
-                                    }
-
-                                    NativeKeyEvent.KEYCODE_DPAD_DOWN -> {
-                                        if (descriptionScrollState.value < descriptionScrollState.maxValue) {
-                                            coroutineScope.launch {
-                                                descriptionScrollState.animateScrollTo(
-                                                    (descriptionScrollState.value + 100).coerceAtMost(
-                                                        descriptionScrollState.maxValue
-                                                    )
-                                                )
-                                            }
-                                            true
-                                        } else false
-                                    }
-
-                                    else -> false
-                                }
-                            } else false
-                        },
+                Column(
+                    modifier = Modifier.adaptiveWidth(5.gridColumns()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text(
-                        latestRelease.description,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.8f),
+                        stringResource(R.string.ui_update_latest_version, latestRelease.version),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = dynamicCinema.surfaces.overlayContent,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .heightIn(max = 240.dp)
+                            .verticalScroll(descriptionScrollState)
+                            .focusable()
+                            .onKeyEvent {
+                                if (it.type == KeyEventType.KeyDown) {
+                                    when (it.nativeKeyEvent.keyCode) {
+                                        NativeKeyEvent.KEYCODE_DPAD_UP -> {
+                                            if (descriptionScrollState.value > 0) {
+                                                coroutineScope.launch {
+                                                    descriptionScrollState.animateScrollTo(
+                                                        (descriptionScrollState.value - 100).coerceAtLeast(0)
+                                                    )
+                                                }
+                                                true
+                                            } else false
+                                        }
+
+                                        NativeKeyEvent.KEYCODE_DPAD_DOWN -> {
+                                            if (descriptionScrollState.value < descriptionScrollState.maxValue) {
+                                                coroutineScope.launch {
+                                                    descriptionScrollState.animateScrollTo(
+                                                        (descriptionScrollState.value + 100).coerceAtMost(
+                                                            descriptionScrollState.maxValue
+                                                        )
+                                                    )
+                                                }
+                                                true
+                                            } else false
+                                        }
+
+                                        else -> false
+                                    }
+                                } else false
+                            },
+                    ) {
+                        Text(
+                            latestRelease.description,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.8f),
+                        )
+                    }
+                }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                ) {
+                    if (updateViewModel.isUpdating) {
+                        UpdateRemindAction(
+                            modifier = Modifier.focusOnLaunched(),
+                            title = stringResource(R.string.ui_update_updating),
+                            isPrimary = true,
+                        )
+                    } else {
+                        UpdateRemindAction(
+                            modifier = Modifier.focusOnLaunched(),
+                            title = stringResource(R.string.ui_update_now),
+                            isPrimary = true,
+                            onSelected = {
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    updateViewModel.downloadAndUpdate(latestFile)
+                                }
+                            },
+                        )
+                    }
+                    UpdateRemindAction(
+                        title = stringResource(R.string.ui_update_ignore_and_back),
+                        onSelected = ::dismiss,
                     )
                 }
-            }
-            Column(
-                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            ) {
-                if (updateViewModel.isUpdating) {
-                    UpdateRemindAction(
-                        modifier = Modifier.focusOnLaunched(),
-                        title = stringResource(R.string.ui_update_updating),
-                        isPrimary = true,
-                    )
-                } else {
-                    UpdateRemindAction(
-                        modifier = Modifier.focusOnLaunched(),
-                        title = stringResource(R.string.ui_update_now),
-                        isPrimary = true,
-                        onSelected = {
-                            coroutineScope.launch(Dispatchers.IO) {
-                                updateViewModel.downloadAndUpdate(latestFile)
-                            }
-                        },
-                    )
-                }
-                UpdateRemindAction(
-                    title = stringResource(R.string.ui_update_ignore_and_back),
-                    onSelected = ::dismiss,
-                )
             }
         }
     }

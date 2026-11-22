@@ -24,6 +24,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.github.mytv.android.cast.CastPlayBridge
 import com.github.mytv.android.mcp.RemoteControlBridge
+import com.github.mytv.android.ui.material.PopupHandleableApplication
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.SnackbarUI
 import com.github.mytv.android.ui.material.Visibility
@@ -134,16 +135,20 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 ProvideAdaptiveLayout(landscapeOverride = landscapeOverrideState.value) {
                     AppThemeWrapper(pageBackground = true) {
-                        PlayerScreen(
-                            voiceKeyword = voiceKeywordState.value,
-                            onVoiceKeywordConsumed = { voiceKeywordState.value = null },
-                            onExitToHome = { target ->
-                                handleExit(target, exitOnBack)
-                            },
-                            onRequestFullscreen = { orientationController.enterFullscreen() },
-                            onExitFullscreen = { orientationController.exitFullscreen() },
-                            isInFullscreenProvider = { orientationController.isInFullscreen() },
-                        )
+                        // 更新强提醒用 SimplePopup，必须由宿主渲染才能压在最上层、拿到焦点与返回；
+                        // 挂在这里时它也随播放器内容一起继承主题与自适应布局。
+                        PopupHandleableApplication {
+                            PlayerScreen(
+                                voiceKeyword = voiceKeywordState.value,
+                                onVoiceKeywordConsumed = { voiceKeywordState.value = null },
+                                onExitToHome = { target ->
+                                    handleExit(target, exitOnBack)
+                                },
+                                onRequestFullscreen = { orientationController.enterFullscreen() },
+                                onExitFullscreen = { orientationController.exitFullscreen() },
+                                isInFullscreenProvider = { orientationController.isInFullscreen() },
+                            )
+                        }
                     }
                     SnackbarUI()
                     Visibility({ Configs.debugShowFps }) { MonitorPopup() }
