@@ -13,7 +13,6 @@ data class ChannelGroupList(
 ) : List<ChannelGroup> by value {
     companion object {
         private data class UniqueChannelKey(
-            val groupName: String,
             val name: String,
             val standardName: String,
             val epgName: String,
@@ -57,19 +56,12 @@ data class ChannelGroupList(
         val ChannelGroupList.channelList: ChannelList
             get() = ChannelList(this.asSequence().flatMap { it.channelList.asSequence() }.toList())
 
-        /**
-         * 展平全部分组后的频道列表，按「分组 + 频道」去重。
-         *
-         * 分组是去重键的一部分：不同分组里的同名频道视为不同频道，各自保留一条
-         * （同一分组内完全相同的频道仍只保留首次出现的那条）。
-         */
         val ChannelGroupList.channelListUnique: ChannelList
             get() = ChannelList(
                 this.asSequence()
-                    .flatMap { group -> group.channelList.asSequence().map { group.name to it } }
-                    .distinctBy { (groupName, channel) ->
+                    .flatMap { it.channelList.asSequence() }
+                    .distinctBy { channel ->
                         UniqueChannelKey(
-                            groupName = groupName,
                             name = channel.name,
                             standardName = channel.standardName,
                             epgName = channel.epgName,
@@ -78,7 +70,6 @@ data class ChannelGroupList(
                             logo = channel.logo,
                         )
                     }
-                    .map { it.second }
                     .toList()
             )
     }
