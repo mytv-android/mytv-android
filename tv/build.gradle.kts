@@ -257,6 +257,13 @@ dependencies {
 
 androidComponents {
     onVariants { variant ->
+        // X5 离线内置内核需要 libtbs.*.so 解压到 nativeLibraryDir（TBS 安装器只认这里）。
+        // AGP 9 起不允许在 manifest 声明 android:extractNativeLibs，只能按变体走 DSL；
+        // 只给 x5offline 开，其它 flavor 保持 minSdk>=23 的默认「不压缩、不解压」。
+        if (variant.flavorName == "x5offline") {
+            variant.packaging.jniLibs.useLegacyPackaging.set(true)
+        }
+
         val outputTaskName = "copyAndRename${variant.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }}Apk"
         tasks.register<Copy>(outputTaskName) {
             duplicatesStrategy = DuplicatesStrategy.INCLUDE
