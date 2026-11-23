@@ -24,7 +24,9 @@ class GithubGitReleaseParser : GitReleaseParser {
             // 如果是对象，直接使用
             jsonElement.jsonObject
         }
-        val downloadUrl = GithubMirror.prefixForStatic() + json.getValue("assets").jsonArray[1].jsonObject["browser_download_url"]!!.jsonPrimitive.content
+        val downloadUrl = GithubMirror.staticUrl(
+            json.getValue("assets").jsonArray[1].jsonObject["browser_download_url"]!!.jsonPrimitive.content
+        )
         return GitRelease(
             version = json.getValue("tag_name").jsonPrimitive.content.substring(1),
             downloadUrl = downloadUrl,

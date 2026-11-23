@@ -94,8 +94,13 @@ object RealtimeSuperResolutionModelManager {
         val parent = cachedModelFile.parentFile ?: error("Unable to create realtime model directory")
         parent.mkdirs()
         var lastError: Throwable? = null
-        // 模型放在 GitHub Release 上，先按设置里钉住的镜像线路试，直连兜底
-        for (url in listOf(GithubMirror.prefixForStatic()) + model.urls) {
+        // 模型放在 GitHub Release 上，按镜像线路顺序逐个试，直连兜底。
+        // 之前这里是 listOf(prefix) + model.urls，第一项只是个前缀不是完整地址，
+        // 下载必然失败，等于后面的地址全都走了直连、镜像白配。
+        val candidateUrls = model.urls.flatMap { target ->
+            GithubMirror.candidates(target, GithubMirror.selected()).mapNotNull { it.urlFor(target) }
+        }
+        for (url in candidateUrls) {
             val temporaryFile = File(parent, "$MODEL_FILE_NAME.tmp")
             try {
                 _state.value = State.Downloading(0f)

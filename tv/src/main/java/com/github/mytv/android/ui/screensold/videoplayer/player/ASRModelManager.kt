@@ -129,7 +129,7 @@ object ASRModelManager {
      */
     private fun proxiedUrl(url: String): String =
         if (url.startsWith("https://github.com/")) {
-            GithubMirror.prefixForStatic() + url
+            GithubMirror.staticUrl(url)
         } else {
             url
         }

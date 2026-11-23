@@ -247,7 +247,7 @@ class VadDetector(
     /** VAD 模型同样托管在 mytv-lib 的 GitHub Release 上，按设置里钉住的镜像线路优先。 */
     private fun proxiedUrl(url: String): String =
         if (url.startsWith("https://github.com/")) {
-            GithubMirror.prefixForStatic() + url
+            GithubMirror.staticUrl(url)
         } else {
             url
         }
