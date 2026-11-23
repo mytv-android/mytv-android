@@ -8,7 +8,7 @@ import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.cha
 class ChannelGroupListTest {
 
     @Test
-    fun channelListUnique_deduplicatesSameChannelAcrossGroups() {
+    fun channelListUnique_keepsSameChannelInDifferentGroups() {
         val sharedChannel = Channel(
             name = "CCTV13 新闻 HD",
             standardName = "CCTV13",
@@ -32,7 +32,36 @@ class ChannelGroupListTest {
             )
         )
 
+        // 不同分组的同名频道视为不同频道，各保留一条
+        assertEquals(2, groupList.channelListUnique.size)
+    }
+
+    @Test
+    fun channelListUnique_deduplicatesSameChannelWithinOneGroup() {
+        val sharedChannel = Channel(
+            name = "CCTV13 新闻 HD",
+            standardName = "CCTV13",
+            epgName = "CCTV13 新闻 HD",
+            lineList = ChannelLineList(
+                listOf(ChannelLine(url = "https://example.com/live/cctv13.m3u8"))
+            ),
+            logo = "https://example.com/cctv13.png",
+        )
+
+        val groupList = ChannelGroupList(
+            listOf(
+                ChannelGroup(
+                    name = "央视",
+                    channelList = ChannelList(
+                        listOf(sharedChannel.copy(index = 0), sharedChannel.copy(index = 3))
+                    ),
+                ),
+            )
+        )
+
+        // 同一分组内完全相同的频道仍只保留首次出现的那条
         assertEquals(1, groupList.channelListUnique.size)
+        assertEquals(0, groupList.channelListUnique.single().index)
     }
 
     @Test
