@@ -205,6 +205,17 @@ fun ClassicChannelScreen(
             }
         )
     }
+    // 同一个频道可能同时出现在多个分组，只按频道名找分组永远落到第一个含它的分组：
+    // 在 B 组选台、再开面板光标却回到 A 组。先用上次选台记下的分组名还原，
+    // 该分组已不含当前频道（换台/换源/列表变更）时才退回第一个含它的分组。
+    val initChannelGroup = remember {
+        initialChannelGroup(
+            groups = currentSourceGroups,
+            lastSelectedGroupName = Configs.classicPanelLastSelectedGroupName,
+            currentChannelName = currentChannel.name,
+            fallbackGroup = channelGroupList.getOrNull(max(0, initCurrentGroupIdx)),
+        )
+    }
     val favoriteListEmpty = favoriteChannelListProvider().isEmpty()
     val historyListEmpty = historyChannelListProvider().isEmpty()
     var focusedChannelGroup by remember {
@@ -213,10 +224,8 @@ fun ClassicChannelScreen(
                 ClassicPanelScreenHistoryChannelGroup
             else if (channelFavoriteListVisible && !favoriteListEmpty)
                 ClassicPanelScreenFavoriteChannelGroup
-            else if (channelGroupList.isNotEmpty())
-                channelGroupList[max(0, initCurrentGroupIdx)]
             else
-                emptyChannelGroup
+                initChannelGroup ?: emptyChannelGroup
         )
     }
     var focusedChannel by remember { mutableStateOf(
@@ -570,9 +579,16 @@ fun ClassicChannelScreen(
                         epgProgrammeReserveListProvider = { channelReservations },
                         supportPlaybackProvider = { supportPlaybackProvider(focusedChannel) },
                         currentPlaybackEpgProgrammeProvider = currentPlaybackEpgProgrammeProvider,
-                        onEpgProgrammePlayback = { onEpgProgrammePlayback(focusedChannel, it) },
+                        onEpgProgrammePlayback = {
+                            // 节目单面板同样属于当前聚焦的分组，从这里换台也要记住分组
+                            saveLastSelectedGroupName(focusedChannelGroup.name)
+                            onEpgProgrammePlayback(focusedChannel, it)
+                        },
                         onEpgProgrammeReserve = { onEpgProgrammeReserve(focusedChannel, it) },
-                        onEpgProgrammeLive = { onEpgProgrammeLive(focusedChannel) },
+                        onEpgProgrammeLive = {
+                            saveLastSelectedGroupName(focusedChannelGroup.name)
+                            onEpgProgrammeLive(focusedChannel)
+                        },
                         onUserAction = { screenAutoCloseState.active() },
                         shouldRequestInitialFocusProvider = { epgListInitialFocusPending && !epgAlways },
                         onInitialFocusRequested = { epgListInitialFocusPending = false },
