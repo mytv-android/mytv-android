@@ -64,6 +64,7 @@ import com.github.mytv.android.ui.screen.update.UpdateScreen
 import com.github.mytv.android.ui.screen.update.UpdateViewModel
 import com.github.mytv.android.ui.screen.update.updateVM
 import com.github.mytv.android.ui.utils.AppRefreshCoordinator
+import com.github.mytv.android.ui.utils.FavoritePlaybackResolver
 import com.github.mytv.android.ui.utils.handleAppRemoteKeys
 import com.github.mytv.android.ui.utils.navigateSingleTop
 import com.github.mytv.android.R
@@ -133,7 +134,13 @@ fun MainScreen(
     }
 
     fun onChannelSelected(channel: Channel) {
-        settingsViewModel.iptvChannelLastPlay = channel
+        // 跨订阅收藏：优先当前源目录里的同名频道，没有才按收藏记录的线路起播（不换源）
+        val resolved = FavoritePlaybackResolver.resolve(
+            channel = channel,
+            channelGroupList = filteredChannelGroupListProvider(),
+            favoriteChannels = favoriteChannelListProvider(),
+        ) ?: channel
+        settingsViewModel.iptvChannelLastPlay = resolved
         settingsViewModel.iptvChannelLastPlayLineIdx = 0
         context.startActivity(PlayerActivity.intent(context))
     }

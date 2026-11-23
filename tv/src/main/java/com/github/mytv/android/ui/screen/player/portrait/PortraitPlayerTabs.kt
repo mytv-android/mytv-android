@@ -63,6 +63,7 @@ import com.github.mytv.android.ui.screensold.quickop.components.FrameInterpolati
 import com.github.mytv.android.ui.screensold.quickop.components.SuperResolutionLabel
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.FavoritePlaybackResolver
 
 // ════════════════════════════ 频道 Tab ════════════════════════════
 
@@ -184,7 +185,14 @@ fun PortraitChannelTab(
             },
             onChannelClick = { channel ->
                 if (channel.name != mainContentState.currentChannel.name) {
-                    mainContentState.changeCurrentChannel(channel)
+                    // 跨订阅收藏：优先当前源目录里的同名频道，没有才按收藏记录的线路播（不换源）
+                    mainContentState.changeCurrentChannel(
+                        FavoritePlaybackResolver.resolve(
+                            channel = channel,
+                            channelGroupList = filteredChannelGroupListProvider(),
+                            favoriteChannels = favoriteChannelListProvider(),
+                        ) ?: channel
+                    )
                 }
             },
             onChannelLongClick = onChannelFavoriteToggle,

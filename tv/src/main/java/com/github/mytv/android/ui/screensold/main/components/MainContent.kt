@@ -133,6 +133,7 @@ import com.github.mytv.android.ui.utils.backKeyHandler
 import com.github.mytv.android.ui.utils.handleAppRemoteKeys
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.FavoritePlaybackResolver
 import com.github.mytv.android.ui.utils.IptvSourcePreview
 import com.github.mytv.android.ui.utils.PaneSplit
 import com.github.mytv.android.ui.utils.PlayerCommand
@@ -380,9 +381,13 @@ fun MainContent(
         val initCurrentChannel = if (lastChannel == Channel.EMPTY || lastChannel.name.isBlank()) {
             null
         } else {
-            channelGroupList.channelList.firstOrNull { channel ->
-                channel.name == lastChannel.name || channel.standardName == lastChannel.standardName
-            } ?: null
+            // 跨订阅收藏：当前源目录里没有这个台时按收藏记录的线路播，
+            // 不再回落到当前源的第一个频道（那会放成一个不相干的台）
+            FavoritePlaybackResolver.resolve(
+                channel = lastChannel,
+                channelGroupList = channelGroupList,
+                favoriteChannels = favoriteChannelListProvider(),
+            )
         }
         // EpgGuide 通过 SP 写入的待回看节目。消费后清空，避免下次启动误入回看。
         val pendingPlayback = Configs.iptvChannelPendingPlaybackProgramme
@@ -401,7 +406,7 @@ fun MainContent(
                     targetLine?.url == currentLine.url
 
             if (!isSamePlaybackTarget || pendingPlayback != null) {
-                log.i("加载就绪，切换至当前源的对应频道: ${initCurrentChannel.name}${if (pendingPlayback != null) "（回看 ${pendingPlayback.title}）" else ""}")
+                log.i("加载就绪，切换至对应频道: ${initCurrentChannel.name}${if (pendingPlayback != null) "（回看 ${pendingPlayback.title}）" else ""}")
                 mainContentState.changeCurrentChannel(initCurrentChannel, lastLineIdx, pendingPlayback)
             }
         } else {
@@ -1421,9 +1426,15 @@ fun MainContent(
                 historyChannelListProvider = historyChannelListProvider,
                 currentChannelProvider = { mainContentState.currentChannel },
                 currentChannelLineIdxProvider = { mainContentState.currentChannelLineIdx },
-                onChannelSelected = {
+                onChannelSelected = { channel ->
                     mainContentState.isChannelScreenVisible = false
-                    mainContentState.changeCurrentChannel(it)
+                    mainContentState.changeCurrentChannel(
+                        FavoritePlaybackResolver.resolve(
+                            channel = channel,
+                            channelGroupList = filteredChannelGroupListProvider(),
+                            favoriteChannels = favoriteChannelListProvider(),
+                        ) ?: channel
+                    )
                 },
                 onChannelFavoriteToggle = onChannelFavoriteToggle,
                 epgListProvider = epgListProvider,
@@ -1457,9 +1468,15 @@ fun MainContent(
                 historyChannelListProvider = historyChannelListProvider,
                 currentChannelProvider = { mainContentState.currentChannel },
                 currentChannelLineIdxProvider = { mainContentState.currentChannelLineIdx },
-                onChannelSelected = {
+                onChannelSelected = { channel ->
                     mainContentState.isChannelScreenVisible = false
-                    mainContentState.changeCurrentChannel(it)
+                    mainContentState.changeCurrentChannel(
+                        FavoritePlaybackResolver.resolve(
+                            channel = channel,
+                            channelGroupList = filteredChannelGroupListProvider(),
+                            favoriteChannels = favoriteChannelListProvider(),
+                        ) ?: channel
+                    )
                 },
                 onChannelFavoriteToggle = onChannelFavoriteToggle,
                 epgListProvider = epgListProvider,

@@ -47,16 +47,9 @@ fun PlayerScreen(
 ) {
     val viewModel = playerVM
 
-    // 跨订阅收藏：收藏记录自带所属订阅源，直接按该源进播放器。
-    // 不切的话播放器仍按当前源的目录对账，就绪后会把频道顶成当前源的同名频道（或第一个频道）。
-    val initialSource = remember {
-        resolveStartupSource(
-            lastPlay = settingsViewModel.iptvChannelLastPlay,
-            favoriteList = settingsViewModel.iptvChannelFavoriteList,
-            sourceList = settingsViewModel.iptvSourceList,
-            currentSource = settingsViewModel.iptvSourceCurrent,
-        )
-    }
+    // 跨订阅收藏不切换订阅源：待播频道按「当前源优先、收藏兜底」落地
+    // （见 FavoritePlaybackResolver），播放器目录仍是当前源。
+    val initialSource = remember { settingsViewModel.iptvSourceCurrent }
     val initialChannelGroupList = remember {
         buildPlayerChannelGroupList(
             lastPlay = settingsViewModel.iptvChannelLastPlay,
@@ -67,9 +60,6 @@ fun PlayerScreen(
     }
 
     LaunchedEffect(viewModel) {
-        if (initialSource != settingsViewModel.iptvSourceCurrent) {
-            settingsViewModel.iptvSourceCurrent = initialSource
-        }
         viewModel.initializeChannelGroupList(
             initialChannelGroupList = initialChannelGroupList,
             source = initialSource,
@@ -203,23 +193,6 @@ private fun buildPlayerChannelGroupList(
         )
     ).withMetadata()
 }
-
-/**
- * 进播放器时的起始订阅源：待播频道若是一条收藏，返回它所属的订阅源，
- * 否则沿用当前源。跨源收藏靠这里切源，播放器才能在当前源的目录里找回同一条线路。
- */
-internal fun resolveStartupSource(
-    lastPlay: Channel,
-    favoriteList: ChannelFavoriteList,
-    sourceList: List<IptvSource>,
-    currentSource: IptvSource,
-): IptvSource =
-    favoriteList
-        .firstOrNull { favorite ->
-            favorite.channel.name == lastPlay.name && favorite.channel.lineList == lastPlay.lineList
-        }
-        ?.let { favorite -> sourceList.firstOrNull { it.name == favorite.iptvSourceName } }
-        ?: currentSource
 
 private fun Channel.isValidPlayerChannel(): Boolean =
     this != Channel.EMPTY &&

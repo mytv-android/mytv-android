@@ -265,8 +265,10 @@ class PlayerViewModel : ViewModel() {
 
             EpgList.clearCache()
             val channelGroupList = state.channelGroupList
+            // 收藏可能来自其他订阅源（不在当前目录里），一并算进过滤集，跨源收藏才有节目单
             val filteredChannels =
-                channelGroupList.channelList.asSequence()
+                (channelGroupList.channelList + Configs.iptvChannelFavoriteList.map { it.channel })
+                    .asSequence()
                     .flatMap { channel ->
                         sequenceOf(channel.epgID, channel.epgName, channel.name, channel.standardName)
                             .asSequence()
