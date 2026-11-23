@@ -579,6 +579,24 @@ object Configs {
         /** 播放器 字幕翻译译文位置（below = 原文下方，above = 原文上方） */
         VIDEO_PLAYER_ASR_TRANSLATION_POSITION,
 
+        /** 播放器 字幕翻译 LLM 端点 */
+        VIDEO_PLAYER_ASR_TRANSLATION_LLM_ENDPOINT,
+
+        /** 播放器 字幕翻译 LLM 协议（anthropic / openai_completion / openai_response） */
+        VIDEO_PLAYER_ASR_TRANSLATION_LLM_PROTOCOL,
+
+        /** 播放器 字幕翻译 LLM API Key */
+        VIDEO_PLAYER_ASR_TRANSLATION_LLM_API_KEY,
+
+        /** 播放器 字幕翻译 LLM 模型名 */
+        VIDEO_PLAYER_ASR_TRANSLATION_LLM_MODEL,
+
+        /** 播放器 字幕翻译 LLM User-Agent */
+        VIDEO_PLAYER_ASR_TRANSLATION_LLM_UA,
+
+        /** 播放器 字幕翻译 LLM 思考级别（off / low / medium / high） */
+        VIDEO_PLAYER_ASR_TRANSLATION_LLM_THINKING,
+
         /** 播放器 ASR 模式 (OFF / RENDERER_ONLY / SOURCE_TAP_PREFERRED) */
         VIDEO_PLAYER_ASR_MODE,
 
@@ -1728,6 +1746,24 @@ object Configs {
     /** 播放器 字幕翻译译文位置："below" 原文下方（默认）/ "above" 原文上方 */
     var videoPlayerASRTranslationPosition by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_POSITION.name, "below")
 
+    /** 播放器 字幕翻译 LLM 端点，留空按协议用官方默认值 */
+    var videoPlayerASRTranslationLlmEndpoint by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_LLM_ENDPOINT.name, "")
+
+    /** 播放器 字幕翻译 LLM 协议："anthropic" / "openai_completion" / "openai_response" */
+    var videoPlayerASRTranslationLlmProtocol by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_LLM_PROTOCOL.name, "")
+
+    /** 播放器 字幕翻译 LLM API Key */
+    var videoPlayerASRTranslationLlmApiKey by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_LLM_API_KEY.name, "")
+
+    /** 播放器 字幕翻译 LLM 模型名 */
+    var videoPlayerASRTranslationLlmModel by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_LLM_MODEL.name, "")
+
+    /** 播放器 字幕翻译 LLM User-Agent，留空用内置默认值 */
+    var videoPlayerASRTranslationLlmUa by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_LLM_UA.name, "")
+
+    /** 播放器 字幕翻译 LLM 思考级别："off"（默认）/ "low" / "medium" / "high" */
+    var videoPlayerASRTranslationLlmThinking by SpState.string(KEY.VIDEO_PLAYER_ASR_TRANSLATION_LLM_THINKING.name, "off")
+
     /** 播放器 ASR 模式 */
     var videoPlayerASRMode by SpState.enumInt(
         KEY.VIDEO_PLAYER_ASR_MODE.name,
@@ -2431,6 +2467,12 @@ object Configs {
             videoPlayerASRTranslationHideOriginal = videoPlayerASRTranslationHideOriginal,
             videoPlayerASRTranslationColor = videoPlayerASRTranslationColor,
             videoPlayerASRTranslationPosition = videoPlayerASRTranslationPosition,
+            videoPlayerASRTranslationLlmEndpoint = videoPlayerASRTranslationLlmEndpoint,
+            videoPlayerASRTranslationLlmProtocol = videoPlayerASRTranslationLlmProtocol,
+            videoPlayerASRTranslationLlmApiKey = videoPlayerASRTranslationLlmApiKey,
+            videoPlayerASRTranslationLlmModel = videoPlayerASRTranslationLlmModel,
+            videoPlayerASRTranslationLlmUa = videoPlayerASRTranslationLlmUa,
+            videoPlayerASRTranslationLlmThinking = videoPlayerASRTranslationLlmThinking,
             videoPlayerASRMode = videoPlayerASRMode,
             videoPlayerASRLeadTimeMs = videoPlayerASRLeadTimeMs,
             videoPlayerASRAutoStreamingFallback = videoPlayerASRAutoStreamingFallback,
@@ -2631,6 +2673,20 @@ object Configs {
         configs.videoPlayerASRTranslationColor?.let { videoPlayerASRTranslationColor = it }
         configs.videoPlayerASRTranslationPosition?.let {
             if (it == "above" || it == "below") videoPlayerASRTranslationPosition = it
+        }
+        configs.videoPlayerASRTranslationLlmEndpoint?.let { videoPlayerASRTranslationLlmEndpoint = it }
+        configs.videoPlayerASRTranslationLlmProtocol?.let {
+            if (it == "anthropic" || it == "openai_completion" || it == "openai_response") {
+                videoPlayerASRTranslationLlmProtocol = it
+            }
+        }
+        configs.videoPlayerASRTranslationLlmApiKey?.let { videoPlayerASRTranslationLlmApiKey = it }
+        configs.videoPlayerASRTranslationLlmModel?.let { videoPlayerASRTranslationLlmModel = it }
+        configs.videoPlayerASRTranslationLlmUa?.let { videoPlayerASRTranslationLlmUa = it }
+        configs.videoPlayerASRTranslationLlmThinking?.let {
+            if (it == "off" || it == "low" || it == "medium" || it == "high") {
+                videoPlayerASRTranslationLlmThinking = it
+            }
         }
         configs.videoPlayerASRMode?.let { videoPlayerASRMode = it }
         configs.videoPlayerASRLeadTimeMs?.let { videoPlayerASRLeadTimeMs = it.coerceIn(0, 10_000) }
@@ -2839,6 +2895,12 @@ object Configs {
         val videoPlayerASRTranslationHideOriginal: Boolean? = null,
         val videoPlayerASRTranslationColor: Int? = null,
         val videoPlayerASRTranslationPosition: String? = null,
+        val videoPlayerASRTranslationLlmEndpoint: String? = null,
+        val videoPlayerASRTranslationLlmProtocol: String? = null,
+        val videoPlayerASRTranslationLlmApiKey: String? = null,
+        val videoPlayerASRTranslationLlmModel: String? = null,
+        val videoPlayerASRTranslationLlmUa: String? = null,
+        val videoPlayerASRTranslationLlmThinking: String? = null,
         val videoPlayerASRMode: ASRMode? = null,
         val videoPlayerASRLeadTimeMs: Int? = null,
         val videoPlayerASRAutoStreamingFallback: Boolean? = null,
@@ -2940,6 +3002,12 @@ object Configs {
             videoPlayerASRTranslationYoudaoAppSecret = null,
             videoPlayerASRTranslationMicrosoftKey = null,
             videoPlayerASRTranslationMicrosoftRegion = null,
+            videoPlayerASRTranslationLlmEndpoint = null,
+            videoPlayerASRTranslationLlmProtocol = null,
+            videoPlayerASRTranslationLlmApiKey = null,
+            videoPlayerASRTranslationLlmModel = null,
+            videoPlayerASRTranslationLlmUa = null,
+            videoPlayerASRTranslationLlmThinking = null,
             videoPlayerASRMode = null,
             videoPlayerASRLeadTimeMs = null,
             videoPlayerASRAutoStreamingFallback = null,

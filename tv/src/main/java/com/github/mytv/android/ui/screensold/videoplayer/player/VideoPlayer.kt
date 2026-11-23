@@ -56,6 +56,7 @@ import com.github.mytv.android.ui.screensold.videoplayer.player.translation.MTra
 import com.github.mytv.android.ui.screensold.videoplayer.player.translation.YoudaoTranslationEngine
 import com.github.mytv.android.ui.screensold.videoplayer.player.translation.GoogleTranslationEngine
 import com.github.mytv.android.ui.screensold.videoplayer.player.translation.MicrosoftTranslationEngine
+import com.github.mytv.android.ui.screensold.videoplayer.player.translation.LLMTranslationEngine
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrResult
 import com.github.mytv.android.ui.screensold.videoplayer.player.asr.AsrToken
@@ -543,6 +544,18 @@ abstract class VideoPlayer(
                 val region = Configs.videoPlayerASRTranslationMicrosoftRegion
                 if (key.isBlank()) null
                 else MicrosoftTranslationEngine(key, region)
+            }
+            "llm" -> {
+                val model = Configs.videoPlayerASRTranslationLlmModel
+                if (model.isBlank()) null
+                else LLMTranslationEngine(
+                    endpoint = Configs.videoPlayerASRTranslationLlmEndpoint,
+                    protocol = Configs.videoPlayerASRTranslationLlmProtocol,
+                    apiKey = Configs.videoPlayerASRTranslationLlmApiKey,
+                    model = model,
+                    userAgent = Configs.videoPlayerASRTranslationLlmUa,
+                    thinking = Configs.videoPlayerASRTranslationLlmThinking,
+                )
             }
             else -> null
         }

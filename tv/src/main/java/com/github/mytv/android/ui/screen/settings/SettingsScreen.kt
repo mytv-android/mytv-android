@@ -667,6 +667,14 @@ fun SettingsScreen(
                         onMicrosoftKeyChanged = { Configs.videoPlayerASRTranslationMicrosoftKey = it },
                         microsoftRegionProvider = { Configs.videoPlayerASRTranslationMicrosoftRegion },
                         onMicrosoftRegionChanged = { Configs.videoPlayerASRTranslationMicrosoftRegion = it },
+                        llmEndpointProvider = { Configs.videoPlayerASRTranslationLlmEndpoint },
+                        onLlmEndpointChanged = { Configs.videoPlayerASRTranslationLlmEndpoint = it },
+                        llmModelProvider = { Configs.videoPlayerASRTranslationLlmModel },
+                        onLlmModelChanged = { Configs.videoPlayerASRTranslationLlmModel = it },
+                        llmApiKeyProvider = { Configs.videoPlayerASRTranslationLlmApiKey },
+                        onLlmApiKeyChanged = { Configs.videoPlayerASRTranslationLlmApiKey = it },
+                        llmUaProvider = { Configs.videoPlayerASRTranslationLlmUa },
+                        onLlmUaChanged = { Configs.videoPlayerASRTranslationLlmUa = it },
                         onBackPressed = navigateUpInPane,
                     )
                 }

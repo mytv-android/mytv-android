@@ -17,6 +17,8 @@ import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsPickerItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsTextListItem
 import com.github.mytv.android.ui.screen.settings.components.translationEngineChoice
+import com.github.mytv.android.ui.screen.settings.components.translationLlmProtocolChoice
+import com.github.mytv.android.ui.screen.settings.components.translationLlmThinkingChoice
 import com.github.mytv.android.ui.screen.settings.components.translationPositionChoice
 import com.github.mytv.android.ui.screen.settings.components.translationTargetLangChoice
 import com.github.mytv.android.ui.material.Switch
@@ -52,6 +54,14 @@ fun SettingsVideoPlayerTranslationScreen(
     onMicrosoftKeyChanged: (String) -> Unit = {},
     microsoftRegionProvider: () -> String = { "" },
     onMicrosoftRegionChanged: (String) -> Unit = {},
+    llmEndpointProvider: () -> String = { "" },
+    onLlmEndpointChanged: (String) -> Unit = {},
+    llmModelProvider: () -> String = { "" },
+    onLlmModelChanged: (String) -> Unit = {},
+    llmApiKeyProvider: () -> String = { "" },
+    onLlmApiKeyChanged: (String) -> Unit = {},
+    llmUaProvider: () -> String = { "" },
+    onLlmUaChanged: (String) -> Unit = {},
     onBackPressed: () -> Unit = {},
 ) {
     val engine = engineProvider()
@@ -256,6 +266,68 @@ fun SettingsVideoPlayerTranslationScreen(
                         index = -1,
                         value = microsoftRegionProvider(),
                         onValueChange = onMicrosoftRegionChanged,
+                    )
+                }
+            }
+            "llm" -> {
+                item {
+                    SettingsTextListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_translation_llm_endpoint),
+                        supportingContent = stringResource(R.string.ui_player_view_asr_translation_llm_endpoint_desc),
+                        trailingText = if (llmEndpointProvider().isNotBlank())
+                            stringResource(R.string.ui_player_view_asr_translation_configured)
+                        else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                        value = llmEndpointProvider(),
+                        onValueChange = onLlmEndpointChanged,
+                    )
+                }
+                item {
+                    SettingsChoiceItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = stringResource(R.string.ui_player_view_asr_translation_llm_protocol),
+                        choice = translationLlmProtocolChoice(),
+                    )
+                }
+                item {
+                    SettingsTextListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_translation_llm_model),
+                        supportingContent = stringResource(R.string.ui_player_view_asr_translation_llm_model_desc),
+                        trailingText = if (llmModelProvider().isNotBlank())
+                            stringResource(R.string.ui_player_view_asr_translation_configured)
+                        else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                        value = llmModelProvider(),
+                        onValueChange = onLlmModelChanged,
+                    )
+                }
+                item {
+                    SettingsTextListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_translation_llm_api_key),
+                        trailingText = if (llmApiKeyProvider().isNotBlank())
+                            stringResource(R.string.ui_player_view_asr_translation_configured)
+                        else stringResource(R.string.ui_player_view_asr_translation_not_configured),
+                        index = -1,
+                        value = llmApiKeyProvider(),
+                        onValueChange = onLlmApiKeyChanged,
+                    )
+                }
+                item {
+                    SettingsTextListItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        headlineContent = stringResource(R.string.ui_player_view_asr_translation_llm_ua),
+                        supportingContent = stringResource(R.string.ui_player_view_asr_translation_llm_ua_desc),
+                        value = llmUaProvider(),
+                        onValueChange = onLlmUaChanged,
+                    )
+                }
+                item {
+                    SettingsChoiceItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = stringResource(R.string.ui_player_view_asr_translation_llm_thinking),
+                        choice = translationLlmThinkingChoice(),
+                        description = stringResource(R.string.ui_player_view_asr_translation_llm_thinking_desc),
                     )
                 }
             }

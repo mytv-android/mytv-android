@@ -30,6 +30,7 @@ import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerSeekToMode
 import com.github.mytv.android.ui.screensold.videoplayer.player.ComponentState
 import com.github.mytv.android.ui.screensold.videoplayer.player.NativeComponent
 import com.github.mytv.android.ui.screensold.videoplayer.player.NativeLibraryManager
+import com.github.mytv.android.ui.screensold.videoplayer.player.translation.LLMTranslationEngine
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.OrientationPolicy
 import com.github.mytv.core.data.utils.Constants
@@ -658,10 +659,10 @@ fun webViewLayerAccelChoice(): SettingsChoice {
 
 // ---------------------------------------------------------------- 字幕翻译
 
-/** 字幕翻译引擎：未设置 / 腾讯 / 百度 / MTranServer / 有道 / Google / 微软 */
+/** 字幕翻译引擎：未设置 / 腾讯 / 百度 / MTranServer / 有道 / Google / 微软 / LLM */
 @Composable
 fun translationEngineChoice(): SettingsChoice {
-    val values = listOf("", "tencent", "baidu", "mtranserver", "youdao", "google", "microsoft")
+    val values = listOf("", "tencent", "baidu", "mtranserver", "youdao", "google", "microsoft", "llm")
     val labels = listOf(
         stringResource(R.string.ui_player_view_asr_translation_not_configured),
         stringResource(R.string.ui_player_view_asr_translation_engine_tencent),
@@ -670,10 +671,55 @@ fun translationEngineChoice(): SettingsChoice {
         stringResource(R.string.ui_player_view_asr_translation_engine_youdao),
         stringResource(R.string.ui_player_view_asr_translation_engine_google),
         stringResource(R.string.ui_player_view_asr_translation_engine_microsoft),
+        stringResource(R.string.ui_player_view_asr_translation_engine_llm),
     )
     return settingsChoice(values, labelOptions(labels), Configs.videoPlayerASRTranslationEngine) {
         Configs.videoPlayerASRTranslationEngine = it
     }
+}
+
+/** LLM 协议：Anthropic Messages / OpenAI Chat Completions / OpenAI Responses */
+@Composable
+fun translationLlmProtocolChoice(): SettingsChoice {
+    val values = listOf(
+        LLMTranslationEngine.PROTOCOL_ANTHROPIC,
+        LLMTranslationEngine.PROTOCOL_OPENAI_COMPLETION,
+        LLMTranslationEngine.PROTOCOL_OPENAI_RESPONSE,
+    )
+    val labels = listOf(
+        stringResource(R.string.ui_player_view_asr_translation_llm_protocol_anthropic),
+        stringResource(R.string.ui_player_view_asr_translation_llm_protocol_openai_completion),
+        stringResource(R.string.ui_player_view_asr_translation_llm_protocol_openai_response),
+    )
+    return settingsChoice(
+        values,
+        labelOptions(labels),
+        Configs.videoPlayerASRTranslationLlmProtocol.ifBlank {
+            LLMTranslationEngine.PROTOCOL_OPENAI_COMPLETION
+        },
+    ) { Configs.videoPlayerASRTranslationLlmProtocol = it }
+}
+
+/** LLM 思考级别：关闭 / 低 / 中 / 高 */
+@Composable
+fun translationLlmThinkingChoice(): SettingsChoice {
+    val values = listOf(
+        LLMTranslationEngine.THINKING_OFF,
+        LLMTranslationEngine.THINKING_LOW,
+        LLMTranslationEngine.THINKING_MEDIUM,
+        LLMTranslationEngine.THINKING_HIGH,
+    )
+    val labels = listOf(
+        stringResource(R.string.ui_player_view_asr_translation_llm_thinking_off),
+        stringResource(R.string.ui_player_view_asr_translation_llm_thinking_low),
+        stringResource(R.string.ui_player_view_asr_translation_llm_thinking_medium),
+        stringResource(R.string.ui_player_view_asr_translation_llm_thinking_high),
+    )
+    return settingsChoice(
+        values,
+        labelOptions(labels),
+        Configs.videoPlayerASRTranslationLlmThinking.ifBlank { LLMTranslationEngine.THINKING_OFF },
+    ) { Configs.videoPlayerASRTranslationLlmThinking = it }
 }
 
 /** 字幕翻译目标语言（各语言用自己的写法）；未设置按英语 */
