@@ -245,7 +245,13 @@ dependencies {
     implementation(libs.materialKolor)
     add("originalImplementation", fileTree(mapOf("dir" to "libs/tbs_online", "include" to listOf("*.jar"))))
     add("disguisedImplementation", fileTree(mapOf("dir" to "libs/tbs_online", "include" to listOf("*.jar"))))
-    add("x5offlineImplementation", fileTree(mapOf("dir" to "libs/tbs_offline", "include" to listOf("*.jar"))))
+    // 离线版也用 tbs_online（SDK 4.3.0.386，与内置内核同代），不要换回 libs/tbs_offline：
+    // 那个 2017 年的 staticwithdownload 包里 TbsShareManager.getCoreProviderAppList()
+    // 返回空数组，isThirdPartyApp() 恒真、isShareTbsCoreAvailable() 恒假，
+    // QbSdk.canLoadX5() 第一道门就返回 false——内核铺得再对也永远起不来。
+    // 离线版与在线版的差别只在「内核从哪来」，不在 shell：内核随 lib/<abi>/libtbs.*.so 下发，
+    // 由 X5CorePreLoadService 铺进 core_share。
+    add("x5offlineImplementation", fileTree(mapOf("dir" to "libs/tbs_online", "include" to listOf("*.jar"))))
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.ui.test.junit4)

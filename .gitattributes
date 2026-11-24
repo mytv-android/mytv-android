@@ -1,2 +1,8 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# X5 内置内核文件按字节原样存放，绝不走 text 归一化。
+# 这些文件虽然大多是纯文本/JSON（tbs.conf、MANIFEST、md5 清单 1），但 TBS 会拿
+# MANIFEST 等文件对 md5 清单逐字节校验，CRLF 一改就校验失败；* text=auto 又恰好
+# 会把它们认成文本，Windows 检出时注入 CRLF。
+tv/src/x5offline/jniLibs/** -text

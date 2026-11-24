@@ -7,12 +7,16 @@
       TBS 的安装器（com.tencent.smtt.utils.b.g）在 API >= 9 上只从
       ApplicationInfo.nativeLibraryDir 里找 libtbs.*.so；而 AGP 在 minSdk >= 23 时
       默认注入 android:extractNativeLibs="false"，这些 .so 不落到文件系统，
-      nativeLibraryDir 是个空目录，preinstallStaticTbs() 必然失败——表现为直播页提示
+      nativeLibraryDir 是个空目录，内核就装不上——表现为直播页提示
       「X5内核不可用」并退回系统内核。
 
       AGP 9 起不再允许在 manifest 里显式声明 android:extractNativeLibs（打包阶段直接报错），
       解压改由 tv/build.gradle.kts 的 androidComponents.onVariants 对 x5offline
       设置 packaging.jniLibs.useLegacyPackaging = true 完成，只影响这个 flavor。
+
+      铺目录的动作在 X5CorePreLoadService.installBundledCore() 里自己做，不再调
+      QbSdk.preinstallStaticTbs()——x5offline 链的是 libs/tbs_online，那个方法会抛
+      IllegalStateException；而且 libs/tbs_offline 的 canLoadX5 对第三方 App 恒为 false。
     -->
 
 </manifest>

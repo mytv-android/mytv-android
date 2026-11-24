@@ -101,8 +101,12 @@ private fun preInitX5Core(context: Context) {
     X5CorePreLoadService.enqueueWork(context, intent)
 }
 
-/** X5 内核预加载等待上限：给冷启动时的安装/初始化留时间，超时才回退系统内核 */
-private const val X5_PRELOAD_WAIT_MS = 5_000L
+/**
+ * X5 内核预加载等待上限：给冷启动时的安装/初始化留时间，超时才回退系统内核。
+ * 内置内核版要把 60MB+ 的 so 铺进 core_share 并跑一次 dexopt，低配盒子上不止一两秒，
+ * 等不够就把用户选的 X5 无声换成系统内核，比多等几秒更糟。
+ */
+private const val X5_PRELOAD_WAIT_MS = 8_000L
 private const val X5_PRELOAD_POLL_MS = 250L
 
 /**
