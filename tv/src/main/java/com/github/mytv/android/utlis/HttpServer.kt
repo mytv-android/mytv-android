@@ -22,6 +22,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import com.github.mytv.core.data.entities.channel.ChannelGroupList
 import com.github.mytv.core.data.entities.epgsource.EpgSource
 import com.github.mytv.core.data.entities.epgsource.EpgSourceList
 import com.github.mytv.core.data.entities.iptvsource.IptvSource
@@ -56,7 +57,12 @@ import com.github.mytv.android.sync.CloudSync
 import com.github.mytv.android.sync.CloudSyncData
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.SnackbarType
+import com.github.mytv.android.ui.screen.main.MainUiState
+import com.github.mytv.android.ui.screen.main.MainViewModel
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.FavoriteListOps
+import com.github.mytv.android.ui.utils.IptvChannelProcessor
+import com.github.mytv.android.ui.utils.IptvSourceLoader
 import java.io.File
 import java.io.IOException
 import java.net.SocketException
@@ -224,6 +230,14 @@ object HttpServer : Loggable("HttpServer") {
 
                 server.post("/api/configs") { request, response ->
                     handleConfigsPush(request, response)
+                }
+
+                server.get("/api/favorites/replaceable") { _, response ->
+                    handleFavoritesReplaceableGet(response)
+                }
+
+                server.post("/api/favorites/replace-line") { request, response ->
+                    handleFavoritesReplaceLinePost(request, response)
                 }
 
                 server.post("/api/upload/apk") { request, response ->
@@ -694,6 +708,79 @@ object HttpServer : Loggable("HttpServer") {
         val alias = Configs.iptvChannelNameAlias
         ChannelAlias.configuredDefaultAlias = alias
         runBlocking { ChannelAlias.refresh() }
+    }
+
+    /**
+     * 当前订阅源的目录，和主界面跨订阅收藏起播用的是同一份（过滤后的）目录：
+     * 主界面已就绪就用内存里的，否则按当前订阅源加载并走同一套显示处理。
+     */
+    private fun currentSourceCatalog(): ChannelGroupList {
+        (MainViewModel.instance?.uiState?.value as? MainUiState.Ready)
+            ?.let { return it.filteredChannelGroupList }
+        return runBlocking(Dispatchers.IO) {
+            IptvChannelProcessor.processForDisplay(
+                IptvSourceLoader.loadChannelGroupList(Configs.iptvSourceCurrent, Configs.iptvSourceCacheTime)
+            )
+        }
+    }
+
+    /** 能「换成当前源的线路」的收藏（台名） */
+    private fun handleFavoritesReplaceableGet(response: AsyncHttpServerResponse) {
+        val currentSourceName = Configs.iptvSourceCurrent.name
+        val names = runCatching {
+            val catalog = currentSourceCatalog()
+            val favoriteList = Configs.iptvChannelFavoriteList
+            favoriteList
+                .filter { FavoriteListOps.replacementFor(it, favoriteList, currentSourceName, catalog) != null }
+                .map { it.channel.name }
+        }.getOrElse {
+            log.e("读取可换线路的收藏失败: ${it.message}", it)
+            emptyList()
+        }
+
+        wrapResponse(response).apply {
+            setContentType("application/json")
+            send(Globals.json.encodeToString(FavoriteReplaceable(currentSource = currentSourceName, names = names)))
+        }
+    }
+
+    /** 把指定的收藏（台名）原地换成当前源的线路，只换能换的，一次写回 */
+    private fun handleFavoritesReplaceLinePost(
+        request: AsyncHttpServerRequest,
+        response: AsyncHttpServerResponse,
+    ) {
+        val names = runCatching {
+            Globals.json.decodeFromString<FavoriteNames>(request.getBody<JSONObjectBody>().get().toString()).names
+        }.getOrElse {
+            return responseError(response, 400, "请求体格式错误：${it.message}")
+        }
+
+        val replaced = runCatching {
+            val currentSourceName = Configs.iptvSourceCurrent.name
+            val catalog = currentSourceCatalog()
+            var favoriteList = Configs.iptvChannelFavoriteList
+            var count = 0
+            names.distinct().forEach { name ->
+                val favorite = favoriteList.firstOrNull { it.channel.name == name } ?: return@forEach
+                val next = FavoriteListOps.replaceWithCurrent(
+                    favoriteList, favorite, currentSourceName, catalog, FavoriteListOps::favoriteLogo,
+                )
+                if (next !== favoriteList) {
+                    favoriteList = next
+                    count++
+                }
+            }
+            if (count > 0) Configs.iptvChannelFavoriteList = favoriteList
+            count
+        }.getOrElse {
+            log.e("收藏换成当前源的线路失败: ${it.message}", it)
+            0
+        }
+
+        wrapResponse(response).apply {
+            setContentType("application/json")
+            send(Globals.json.encodeToString(FavoriteReplaced(replaced = replaced)))
+        }
     }
 
 
@@ -1628,4 +1715,20 @@ private data class PythonServiceSaved(
 private data class PythonSaveResponse(
     val code: Int = 0,
     val data: PythonServiceSaved,
+)
+
+@Serializable
+private data class FavoriteReplaceable(
+    val currentSource: String,
+    val names: List<String>,
+)
+
+@Serializable
+private data class FavoriteNames(
+    val names: List<String> = emptyList(),
+)
+
+@Serializable
+private data class FavoriteReplaced(
+    val replaced: Int,
 )

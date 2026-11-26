@@ -64,6 +64,7 @@ import com.github.mytv.android.ui.screen.update.UpdateScreen
 import com.github.mytv.android.ui.screen.update.UpdateViewModel
 import com.github.mytv.android.ui.screen.update.updateVM
 import com.github.mytv.android.ui.utils.AppRefreshCoordinator
+import com.github.mytv.android.ui.utils.FavoriteListOps
 import com.github.mytv.android.ui.utils.FavoritePlaybackResolver
 import com.github.mytv.android.ui.utils.handleAppRemoteKeys
 import com.github.mytv.android.ui.utils.navigateSingleTop
@@ -155,11 +156,8 @@ fun MainScreen(
                 })
             Snackbar.show("${context.getString(R.string.ui_channel_info_favorite_cancel)}${channel.name}")
         } else {
-            val logo = if (Configs.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
-                Configs.resolveChannelLogoUrl(channel.standardName)
-            } else Configs.loadableChannelLogo(channel.logo)
             val favoriteChannel = ChannelFavorite(
-                channel = channel.copy(logo = logo),
+                channel = channel.copy(logo = FavoriteListOps.favoriteLogo(channel)),
                 iptvSourceName = settingsViewModel.iptvSourceCurrent.name,
                 groupName = filteredChannelGroupListProvider().channelGroup(channel).name,
             )
@@ -428,6 +426,10 @@ fun MainScreen(
                         onChannelFavoriteClear = onChannelFavoriteClearCb,
                         epgListProvider = epgListProvider,
                         onBackPressed = { navController.navigateUp() },
+                        onChannelFavoriteListChange = { settingsViewModel.iptvChannelFavoriteList = it },
+                        currentIptvSourceNameProvider = { settingsViewModel.iptvSourceCurrent.name },
+                        iptvSourceNameListProvider = { settingsViewModel.iptvSourceList.map { it.name } },
+                        catalogProvider = filteredChannelGroupListProvider,
                     )
                 }
 

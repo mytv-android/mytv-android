@@ -3,6 +3,7 @@ package com.github.mytv.android.ui.screen.channels.components
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +80,7 @@ import com.github.mytv.android.ui.utils.gridColumns
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.ifElse
 import com.github.mytv.core.designsystem.Icon.Filled
+import com.github.mytv.core.designsystem.Icon.Outlined
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
@@ -102,6 +105,10 @@ fun ChannelsChannelItem(
     recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
     isCurrentPlaying: Boolean = false,
     isFavorite: Boolean = false,
+    // 收藏页：收藏已失效（角标「失效」）
+    isStale: Boolean = false,
+    // 收藏页「移动位置」中被拿起的卡片
+    isHeld: Boolean = false,
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -125,26 +132,42 @@ fun ChannelsChannelItem(
         contentColor = MaterialTheme.colorScheme.onSurface,
         focusedContentColor = dynamicCinema.focus.content,
         shape = dynamicCinema.shapes.item,
-        focusedBorder = dynamicCinema.focus.borderStroke,
+        // 移动中的卡片一直带焦点：方案 A 没有焦点描边，补一圈焦点色描边
+        focusedBorder = if (isHeld) {
+            dynamicCinema.focus.borderStroke
+                ?: BorderStroke(dynamicCinema.focus.ringWidth, dynamicCinema.focus.container)
+        } else dynamicCinema.focus.borderStroke,
         focusedScale = dynamicCinema.focus.scale,
         isFocusable = true,
         interactionSource = interactionSource,
     ) {
-        Column {
-            ChannelsChannelItemPlate(
-                channelProvider = channelProvider,
-                // 网格里的频道卡都抓预览首帧：抓帧等列表停止滚动后才开始，并按「频道预览并行数」限速，
-                // 逐卡预览与旧版行为一致；只保留「台标显示」这个总开关
-                isShowPreviewProvider = { Configs.uiShowChannelLogo },
+        // 移动中：铺「已选」色盖过焦点反色，焦点只靠描边与缩放表达
+        if (isHeld) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(dynamicCinema.state.selected),
             )
-            ChannelsChannelItemContent(
-                modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp),
-                channelProvider = channelProvider,
-                recentEpgProgrammeProvider = recentEpgProgrammeProvider,
-                isFocusedProvider = { isFocused },
-                isCurrentPlaying = isCurrentPlaying,
-                showProgress = true,
-            )
+        }
+        CompositionLocalProvider(
+            LocalContentColor provides if (isHeld) dynamicCinema.state.onSelected else LocalContentColor.current,
+        ) {
+            Column {
+                ChannelsChannelItemPlate(
+                    channelProvider = channelProvider,
+                    // 网格里的频道卡都抓预览首帧：抓帧等列表停止滚动后才开始，并按「频道预览并行数」限速，
+                    // 逐卡预览与旧版行为一致；只保留「台标显示」这个总开关
+                    isShowPreviewProvider = { Configs.uiShowChannelLogo },
+                )
+                ChannelsChannelItemContent(
+                    modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp),
+                    channelProvider = channelProvider,
+                    recentEpgProgrammeProvider = recentEpgProgrammeProvider,
+                    isFocusedProvider = { isFocused && !isHeld },
+                    isCurrentPlaying = isCurrentPlaying,
+                    showProgress = true,
+                )
+            }
         }
         ChannelsChannelItemTagList(
             modifier = Modifier
@@ -152,6 +175,8 @@ fun ChannelsChannelItem(
                 .padding(4.dp),
             channelProvider = channelProvider,
             isFavorite = isFavorite,
+            isStale = isStale,
+            isHeld = isHeld,
         )
     }
 }
@@ -596,11 +621,35 @@ private fun ChannelsChannelItemTag(text: String) {
     }
 }
 
+/** 图标 + 文字的角标（收藏页「失效」「移动中」） */
+@Composable
+private fun ChannelsChannelItemTag(icon: ImageVector, text: String) {
+    ChannelsChannelItemTag {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 @Composable
 fun ChannelsChannelItemTagList(
     modifier: Modifier = Modifier,
     channelProvider: () -> Channel = { Channel() },
     isFavorite: Boolean = false,
+    isStale: Boolean = false,
+    isHeld: Boolean = false,
 ) {
     val channel = channelProvider()
 
@@ -608,22 +657,37 @@ fun ChannelsChannelItemTagList(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (isFavorite) {
-            ChannelsChannelItemTag {
-                Icon(
-                    Filled.Favorite,
-                    contentDescription = "Favorite",
-                    modifier = Modifier.size(14.dp),
+        // 移动中只留「移动中」一个角标
+        if (isHeld) {
+            ChannelsChannelItemTag(
+                icon = Outlined.ControlCamera,
+                text = stringResource(R.string.ui_favorites_tag_moving),
+            )
+        } else {
+            if (isStale) {
+                ChannelsChannelItemTag(
+                    icon = Outlined.Warning,
+                    text = stringResource(R.string.ui_favorites_tag_stale),
                 )
             }
-        }
 
-        if (channel.lineList.size > 1) {
-            ChannelsChannelItemTag(text = "${channel.lineList.size}")
-        }
+            if (isFavorite) {
+                ChannelsChannelItemTag {
+                    Icon(
+                        Filled.Favorite,
+                        contentDescription = "Favorite",
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
 
-        if (channel.lineList.all { it.url.isIPv6() }) {
-            ChannelsChannelItemTag(text = "IPv6")
+            if (channel.lineList.size > 1) {
+                ChannelsChannelItemTag(text = "${channel.lineList.size}")
+            }
+
+            if (channel.lineList.all { it.url.isIPv6() }) {
+                ChannelsChannelItemTag(text = "IPv6")
+            }
         }
     }
 }

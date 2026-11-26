@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.github.mytv.core.data.entities.channel.ChannelFavoriteList
 import com.github.mytv.core.data.entities.channel.ChannelGroupList
 import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelList
 import com.github.mytv.core.data.entities.epg.EpgList
@@ -41,6 +40,7 @@ import com.github.mytv.android.ui.material.SnackbarType
 import com.github.mytv.android.ui.screen.shouldRefreshEpgForRollover
 import com.github.mytv.android.ui.utils.AppRefreshCoordinator
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.FavoriteListOps
 import com.github.mytv.android.ui.utils.IptvChannelProcessor
 import com.github.mytv.android.ui.utils.IptvSourceLoader
 import com.github.mytv.android.widget.HomeWidgetUpdater
@@ -468,16 +468,12 @@ class MainViewModel : ViewModel() {
         iptvSource: IptvSource,
         channelGroupList: ChannelGroupList,
     ) = withContext(Dispatchers.Default) {
-        Configs.iptvChannelFavoriteList =
-            ChannelFavoriteList(Configs.iptvChannelFavoriteList.map { channelFavorite ->
-                if (iptvSource.name != channelFavorite.iptvSourceName) return@map channelFavorite
-
-                val newChannel = channelGroupList
-                    .firstOrNull { group -> group.name == channelFavorite.groupName }?.channelList
-                    ?.firstOrNull { channel -> channel.name == channelFavorite.channel.name }
-
-                channelFavorite.copy(channel = newChannel ?: channelFavorite.channel)
-            })
+        // 分组改名/换组时退到全源按台名、标准名找；找不到记 missing。没有变化时不写 SP
+        val favoriteList = Configs.iptvChannelFavoriteList
+        val refreshed = FavoriteListOps.refreshFromSource(favoriteList, iptvSource.name, channelGroupList)
+        if (refreshed !== favoriteList) {
+            Configs.iptvChannelFavoriteList = refreshed
+        }
         needRefresh()
     }
 

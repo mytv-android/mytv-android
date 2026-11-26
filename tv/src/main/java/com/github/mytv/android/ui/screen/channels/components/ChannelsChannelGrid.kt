@@ -3,6 +3,7 @@ package com.github.mytv.android.ui.screen.channels.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -54,6 +55,15 @@ fun ChannelsChannelGrid(
     updateTopBarVisibility: (Boolean) -> Unit = {},
     currentPlayingChannelProvider: () -> Channel? = { null },
     favoriteChannelNameListProvider: () -> List<String> = { emptyList() },
+    // 不为空时长按卡片改走这里（收藏页弹出操作），不再切换收藏
+    onChannelLongSelected: ((Channel) -> Unit)? = null,
+    // 不为空时只在它变化时回到顶部（收藏页传分组），列表内容变了（排序）不跳回顶部
+    scrollResetKey: Any? = null,
+    gridState: LazyGridState = rememberLazyGridState(),
+    // 每张卡片额外挂的 FocusRequester（收藏页按台名把焦点交给指定卡片）
+    itemFocusRequesterProvider: ((Channel) -> FocusRequester)? = null,
+    heldChannelNameProvider: () -> String? = { null },
+    staleChannelNamesProvider: () -> Set<String> = { emptySet() },
 ) {
     val channelList = channelListProvider()
 
@@ -61,12 +71,11 @@ fun ChannelsChannelGrid(
     val childPadding = rememberChildPadding()
     val focusManager = LocalFocusManager.current
 
-    val gridState = rememberLazyGridState()
     val firstItemFocusRequester = remember { FocusRequester() }
     var isFirstItemFocused by remember { mutableStateOf(false) }
     var hasGridFocus by remember { mutableStateOf(false) }
 
-    LaunchedEffect(channelList) {
+    LaunchedEffect(scrollResetKey ?: channelList) {
         gridState.scrollToItem(0)
     }
 
@@ -130,20 +139,28 @@ fun ChannelsChannelGrid(
                             .focusRequester(firstItemFocusRequester)
                             .onFocusChanged { isFirstItemFocused = it.isFocused },
                     )
+                    .then(itemFocusRequesterProvider?.let { Modifier.focusRequester(it(channel)) } ?: Modifier)
                     .then(if (Configs.uiListAnimation) Modifier.animateItem() else Modifier),
                 channelProvider = { channel },
                 onChannelSelected = { onChannelSelected(channel) },
                 onChannelFavoriteToggle = {
-                    if (inFavoriteMode) {
-                        if (index % 5 == 0 && index == channelList.size - 1)
-                            focusManager.moveFocus(FocusDirection.Up)
-                    }
+                    if (onChannelLongSelected != null) {
+                        // 收藏页长按弹出操作：不取消收藏，也就不用先挪焦点
+                        onChannelLongSelected(channel)
+                    } else {
+                        if (inFavoriteMode) {
+                            if (index % 5 == 0 && index == channelList.size - 1)
+                                focusManager.moveFocus(FocusDirection.Up)
+                        }
 
-                    onChannelFavoriteToggle(channel)
+                        onChannelFavoriteToggle(channel)
+                    }
                 },
                 recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                 isCurrentPlaying = currentPlayingChannelProvider()?.name == channel.name,
                 isFavorite = channel.name in favoriteChannelNameListProvider(),
+                isStale = channel.name in staleChannelNamesProvider(),
+                isHeld = channel.name == heldChannelNameProvider(),
             )
         }
     }

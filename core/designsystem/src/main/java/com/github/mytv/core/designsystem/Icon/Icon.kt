@@ -38,6 +38,7 @@ object Filled {
     @DrawableRes val DeleteRes = R.drawable.delete_filled
     @DrawableRes val DevicesRes = R.drawable.devices_filled
     @DrawableRes val DisplaySettingsRes = R.drawable.display_settings_filled
+    @DrawableRes val DragHandleRes = R.drawable.drag_handle_filled
     @DrawableRes val ErrorRes = R.drawable.error_filled
     @DrawableRes val FavoriteRes = R.drawable.favorite_filled
     @DrawableRes val FormatListBulletedRes = R.drawable.format_list_bulleted_filled
@@ -79,6 +80,7 @@ object Filled {
     @DrawableRes val SmartDisplayRes = R.drawable.smart_display_filled
     @DrawableRes val SubscriptionsRes = R.drawable.subscriptions_filled
     @DrawableRes val SubtitlesRes = R.drawable.subtitles_filled
+    @DrawableRes val SwapVertRes = R.drawable.swap_vert_filled
     @DrawableRes val SyncAltRes = R.drawable.sync_alt_filled
     @DrawableRes val SystemUpdateRes = R.drawable.system_update_filled
     @DrawableRes val TopicRes = R.drawable.topic_filled
@@ -125,6 +127,7 @@ object Filled {
     val Delete: ImageVector @Composable get() = ImageVector.vectorResource(DeleteRes)
     val Devices: ImageVector @Composable get() = ImageVector.vectorResource(DevicesRes)
     val DisplaySettings: ImageVector @Composable get() = ImageVector.vectorResource(DisplaySettingsRes)
+    val DragHandle: ImageVector @Composable get() = ImageVector.vectorResource(DragHandleRes)
     val Error: ImageVector @Composable get() = ImageVector.vectorResource(ErrorRes)
     val Favorite: ImageVector @Composable get() = ImageVector.vectorResource(FavoriteRes)
     val FormatListBulleted: ImageVector @Composable get() = ImageVector.vectorResource(FormatListBulletedRes)
@@ -166,6 +169,7 @@ object Filled {
     val SmartDisplay: ImageVector @Composable get() = ImageVector.vectorResource(SmartDisplayRes)
     val Subscriptions: ImageVector @Composable get() = ImageVector.vectorResource(SubscriptionsRes)
     val Subtitles: ImageVector @Composable get() = ImageVector.vectorResource(SubtitlesRes)
+    val SwapVert: ImageVector @Composable get() = ImageVector.vectorResource(SwapVertRes)
     val SyncAlt: ImageVector @Composable get() = ImageVector.vectorResource(SyncAltRes)
     val SystemUpdate: ImageVector @Composable get() = ImageVector.vectorResource(SystemUpdateRes)
     val Topic: ImageVector @Composable get() = ImageVector.vectorResource(TopicRes)
@@ -213,6 +217,7 @@ object Outlined {
     @DrawableRes val DeleteRes = R.drawable.delete_outlined
     @DrawableRes val DevicesRes = R.drawable.devices_outlined
     @DrawableRes val DisplaySettingsRes = R.drawable.display_settings_outlined
+    @DrawableRes val DragHandleRes = R.drawable.drag_handle_outlined
     @DrawableRes val ErrorRes = R.drawable.error_outlined
     @DrawableRes val FavoriteRes = R.drawable.favorite_outlined
     @DrawableRes val FormatListBulletedRes = R.drawable.format_list_bulleted_outlined
@@ -252,6 +257,7 @@ object Outlined {
     @DrawableRes val SmartDisplayRes = R.drawable.smart_display_outlined
     @DrawableRes val SubscriptionsRes = R.drawable.subscriptions_outlined
     @DrawableRes val SubtitlesRes = R.drawable.subtitles_outlined
+    @DrawableRes val SwapVertRes = R.drawable.swap_vert_outlined
     @DrawableRes val SyncAltRes = R.drawable.sync_alt_outlined
     @DrawableRes val SystemUpdateRes = R.drawable.system_update_outlined
     @DrawableRes val TopicRes = R.drawable.topic_outlined
@@ -303,6 +309,7 @@ object Outlined {
     val Delete: ImageVector @Composable get() = ImageVector.vectorResource(DeleteRes)
     val Devices: ImageVector @Composable get() = ImageVector.vectorResource(DevicesRes)
     val DisplaySettings: ImageVector @Composable get() = ImageVector.vectorResource(DisplaySettingsRes)
+    val DragHandle: ImageVector @Composable get() = ImageVector.vectorResource(DragHandleRes)
     val Error: ImageVector @Composable get() = ImageVector.vectorResource(ErrorRes)
     val Favorite: ImageVector @Composable get() = ImageVector.vectorResource(FavoriteRes)
     val FormatListBulleted: ImageVector @Composable get() = ImageVector.vectorResource(FormatListBulletedRes)
@@ -342,6 +349,7 @@ object Outlined {
     val SmartDisplay: ImageVector @Composable get() = ImageVector.vectorResource(SmartDisplayRes)
     val Subscriptions: ImageVector @Composable get() = ImageVector.vectorResource(SubscriptionsRes)
     val Subtitles: ImageVector @Composable get() = ImageVector.vectorResource(SubtitlesRes)
+    val SwapVert: ImageVector @Composable get() = ImageVector.vectorResource(SwapVertRes)
     val SyncAlt: ImageVector @Composable get() = ImageVector.vectorResource(SyncAltRes)
     val SystemUpdate: ImageVector @Composable get() = ImageVector.vectorResource(SystemUpdateRes)
     val Topic: ImageVector @Composable get() = ImageVector.vectorResource(TopicRes)

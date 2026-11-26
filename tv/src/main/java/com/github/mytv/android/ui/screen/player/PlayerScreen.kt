@@ -26,6 +26,7 @@ import com.github.mytv.android.ui.screen.settings.SettingsViewModel
 import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.screensold.main.components.MainContent
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.FavoriteListOps
 import com.github.mytv.android.ui.utils.IptvSourcePreview
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
@@ -213,11 +214,8 @@ private fun togglePlayerFavorite(
             ChannelFavoriteList(current.filter { it.channel.name != channel.name })
         Snackbar.show("$favoriteCancelText${channel.name}")
     } else {
-        val logo = if (Configs.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
-            Configs.resolveChannelLogoUrl(channel.standardName)
-        } else Configs.loadableChannelLogo(channel.logo)
         val favoriteChannel = ChannelFavorite(
-            channel = channel.copy(logo = logo),
+            channel = channel.copy(logo = FavoriteListOps.favoriteLogo(channel)),
             iptvSourceName = settingsViewModel.iptvSourceCurrent.name,
             groupName = filteredChannelGroupListProvider().channelGroup(channel).name,
         )

@@ -17,12 +17,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.epg.EpgProgramme.Companion.progress
 import com.github.mytv.core.data.entities.epg.EpgProgrammeRecent
 import com.github.mytv.core.designsystem.Icon.Filled
+import com.github.mytv.core.designsystem.Icon.Outlined
+import com.github.mytv.android.R
 import com.github.mytv.android.ui.material.ProgressBar
 import com.github.mytv.android.ui.screen.channels.components.rememberEpgProgrammeRecent
 import com.github.mytv.android.ui.screen.components.ChannelLogo
@@ -33,6 +36,7 @@ import com.github.mytv.android.ui.utils.Configs
  * 分段列表里的一行频道：台标 + 台名 + 当前节目 + 细进度条。
  * 选中（正在播放）时变 secondaryContainer、16dp 圆角、强调字体，尾部显示「播放中」三竖条；按下时圆角同样过渡到 16dp。
  * [corners] 由调用方按位置用 segmentedCorners(index, count) 传入。
+ * 尾部图标优先级：拖动把手 > 播放中 > 失效警告 > 收藏心形。
  */
 @Composable
 fun PortraitChannelListItem(
@@ -44,9 +48,16 @@ fun PortraitChannelListItem(
     isFavoriteProvider: () -> Boolean = { false },
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    // 收藏页：失效收藏尾部显示错误色警告图标，位置同收藏心形
+    isStale: Boolean = false,
+    // 拖动排序中被拿起：同选中一样用 secondaryContainer 与 16dp 圆角（位移、阴影由调用方加）
+    isDragging: Boolean = false,
+    // 收藏页「调整顺序」的拖动把手
+    dragHandle: (@Composable () -> Unit)? = null,
 ) {
     val channel = channelProvider()
     val isSelected = isSelectedProvider()
+    val isHighlighted = isSelected || isDragging
     val recent = key(channel.name, channel.standardName, channel.epgName, channel.epgID) {
         rememberEpgProgrammeRecent(recentEpgProgrammeProvider)
     }
@@ -56,10 +67,10 @@ fun PortraitChannelListItem(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp),
-        corners = if (isSelected) SegmentedSelectedCorners else corners,
+        corners = if (isHighlighted) SegmentedSelectedCorners else corners,
         pressedCorners = SegmentedSelectedCorners,
-        color = if (isSelected) colors.secondaryContainer else portraitContainerColor(),
-        contentColor = if (isSelected) colors.onSecondaryContainer else colors.onSurface,
+        color = if (isHighlighted) colors.secondaryContainer else portraitContainerColor(),
+        contentColor = if (isHighlighted) colors.onSecondaryContainer else colors.onSurface,
         onClick = onClick,
         onLongClick = onLongClick,
     ) {
@@ -104,8 +115,17 @@ fun PortraitChannelListItem(
                 }
             }
 
-            if (isSelected) {
+            if (dragHandle != null) {
+                dragHandle()
+            } else if (isSelected) {
                 PlayingIndicator(color = LocalContentColor.current)
+            } else if (isStale) {
+                Icon(
+                    Outlined.Warning,
+                    contentDescription = stringResource(R.string.ui_favorites_tag_stale),
+                    modifier = Modifier.size(18.dp),
+                    tint = colors.error,
+                )
             } else if (isFavoriteProvider()) {
                 Icon(Filled.Favorite, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.onSurfaceVariant)
             }
