@@ -24,6 +24,8 @@ class MediaSession(
     @Volatile var manifestURL: String,
     /** BK 候选地址：当前地址反复失败时按序切换 */
     @Volatile var manifestURLs: List<String>,
+    /** 分片请求的基准地址；非空时清单里的相对分片按它解析（BK 的清单票据与分片票据必须分开） */
+    @Volatile var segmentBaseURL: String = "",
     @Volatile var headers: Map<String, String>,
     /** epoch 秒，过后请求清单时先走 refresh */
     @Volatile var expiresAtSec: Long,
@@ -107,6 +109,7 @@ class JsMediaProxy(
                 channelID = str("channelID").orEmpty(),
                 manifestURL = manifestURL,
                 manifestURLs = manifestURLs,
+                segmentBaseURL = str("segmentBase") ?: str("segmentBaseURL") ?: str("mediaBase") ?: "",
                 headers = headers,
                 expiresAtSec = (options["expiresAt"] as? JsonPrimitive)?.doubleOrNull?.toLong()
                     ?: (System.currentTimeMillis() / 1000 + 300),
@@ -273,7 +276,8 @@ class JsMediaProxy(
         val firstURI = playlistBody.lineSequence()
             .firstOrNull { it.isNotBlank() && !it.startsWith("#") }
             ?: return true // 无分片的清单（纯音频/占位）视为通过
-        val url = resolveURL(session.manifestURL, firstURI.trim()) ?: return true
+        val mediaBase = session.segmentBaseURL.ifBlank { session.manifestURL }
+        val url = resolveURL(mediaBase, firstURI.trim()) ?: return true
         return try {
             val response = fetch(session, url, session.headers)
             response.use {
@@ -313,6 +317,8 @@ class JsMediaProxy(
             fun str(key: String): String? = (value[key] as? JsonPrimitive)?.contentOrNull
             val newURL = str("manifestURL") ?: str("url")
             if (!newURL.isNullOrBlank()) session.manifestURL = newURL
+            val newSegmentBase = str("segmentBase") ?: str("segmentBaseURL") ?: str("mediaBase")
+            if (!newSegmentBase.isNullOrBlank()) session.segmentBaseURL = newSegmentBase
             (value["manifestURLs"] as? kotlinx.serialization.json.JsonArray)?.let { array ->
                 session.manifestURLs = array.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
             }
@@ -351,6 +357,8 @@ class JsMediaProxy(
     /** 把清单里的 URI 改写为 /media 代理地址（密钥/映射/备选流属性一并处理） */
     private fun rewriteManifest(text: String, baseURL: String, session: MediaSession): String {
         val base = proxyBase.ifBlank { "http://127.0.0.1" }
+        // 分片/密钥按 segmentBaseURL 解析（BK：清单票据与分片票据不是同一个）
+        val mediaBase = session.segmentBaseURL.ifBlank { baseURL }
         return text.lineSequence().joinToString("\n") { line ->
             val trimmed = line.trimEnd()
             when {
@@ -361,7 +369,7 @@ class JsMediaProxy(
                     if (directive in URI_ATTRIBUTE_DIRECTIVES) {
                         trimmed.replace(URI_ATTRIBUTE_REGEX) { match ->
                             val uri = match.groupValues[1]
-                            val absolute = resolveURL(baseURL, uri)
+                            val absolute = resolveURL(mediaBase, uri)
                                 ?: return@replace match.value
                             "URI=\"${wrapMediaURL(base, absolute, session)}\""
                         }
@@ -371,7 +379,7 @@ class JsMediaProxy(
                 }
 
                 else -> {
-                    val absolute = resolveURL(baseURL, trimmed) ?: trimmed
+                    val absolute = resolveURL(mediaBase, trimmed) ?: trimmed
                     wrapMediaURL(base, absolute, session)
                 }
             }
