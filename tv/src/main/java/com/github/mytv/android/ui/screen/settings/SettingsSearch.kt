@@ -765,6 +765,16 @@ fun rememberSettingsSearchEntries(
     )
     list += SettingsSearchEntry(
         category = SettingsCategories.PLAYER,
+        title = stringResource(R.string.ui_player_view_surface_recreate_compat),
+        description = stringResource(R.string.ui_player_view_surface_recreate_compat_desc),
+        isSwitch = true,
+        switchOn = Configs.videoPlayerSurfaceRecreateCompat,
+        onToggle = {
+            Configs.videoPlayerSurfaceRecreateCompat = !Configs.videoPlayerSurfaceRecreateCompat
+        },
+    )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.PLAYER,
         title = stringResource(R.string.ui_player_view_aac_prefer),
         description = stringResource(R.string.ui_player_view_aac_prefer_desc),
         isSwitch = true,

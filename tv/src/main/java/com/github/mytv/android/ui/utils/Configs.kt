@@ -30,6 +30,7 @@ import com.github.mytv.android.ui.screen.Screens
 import com.github.mytv.android.ui.screen.components.AppThemeDef
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerSeekToMode
+import com.github.mytv.android.ui.screensold.videoplayer.player.deviceDefaultsToSurfaceRecreateCompat
 import com.github.mytv.core.data.network.GithubMirror
 
 /**
@@ -512,6 +513,9 @@ object Configs {
 
         /** 播放器 Media3隧道解码 */
         VIDEO_PLAYER_MEDIA3_TUNNELED,
+
+        /** 播放器 换面重建解码器：部分机型运行期换输出面会黑屏或播放失败 */
+        VIDEO_PLAYER_SURFACE_RECREATE_COMPAT,
 
         /** 播放器 音频屏保：纯音频频道隐藏画面，改显主题背景 */
         VIDEO_PLAYER_AUDIO_SCREENSAVER,
@@ -1389,6 +1393,15 @@ object Configs {
 
     /** 播放器 Media3隧道解码（依赖设备解码器支持，部分设备可能花屏或无声） */
     var videoPlayerMedia3Tunneled by SpState.boolean(KEY.VIDEO_PLAYER_MEDIA3_TUNNELED.name, false)
+
+    /**
+     * 播放器 换面重建解码器：Surface 变化时释放并重建视频解码器。
+     * 出厂默认值按设备解码器判定，见 [com.github.mytv.android.ui.screensold.videoplayer.player.deviceDefaultsToSurfaceRecreateCompat]。
+     */
+    var videoPlayerSurfaceRecreateCompat by SpState.boolean(
+        KEY.VIDEO_PLAYER_SURFACE_RECREATE_COMPAT.name,
+        deviceDefaultsToSurfaceRecreateCompat,
+    )
 
     /** 播放器 音频屏保：纯音频频道（无视频轨）隐藏画面，改显当前主题背景 */
     var videoPlayerAudioScreensaver by SpState.boolean(KEY.VIDEO_PLAYER_AUDIO_SCREENSAVER.name, false)
@@ -2509,6 +2522,7 @@ object Configs {
             videoPlayerDecoderConfig = videoPlayerDecoderConfig,
             videoPlayerDecoderConfigRegexList = videoPlayerDecoderConfigRegexList,
             videoPlayerMedia3Tunneled = videoPlayerMedia3Tunneled,
+            videoPlayerSurfaceRecreateCompat = videoPlayerSurfaceRecreateCompat,
             videoPlayerAudioScreensaver = videoPlayerAudioScreensaver,
             videoPlayerAacPrefer = videoPlayerAacPrefer,
             videoPlayerVolume = videoPlayerVolume,
@@ -2729,6 +2743,7 @@ object Configs {
         configs.videoPlayerDecoderConfig?.let { videoPlayerDecoderConfig = it }
         configs.videoPlayerDecoderConfigRegexList?.let { videoPlayerDecoderConfigRegexList = it }
         configs.videoPlayerMedia3Tunneled?.let { videoPlayerMedia3Tunneled = it }
+        configs.videoPlayerSurfaceRecreateCompat?.let { videoPlayerSurfaceRecreateCompat = it }
         configs.videoPlayerAudioScreensaver?.let { videoPlayerAudioScreensaver = it }
         configs.videoPlayerAacPrefer?.let { videoPlayerAacPrefer = it }
         configs.videoPlayerVolume?.let { videoPlayerVolume = it }
@@ -2932,6 +2947,7 @@ object Configs {
         val videoPlayerDecoderConfig: Int? = null,
         val videoPlayerDecoderConfigRegexList: VideoPlayerDecoderConfigList? = null,
         val videoPlayerMedia3Tunneled: Boolean? = null,
+        val videoPlayerSurfaceRecreateCompat: Boolean? = null,
         val videoPlayerAudioScreensaver: Boolean? = null,
         val videoPlayerAacPrefer: Boolean? = null,
         val videoPlayerVolume: Int? = null,
@@ -2976,6 +2992,8 @@ object Configs {
             globalVideoPlayerMedia3SoftDecodeAudioOnly = null,
             // Media3 隧道解码依赖设备解码器，属于设备本地配置
             videoPlayerMedia3Tunneled = null,
+            // 换面重建解码器的默认值由本机解码器名单决定，属于设备本地配置
+            videoPlayerSurfaceRecreateCompat = null,
             globalVideoPlayerSuperResolution = null,
             globalVideoPlayerSuperResolutionMode = null,
             globalVideoPlayerFrameInterpolation = null,

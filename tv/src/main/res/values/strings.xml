@@ -995,6 +995,9 @@
     <string name="ui_player_view_custom_headers_hint">每行一个，格式为 Key: Value</string>
     <string name="ui_player_view_media3_tunneled">隧道播放</string>
     <string name="ui_player_view_media3_tunneled_desc">降低功耗和延迟；个别设备会花屏或没声音</string>
+    <string name="ui_player_view_surface_recreate_compat">换面重建解码器</string>
+    <string name="ui_player_view_surface_recreate_compat_desc">切换画面时重建视频解码器；部分机型不重建会黑屏或播放失败，代价是起播略慢</string>
+    <string name="ui_player_view_surface_recreate_compat_desc_detail">翻页或进详情后黑屏、播放失败可尝试开启；检测到相关解码器时默认开启</string>
     <string name="ui_player_view_aac_prefer">优先选 AAC 音轨</string>
     <string name="ui_player_view_aac_prefer_desc">有多条音轨时默认选兼容性更好的 AAC</string>
     <string name="ui_player_view_audio_screensaver">广播频道显示背景图</string>

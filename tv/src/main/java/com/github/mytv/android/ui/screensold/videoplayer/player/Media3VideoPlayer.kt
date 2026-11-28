@@ -2,6 +2,7 @@ package com.github.mytv.android.ui.screensold.videoplayer.player
 
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
 import android.util.Base64
 import android.util.Log
 import android.view.Surface
@@ -32,6 +33,7 @@ import androidx.media3.datasource.rtmp.RtmpDataSource
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -56,6 +58,8 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.util.EventLogger
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import androidx.media3.exoplayer.video.VideoRendererEventListener
 import com.github.mytv.core.data.utils.Globals
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
@@ -269,6 +273,67 @@ class Media3VideoPlayer(
         var videoTracker: VideoStreamBitrateTracker? = null
         val renderersFactory =
             object : DefaultRenderersFactory(context) {
+                /**
+                 * Surface 变化时释放并重建解码器的视频渲染器。
+                 *
+                 * 部分 SoC（Amlogic/NVT/TPV）不支持运行期给在役解码器换输出面，
+                 * 默认值判定见 [deviceDefaultsToSurfaceRecreateCompat]。
+                 */
+                @OptIn(UnstableApi::class)
+                private class SurfaceRecreateVideoRenderer(
+                    builder: MediaCodecVideoRenderer.Builder,
+                ) : MediaCodecVideoRenderer(builder) {
+                    override fun codecNeedsSetOutputSurfaceWorkaround(name: String): Boolean =
+                        Configs.videoPlayerSurfaceRecreateCompat ||
+                            super.codecNeedsSetOutputSurfaceWorkaround(name)
+                }
+
+                @OptIn(UnstableApi::class)
+                override fun buildVideoRenderers(
+                    context: Context,
+                    extensionRendererMode: Int,
+                    mediaCodecSelector: MediaCodecSelector,
+                    enableDecoderFallback: Boolean,
+                    eventHandler: Handler?,
+                    eventListener: VideoRendererEventListener?,
+                    allowedVideoJoiningTimeMs: Long,
+                    out: ArrayList<Renderer>,
+                ) {
+                    // 先按父类逻辑建好整套视频渲染器（含 VP9/AV1 扩展），
+                    // 只把 MediaCodec 渲染器换成上面的子类，扩展渲染器的顺序不动
+                    val built = ArrayList<Renderer>()
+                    super.buildVideoRenderers(
+                        context,
+                        extensionRendererMode,
+                        mediaCodecSelector,
+                        enableDecoderFallback,
+                        eventHandler,
+                        eventListener,
+                        allowedVideoJoiningTimeMs,
+                        built,
+                    )
+                    val codecRendererIdx = built.indexOfFirst { it is MediaCodecVideoRenderer }
+                    if (codecRendererIdx < 0) {
+                        out.addAll(built)
+                        return
+                    }
+                    // 构造参数与 DefaultRenderersFactory.createMediaCodecVideoRenderer 一致，
+                    // 其余项（隧道外的 DolbyVision 策略、AV1 样本依赖等）保持各自默认值
+                    val builder = MediaCodecVideoRenderer.Builder(context)
+                        .setCodecAdapterFactory(getCodecAdapterFactory())
+                        .setMediaCodecSelector(mediaCodecSelector)
+                        .setAllowedJoiningTimeMs(allowedVideoJoiningTimeMs)
+                        .setEnableDecoderFallback(enableDecoderFallback)
+                        .setEventHandler(eventHandler)
+                        .setEventListener(eventListener)
+                        .setMaxDroppedFramesToNotify(
+                            DefaultRenderersFactory.MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY
+                        )
+                        .setExpandCodecMaxSizeForSingleFormat(true)
+                    built[codecRendererIdx] = SurfaceRecreateVideoRenderer(builder)
+                    out.addAll(built)
+                }
+
                 override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory =
                     videoTracker ?: VideoStreamBitrateTracker(super.getCodecAdapterFactory())
                         .also {

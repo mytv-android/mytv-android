@@ -967,6 +967,9 @@
     <string name="ui_player_view_custom_headers_hint">One per line, as Key: Value</string>
     <string name="ui_player_view_media3_tunneled">Tunneled playback</string>
     <string name="ui_player_view_media3_tunneled_desc">Lower power use and latency; some devices show artifacts or lose sound</string>
+    <string name="ui_player_view_surface_recreate_compat">Rebuild decoder on surface change</string>
+    <string name="ui_player_view_surface_recreate_compat_desc">Releases and rebuilds the video decoder when the surface changes; some devices go black or fail to play otherwise, at the cost of a slower start</string>
+    <string name="ui_player_view_surface_recreate_compat_desc_detail">Try turning this on if the screen goes black or playback fails after paging or opening details; on by default when an affected decoder is detected</string>
     <string name="ui_player_view_aac_prefer">Prefer AAC audio</string>
     <string name="ui_player_view_aac_prefer_desc">With several audio tracks, pick the more compatible AAC by default</string>
     <string name="ui_player_view_audio_screensaver">Background for radio channels</string>

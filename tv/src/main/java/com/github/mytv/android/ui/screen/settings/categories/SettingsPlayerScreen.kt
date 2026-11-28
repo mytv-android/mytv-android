@@ -262,6 +262,19 @@ fun SettingsPlayerScreen(
                 )
             }
 
+            item(key = "player_surface_recreate_compat") {
+                SettingsListItem(
+                    headlineContent = stringResource(R.string.ui_player_view_surface_recreate_compat),
+                    supportingContent = stringResource(R.string.ui_player_view_surface_recreate_compat_desc),
+                    detail = stringResource(R.string.ui_player_view_surface_recreate_compat_desc_detail),
+                    tags = listOf(SettingsTag.condition(stringResource(R.string.settings_tag_media3_only))),
+                    trailingContent = { Switch(Configs.videoPlayerSurfaceRecreateCompat, null) },
+                    onSelect = {
+                        Configs.videoPlayerSurfaceRecreateCompat = !Configs.videoPlayerSurfaceRecreateCompat
+                    },
+                )
+            }
+
             item(key = "player_aac_prefer") {
                 SettingsListItem(
                     headlineContent = stringResource(R.string.ui_player_view_aac_prefer),

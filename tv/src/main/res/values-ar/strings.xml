@@ -830,6 +830,9 @@
     <string name="ui_player_view_custom_headers_hint">سطر لكل ترويسة بصيغة Key: Value</string>
     <string name="ui_player_view_media3_tunneled">التشغيل النفقي</string>
     <string name="ui_player_view_media3_tunneled_desc">استهلاك طاقة وتأخير أقل؛ قد تظهر تشوهات أو يختفي الصوت على بعض الأجهزة</string>
+    <string name="ui_player_view_surface_recreate_compat">إعادة بناء المفكك عند تغيّر السطح</string>
+    <string name="ui_player_view_surface_recreate_compat_desc">يحرر مفكك الفيديو ويعيد بناءه عند تغيّر السطح؛ بعض الأجهزة تتحول إلى شاشة سوداء أو تفشل في التشغيل بدون ذلك، مقابل بدء أبطأ</string>
+    <string name="ui_player_view_surface_recreate_compat_desc_detail">جرّب تشغيله إذا تحولت الشاشة إلى السواد أو فشل التشغيل بعد التنقل أو فتح التفاصيل؛ يُفعّل تلقائيًا عند اكتشاف مفكك متأثر</string>
     <string name="ui_player_view_aac_prefer">تفضيل صوت AAC</string>
     <string name="ui_player_view_aac_prefer_desc">عند تعدد المسارات الصوتية يُختار AAC الأكثر توافقًا افتراضيًا</string>
     <string name="ui_player_view_audio_screensaver">خلفية لقنوات الراديو</string>
