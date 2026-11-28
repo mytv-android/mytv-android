@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -12,6 +13,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.github.mytv.android.R
+import com.github.mytv.android.ui.material.ConfirmDialog
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.Switch
 import com.github.mytv.android.ui.screen.settings.SettingsViewModel
@@ -49,6 +51,8 @@ fun SettingsAppScreen(
     val coroutineScope = rememberCoroutineScope()
     val stringCacheCleared = stringResource(R.string.ui_cache_cleared)
     val stringInited = stringResource(R.string.ui_channel_view_restore_initialization_support)
+    // 「恢复初始设置」的二次确认：SP.clear() 清掉订阅源、收藏与全部偏好，不可撤销
+    var restoreConfirmVisible by remember { mutableStateOf(false) }
 
     SettingsCategoryScreen(
         modifier = modifier,
@@ -172,16 +176,26 @@ fun SettingsAppScreen(
                         SettingsAction(
                             label = stringResource(R.string.settings_action_restore),
                             danger = true,
-                            onSelect = {
-                                SP.clear()
-                                Snackbar.show(stringInited)
-                                onReload()
-                            },
+                            onSelect = { restoreConfirmVisible = true },
                         ),
                     ),
                 )
             }
         }
+    }
+
+    if (restoreConfirmVisible) {
+        ConfirmDialog(
+            title = stringResource(R.string.ui_channel_view_restore_initialization),
+            text = "确定恢复初始设置？订阅源、收藏与全部偏好设置都将被清除，此操作不可撤销。",
+            confirmText = stringResource(R.string.settings_action_restore),
+            onConfirm = {
+                SP.clear()
+                Snackbar.show(stringInited)
+                onReload()
+            },
+            onDismissRequest = { restoreConfirmVisible = false },
+        )
     }
 }
 

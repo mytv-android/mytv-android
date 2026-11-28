@@ -38,6 +38,7 @@ import com.github.mytv.core.data.entities.iptvsource.IptvSourceList
 import com.github.mytv.android.ui.material.ProgressIndicator
 import com.github.mytv.android.ui.material.Drawer
 import com.github.mytv.android.ui.material.DrawerPosition
+import com.github.mytv.android.ui.material.ConfirmDialog
 import com.github.mytv.android.ui.material.LocalPopupManager
 import com.github.mytv.android.ui.material.SimplePopup
 import com.github.mytv.android.ui.material.Tag
@@ -278,6 +279,8 @@ private fun IptvSourceItem(
     val focusRequester = remember { FocusRequester() }
 
     var actionsVisible by remember { mutableStateOf(false) }
+    // 删除订阅源的二次确认：自定义源靠手输地址，删掉要重新配
+    var deleteConfirmVisible by remember { mutableStateOf(false) }
 
     ListItem(
         index = index,
@@ -389,7 +392,7 @@ private fun IptvSourceItem(
                 actionsVisible = false
             },
             onDelete = {
-                onDelete()
+                deleteConfirmVisible = true
                 actionsVisible = false
             },
             onClearCache = {
@@ -416,6 +419,16 @@ private fun IptvSourceItem(
                     actionsVisible = false
                 }
             },
+        )
+    }
+
+    if (deleteConfirmVisible) {
+        ConfirmDialog(
+            title = "删除订阅源",
+            text = "确定删除订阅源「${iptvSource.name.orEmpty()}」？删除后需重新添加。",
+            confirmText = stringResource(R.string.ui_channel_view_delete),
+            onConfirm = onDelete,
+            onDismissRequest = { deleteConfirmVisible = false },
         )
     }
 }

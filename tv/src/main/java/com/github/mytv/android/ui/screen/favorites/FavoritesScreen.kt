@@ -47,6 +47,7 @@ import com.github.mytv.core.data.entities.channel.ChannelGroup
 import com.github.mytv.core.data.entities.channel.ChannelGroupList
 import com.github.mytv.core.data.entities.channel.ChannelList
 import com.github.mytv.core.data.entities.epg.EpgList
+import com.github.mytv.android.ui.material.ConfirmDialog
 import com.github.mytv.android.ui.material.LocalPopupManager
 import com.github.mytv.android.ui.material.SimplePopup
 import com.github.mytv.android.ui.material.Snackbar
@@ -159,6 +160,8 @@ fun FavoritesScreen(
 
     var actionTargetName by remember { mutableStateOf<String?>(null) }
     var tidyVisible by remember { mutableStateOf(false) }
+    // 顶栏「清空」的二次确认：清空跨全部订阅源且不可撤销
+    var clearConfirmVisible by remember { mutableStateOf(false) }
     // 抽屉关掉之后焦点要去的卡片（只在操作改了列表时设置；单纯关掉由 PopupManager 还给原来的卡片 / 按钮）
     var pendingFocus by remember { mutableStateOf<FavoritesFocusTarget?>(null) }
     // 竖屏「调整顺序」模式：拖动排序列表由竖屏列表接管
@@ -326,7 +329,7 @@ fun FavoritesScreen(
                     AppScaffoldHeaderBtn(
                         title = stringResource(R.string.ui_favorites_clear),
                         imageVector = Outlined.Delete,
-                        onSelect = onChannelFavoriteClear,
+                        onSelect = { if (hasFavorites) clearConfirmVisible = true },
                     )
                 }
             }
@@ -524,6 +527,16 @@ fun FavoritesScreen(
                 },
             )
         }
+    }
+
+    if (clearConfirmVisible) {
+        ConfirmDialog(
+            title = "清空收藏",
+            text = "确定清空全部 ${channelFavoriteList.size} 个收藏频道？清空后需重新逐个收藏。",
+            confirmText = "清空",
+            onConfirm = onChannelFavoriteClear,
+            onDismissRequest = { clearConfirmVisible = false },
+        )
     }
 
     SimplePopup(

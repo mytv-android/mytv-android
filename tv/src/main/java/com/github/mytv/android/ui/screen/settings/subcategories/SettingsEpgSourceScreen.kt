@@ -49,6 +49,7 @@ import com.github.mytv.core.data.entities.epgsource.EpgSourceList
 import com.github.mytv.core.data.utils.Constants
 import com.github.mytv.android.ui.material.Drawer
 import com.github.mytv.android.ui.material.DrawerPosition
+import com.github.mytv.android.ui.material.ConfirmDialog
 import com.github.mytv.android.ui.material.LocalPopupManager
 import com.github.mytv.android.ui.material.SimplePopup
 import com.github.mytv.android.ui.rememberChildPadding
@@ -278,6 +279,8 @@ private fun EpgSourceItem(
     val focusRequester = remember { FocusRequester() }
 
     var actionsVisible by remember { mutableStateOf(false) }
+    // 删除节目单源的二次确认：地址常带 token，删掉要重新配
+    var deleteConfirmVisible by remember { mutableStateOf(false) }
 
     ListItem(
         modifier = modifier
@@ -349,7 +352,7 @@ private fun EpgSourceItem(
                 actionsVisible = false
             },
             onDelete = {
-                onDelete()
+                deleteConfirmVisible = true
                 actionsVisible = false
             },
             onClearCache = {
@@ -373,6 +376,16 @@ private fun EpgSourceItem(
                     actionsVisible = false
                 }
             },
+        )
+    }
+
+    if (deleteConfirmVisible) {
+        ConfirmDialog(
+            title = "删除节目单源",
+            text = "确定删除节目单源「${epgSource.name.orEmpty()}」？删除后需重新添加。",
+            confirmText = stringResource(R.string.ui_channel_view_delete),
+            onConfirm = onDelete,
+            onDismissRequest = { deleteConfirmVisible = false },
         )
     }
 }

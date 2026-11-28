@@ -39,6 +39,7 @@ import com.github.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import com.github.mytv.core.data.utils.ChannelUtil
 import com.github.mytv.core.data.utils.Constants
 import com.github.mytv.core.util.utils.urlHost
+import com.github.mytv.android.ui.material.ConfirmDialog
 import com.github.mytv.android.ui.material.SimplePopup
 import com.github.mytv.android.ui.material.Visibility
 import com.github.mytv.android.ui.material.rememberDebounceState
@@ -115,6 +116,8 @@ fun MultiViewItem(
 
     var actionsVisible by remember { mutableStateOf(false) }
     var moveVisible by remember { mutableStateOf(false) }
+    // 删除分屏的二次确认：入口是播放画面上的单次 OK，容易误触
+    var removeConfirmVisible by remember { mutableStateOf(false) }
     var addChannelVisible by remember { mutableStateOf(false) }
     var searchAndAddChannelVisible by remember { mutableStateOf(false) }
     var changeChannelVisible by remember { mutableStateOf(false) }
@@ -262,7 +265,7 @@ fun MultiViewItem(
                 actionsVisible = false
             },
             onRemoveChannel = {
-                onRemoveChannel(channel)
+                removeConfirmVisible = true
                 actionsVisible = false
             },
             onViewZoomIn = {
@@ -317,6 +320,16 @@ fun MultiViewItem(
                 onApplyRecentFourChannels()
                 actionsVisible = false
             },
+        )
+    }
+
+    if (removeConfirmVisible) {
+        ConfirmDialog(
+            title = "删除分屏",
+            text = "确定从多画面中删除「${channel.name}」所在的分屏？",
+            confirmText = stringResource(R.string.ui_multiview_action_delete),
+            onConfirm = { onRemoveChannel(channel) },
+            onDismissRequest = { removeConfirmVisible = false },
         )
     }
 

@@ -28,6 +28,7 @@ import com.github.mytv.core.data.entities.channel.ChannelGroupList
 import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelFirstOrNull
 import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.designsystem.Icon.Outlined
+import com.github.mytv.android.ui.material.ConfirmDialog
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.Drawer
 import com.github.mytv.android.ui.material.DrawerPosition
@@ -85,6 +86,8 @@ fun MultiViewScreen(
     var schemeSelectorVisible by remember { mutableStateOf(false) }
     var schemeActionsVisible by remember { mutableStateOf(false) }
     var selectedScheme by remember { mutableStateOf<Configs.MultiViewScheme?>(null) }
+    // 方案删除的二次确认：删的是用户调好的分屏组合，不可撤销
+    var schemeDeleteConfirmVisible by remember { mutableStateOf(false) }
     var nameDialogState by remember { mutableStateOf<MultiViewNameDialogState?>(null) }
 
     fun setChannels(channels: List<Channel>) {
@@ -298,12 +301,28 @@ fun MultiViewScreen(
                 schemeActionsVisible = false
             },
             onDelete = {
-                updateSchemes(schemeList.filterNot { it.id == target.id })
-                if (activeSchemeId == target.id) activeSchemeId = null
                 schemeActionsVisible = false
-                selectedScheme = null
+                schemeDeleteConfirmVisible = true
             },
         )
+    }
+
+    if (schemeDeleteConfirmVisible) {
+        selectedScheme?.let { target ->
+            ConfirmDialog(
+                title = "删除方案",
+                text = "确定删除多画面方案「${target.name}」？",
+                confirmText = stringResource(R.string.ui_multiview_action_delete),
+                onConfirm = {
+                    updateSchemes(schemeList.filterNot { it.id == target.id })
+                    if (activeSchemeId == target.id) activeSchemeId = null
+                },
+                onDismissRequest = {
+                    schemeDeleteConfirmVisible = false
+                    selectedScheme = null
+                },
+            )
+        }
     }
 
     SimplePopup(

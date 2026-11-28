@@ -34,6 +34,7 @@ import com.github.mytv.android.R
 import com.github.mytv.android.ui.material.Drawer
 import com.github.mytv.android.ui.material.DrawerPosition
 import com.github.mytv.android.ui.material.ListItem
+import com.github.mytv.android.ui.material.ConfirmDialog
 import com.github.mytv.android.ui.material.LocalPopupManager
 import com.github.mytv.android.ui.material.SimplePopup
 import com.github.mytv.android.ui.rememberChildPadding
@@ -149,6 +150,8 @@ private fun ChannelHiddenListItem(
 
     var isFocused by remember { mutableStateOf(false) }
     var actionsVisible by remember { mutableStateOf(false) }
+    // 删除隐藏规则的二次确认：正则规则是手工调试的，删掉要重写
+    var deleteConfirmVisible by remember { mutableStateOf(false) }
 
     ListItem(
         modifier = modifier
@@ -217,7 +220,7 @@ private fun ChannelHiddenListItem(
                     modifier = Modifier
                         .fillMaxWidth()
                         .handleKeyEvents(onSelect = {
-                            onDelete()
+                            deleteConfirmVisible = true
                             actionsVisible = false
                         }),
                     selected = false,
@@ -234,6 +237,16 @@ private fun ChannelHiddenListItem(
                 )
             }
         }
+    }
+
+    if (deleteConfirmVisible) {
+        ConfirmDialog(
+            title = "删除隐藏规则",
+            text = "确定删除隐藏规则「$regexStr」？",
+            confirmText = stringResource(R.string.ui_channel_view_delete),
+            onConfirm = onDelete,
+            onDismissRequest = { deleteConfirmVisible = false },
+        )
     }
 }
 

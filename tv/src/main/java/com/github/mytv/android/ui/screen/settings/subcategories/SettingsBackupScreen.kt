@@ -27,6 +27,7 @@ import kotlinx.coroutines.withContext
 import com.github.mytv.core.designsystem.Icon.Filled
 import com.github.mytv.core.util.utils.humanizeBytes
 import com.github.mytv.android.R
+import com.github.mytv.android.ui.material.ConfirmDialog
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.screen.settings.components.SettingsCategoryScreen
 import com.github.mytv.android.ui.screen.settings.components.SettingsDialogButton
@@ -57,6 +58,8 @@ fun SettingsBackupScreen(
     var refreshKey by remember { mutableLongStateOf(0L) }
     var isCreateVisible by remember { mutableStateOf(false) }
     var selectedBackup by remember { mutableStateOf<BackupItem?>(null) }
+    // 备份删除的二次确认：恢复对话框里点「删除」只转到确认弹窗，不直接删
+    var pendingDeleteBackup by remember { mutableStateOf<BackupItem?>(null) }
 
     val stringCreated = stringResource(R.string.ui_backup_create_success)
     val stringRestored = stringResource(R.string.ui_backup_restore_success)
@@ -157,7 +160,7 @@ fun SettingsBackupScreen(
                     text = stringResource(R.string.ui_channel_view_delete),
                     onSelect = {
                         selectedBackup = null
-                        runBackupAction(stringDeleted) { BackupManager.delete(backup.name) }
+                        pendingDeleteBackup = backup
                     },
                 )
             },
@@ -178,6 +181,16 @@ fun SettingsBackupScreen(
                     )
                 }
             },
+        )
+    }
+
+    pendingDeleteBackup?.let { backup ->
+        ConfirmDialog(
+            title = "删除备份",
+            text = "确定删除备份「${backup.name}」？删除后无法恢复。",
+            confirmText = stringResource(R.string.ui_channel_view_delete),
+            onConfirm = { runBackupAction(stringDeleted) { BackupManager.delete(backup.name) } },
+            onDismissRequest = { pendingDeleteBackup = null },
         )
     }
 }
