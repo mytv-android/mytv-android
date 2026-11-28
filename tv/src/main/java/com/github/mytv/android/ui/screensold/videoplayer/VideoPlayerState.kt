@@ -14,6 +14,7 @@ import android.view.SurfaceView
 import android.view.TextureView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -115,13 +116,30 @@ class VideoPlayerState(
     var currentPosition by mutableLongStateOf(0L)
 
     /** 当前音量 */
-    private var _volume by mutableFloatStateOf(1f)
+    private var _volume by mutableFloatStateOf(configuredVolumeFraction())
+
+    /** 设置里的播放器音量折算成 0~1；越界值（面板写坏）夹回区间，ExoPlayer 对负音量会直接抛异常 */
+    private fun configuredVolumeFraction(): Float =
+        Configs.videoPlayerVolume.coerceIn(0, 100) / 100f
+
     var volume: Float
         get() = _volume
         set(value) {
             _volume = value
             instance.setVolume(value)
         }
+
+    /** 多视图静音：静音时压到 0，取消后回到设置里的播放器音量 */
+    var muted: Boolean = false
+        set(value) {
+            field = value
+            applyConfiguredVolume()
+        }
+
+    /** 按设置里的播放器音量重新下发；多视图静音期间保持 0 */
+    fun applyConfiguredVolume() {
+        volume = if (muted) 0f else configuredVolumeFraction()
+    }
     
     var currentSpeed by mutableFloatStateOf(1f)
     /** 元数据 */
@@ -632,6 +650,9 @@ fun rememberVideoPlayerState(
     val superResolutionMode = Configs.videoPlayerSuperResolutionMode
     val frameInterpolationMode = Configs.videoPlayerFrameInterpolationMode
     val defaultDisplayMode by rememberUpdatedState(Configs.videoPlayerDisplayMode)
+    // 播放器音量是 Compose 状态：设置页 / 网页面板改完后（本进程写入或其他进程经
+    // SPContentProvider 写入再刷新）会重组，这里重新下发给内核
+    val playerVolume = Configs.videoPlayerVolume
     val state = remember(
         videoPlayerCore,
         globalVideoPlayerCore,
@@ -673,6 +694,8 @@ fun rememberVideoPlayerState(
         state.initialize()
         onDispose { state.release() }
     }
+
+    LaunchedEffect(state, playerVolume) { state.applyConfiguredVolume() }
 
     DisposableEffect(lifecycleOwner, state, allowBackgroundPlayback) {
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager

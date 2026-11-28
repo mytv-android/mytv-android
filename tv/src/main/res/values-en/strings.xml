@@ -487,6 +487,9 @@
     <string name="ui_player_view_custom_headers">Extra request headers</string>
     <string name="ui_player_view_volume_normalization">Volume leveling</string>
     <string name="ui_player_view_volume_normalization_desc">Turn on when the volume varies between channels</string>
+    <string name="settings_player_volume">Player volume</string>
+    <string name="settings_player_volume_desc">Separate from the system volume; affects only this app\'s playback audio</string>
+    <string name="settings_player_volume_mute">Mute</string>
     <string name="ui_player_view_volume_balance_level_off">Off</string>
     <string name="ui_player_view_volume_balance_level_off_desc">Disable additional volume balancing; Media3 only</string>
     <string name="ui_player_view_volume_balance_level_low">Low</string>

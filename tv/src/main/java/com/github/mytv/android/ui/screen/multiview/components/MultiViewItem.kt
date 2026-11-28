@@ -152,7 +152,8 @@ fun MultiViewItem(
     }
 
     fun applyVolume() {
-        player.volume = if (isMuted) 0f else 1f
+        // 静音压到 0，取消后回到设置里的播放器音量
+        player.muted = isMuted
     }
 
     LaunchedEffect(channel, currentLineIdx) {

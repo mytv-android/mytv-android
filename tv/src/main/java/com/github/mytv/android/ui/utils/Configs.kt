@@ -492,6 +492,9 @@ object Configs {
         /** 播放器 支持在链接中提取 Header 信息 */
         VIDEO_PLAYER_EXTRACT_HEADER_FROM_LINK,
         
+        /** 播放器音量（百分比，独立于系统音量） */
+        VIDEO_PLAYER_VOLUME,
+
         /** 播放器音量均衡 */
         VIDEO_PLAYER_VOLUME_NORMALIZATION,
 
@@ -1613,6 +1616,9 @@ object Configs {
     /** 播放器 支持在链接中提取 Header 信息 */
     var videoPlayerExtractHeaderFromLink by SpState.boolean(KEY.VIDEO_PLAYER_EXTRACT_HEADER_FROM_LINK.name, false)
 
+    /** 播放器音量（0~100，独立于系统音量，叠加在系统音量之上） */
+    var videoPlayerVolume by SpState.int(KEY.VIDEO_PLAYER_VOLUME.name, 100)
+
     /** 播放器音量均衡，保留旧布尔开关用于兼容 */
     var videoPlayerVolumeNormalization: Boolean
         get() = videoPlayerVolumeBalanceLevel != AudioBalanceLevel.Off
@@ -2505,6 +2511,7 @@ object Configs {
             videoPlayerMedia3Tunneled = videoPlayerMedia3Tunneled,
             videoPlayerAudioScreensaver = videoPlayerAudioScreensaver,
             videoPlayerAacPrefer = videoPlayerAacPrefer,
+            videoPlayerVolume = videoPlayerVolume,
             videoPlayerVolumeNormalization = videoPlayerVolumeNormalization,
             videoPlayerVolumeBalanceLevel = videoPlayerVolumeBalanceLevel,
             videoPlayerDns = videoPlayerDns,
@@ -2724,6 +2731,7 @@ object Configs {
         configs.videoPlayerMedia3Tunneled?.let { videoPlayerMedia3Tunneled = it }
         configs.videoPlayerAudioScreensaver?.let { videoPlayerAudioScreensaver = it }
         configs.videoPlayerAacPrefer?.let { videoPlayerAacPrefer = it }
+        configs.videoPlayerVolume?.let { videoPlayerVolume = it }
         configs.videoPlayerVolumeBalanceLevel?.let { videoPlayerVolumeBalanceLevel = it }
         if (configs.videoPlayerVolumeBalanceLevel == null) {
             configs.videoPlayerVolumeNormalization?.let { videoPlayerVolumeNormalization = it }
@@ -2926,6 +2934,7 @@ object Configs {
         val videoPlayerMedia3Tunneled: Boolean? = null,
         val videoPlayerAudioScreensaver: Boolean? = null,
         val videoPlayerAacPrefer: Boolean? = null,
+        val videoPlayerVolume: Int? = null,
         val videoPlayerVolumeNormalization : Boolean? = null,
         val videoPlayerVolumeBalanceLevel: AudioBalanceLevel? = null,
         val videoPlayerDns: String? = null,

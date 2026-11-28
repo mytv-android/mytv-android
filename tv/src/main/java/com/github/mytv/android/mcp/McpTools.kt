@@ -969,6 +969,7 @@ object McpTools {
         "videoPlayerForceSoftDecode",
         "videoPlayerVolumeNormalization",
         "videoPlayerVolumeBalanceLevel",
+        "videoPlayerVolume",
         "videoPlayerFitFrameRate",
         "videoPlayerFrameRateFallback",
         "videoPlayerApplyBetterDetection",

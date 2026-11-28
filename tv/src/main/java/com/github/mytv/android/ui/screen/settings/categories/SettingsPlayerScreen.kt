@@ -12,6 +12,8 @@ import com.github.mytv.android.ui.screen.settings.components.SettingsCategoryScr
 import com.github.mytv.android.ui.screen.settings.components.SettingsChoiceItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsListItem
 import com.github.mytv.android.ui.screen.settings.components.SettingsPickerItem
+import com.github.mytv.android.ui.screen.settings.components.SettingsSliderItem
+import com.github.mytv.android.ui.screen.settings.components.SettingsSliderMark
 import com.github.mytv.android.ui.screen.settings.components.SettingsTag
 import com.github.mytv.android.ui.screen.settings.components.rememberSettingsAdvancedState
 import com.github.mytv.android.ui.screen.settings.components.settingsAdvancedSection
@@ -31,6 +33,10 @@ import com.github.mytv.android.ui.screen.settings.components.videoPlayerVolumeBa
 import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.Configs
+
+/** 播放器音量滑块：每档 5%，共 21 档（0~100） */
+private const val PLAYER_VOLUME_STEP = 5
+private const val PLAYER_VOLUME_STEP_COUNT = 21
 
 /**
  * 播放：常用、播不了或卡顿时、离开播放页时、网页源；高级里是解码、渲染、回看与协议细节。
@@ -79,6 +85,32 @@ fun SettingsPlayerScreen(
                     onSelect = {
                         Configs.iptvChannelChangeBlackScreen = !Configs.iptvChannelChangeBlackScreen
                     },
+                )
+            }
+
+            item(key = "player_volume") {
+                SettingsSliderItem(
+                    title = stringResource(R.string.settings_player_volume),
+                    description = stringResource(R.string.settings_player_volume_desc),
+                    index = Configs.videoPlayerVolume / PLAYER_VOLUME_STEP,
+                    count = PLAYER_VOLUME_STEP_COUNT,
+                    onIndexChange = {
+                        Configs.videoPlayerVolume = it * PLAYER_VOLUME_STEP
+                    },
+                    valueLabel = stringResource(
+                        R.string.settings_value_percent,
+                        Configs.videoPlayerVolume,
+                    ),
+                    marks = listOf(
+                        SettingsSliderMark(
+                            0f,
+                            stringResource(R.string.settings_player_volume_mute),
+                        ),
+                        SettingsSliderMark(
+                            1f,
+                            stringResource(R.string.settings_value_percent, 100),
+                        ),
+                    ),
                 )
             }
 

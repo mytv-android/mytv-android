@@ -695,6 +695,12 @@ fun rememberSettingsSearchEntries(
         description = stringResource(R.string.ui_player_view_volume_normalization_desc),
     )
     list += SettingsSearchEntry(
+        category = SettingsCategories.PLAYER,
+        title = stringResource(R.string.settings_player_volume),
+        description = stringResource(R.string.settings_player_volume_desc),
+        value = stringResource(R.string.settings_value_percent, Configs.videoPlayerVolume),
+    )
+    list += SettingsSearchEntry(
         category = SettingsCategories.ENHANCE,
         title = stringResource(R.string.ui_player_view_real_time_asr),
         description = stringResource(R.string.ui_player_view_real_time_asr_desc),

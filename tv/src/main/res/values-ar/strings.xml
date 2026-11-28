@@ -478,6 +478,9 @@
     <string name="ui_player_view_custom_headers">ترويسات طلب إضافية</string>
     <string name="ui_player_view_volume_normalization">موازنة مستوى الصوت</string>
     <string name="ui_player_view_volume_normalization_desc">فعّله عندما يختلف مستوى الصوت بين القنوات</string>
+    <string name="settings_player_volume">مستوى صوت المشغل</string>
+    <string name="settings_player_volume_desc">مستقل عن مستوى صوت النظام، ويؤثر فقط على صوت التشغيل في هذا التطبيق</string>
+    <string name="settings_player_volume_mute">كتم</string>
     <string name="ui_player_view_volume_balance_level_off">إيقاف</string>
     <string name="ui_player_view_volume_balance_level_off_desc">بدون أي معالجة إضافية لمستوى الصوت؛ متاح فقط مع Media3</string>
     <string name="ui_player_view_volume_balance_level_low">منخفض</string>

@@ -498,6 +498,9 @@
     <string name="ui_player_view_custom_headers">附加请求头</string>
     <string name="ui_player_view_volume_normalization">音量均衡</string>
     <string name="ui_player_view_volume_normalization_desc">不同频道声音忽大忽小时开启</string>
+    <string name="settings_player_volume">播放器音量</string>
+    <string name="settings_player_volume_desc">独立于系统音量，只影响本应用的播放声音</string>
+    <string name="settings_player_volume_mute">静音</string>
     <string name="ui_player_view_volume_balance_level_off">关闭</string>
     <string name="ui_player_view_volume_balance_level_off_desc">不进行额外音量均衡处理；仅支持Media3播放器</string>
     <string name="ui_player_view_volume_balance_level_low">低</string>
