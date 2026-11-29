@@ -273,29 +273,14 @@ class Media3VideoPlayer(
         var videoTracker: VideoStreamBitrateTracker? = null
         val renderersFactory =
             object : DefaultRenderersFactory(context) {
-                /**
-                 * Surface 变化时释放并重建解码器的视频渲染器。
-                 *
-                 * 部分 SoC（Amlogic/NVT/TPV）不支持运行期给在役解码器换输出面，
-                 * 默认值判定见 [deviceDefaultsToSurfaceRecreateCompat]。
-                 */
-                @OptIn(UnstableApi::class)
-                private class SurfaceRecreateVideoRenderer(
-                    builder: MediaCodecVideoRenderer.Builder,
-                ) : MediaCodecVideoRenderer(builder) {
-                    override fun codecNeedsSetOutputSurfaceWorkaround(name: String): Boolean =
-                        Configs.videoPlayerSurfaceRecreateCompat ||
-                            super.codecNeedsSetOutputSurfaceWorkaround(name)
-                }
-
                 @OptIn(UnstableApi::class)
                 override fun buildVideoRenderers(
                     context: Context,
                     extensionRendererMode: Int,
                     mediaCodecSelector: MediaCodecSelector,
                     enableDecoderFallback: Boolean,
-                    eventHandler: Handler?,
-                    eventListener: VideoRendererEventListener?,
+                    eventHandler: Handler,
+                    eventListener: VideoRendererEventListener,
                     allowedVideoJoiningTimeMs: Long,
                     out: ArrayList<Renderer>,
                 ) {
@@ -2336,4 +2321,19 @@ private class SocksSocketFactory(private val proxy: Proxy) : SocketFactory() {
 
     override fun createSocket(host: InetAddress, port: Int, localAddr: InetAddress?, localPort: Int): Socket =
         createSocket(host.hostAddress, port, localAddr, localPort)
+}
+
+/**
+ * Surface 变化时释放并重建解码器的视频渲染器。
+ *
+ * 部分 SoC（Amlogic/NVT/TPV）不支持运行期给在役解码器换输出面，
+ * 默认值判定见 [deviceDefaultsToSurfaceRecreateCompat]。
+ */
+@OptIn(UnstableApi::class)
+private class SurfaceRecreateVideoRenderer(
+    builder: MediaCodecVideoRenderer.Builder,
+) : MediaCodecVideoRenderer(builder) {
+    override fun codecNeedsSetOutputSurfaceWorkaround(name: String): Boolean =
+        Configs.videoPlayerSurfaceRecreateCompat ||
+            super.codecNeedsSetOutputSurfaceWorkaround(name)
 }
