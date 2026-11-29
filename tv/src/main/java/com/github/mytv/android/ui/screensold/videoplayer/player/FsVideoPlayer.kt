@@ -88,6 +88,8 @@ class FsVideoPlayer(
     private var subtitleTickJob: Job? = null
     private var componentReadyRetryJob: Job? = null
     @Volatile private var initialized = false
+    /** 上一次播放以原生错误结束：内核进入 MP_STATE_ERROR 后实例不可再起播，须 reset */
+    @Volatile private var nativeErrored = false
 
     /** 内核回传的文本字幕 cue（解码时提前到达，按播放位置调度显示）。 */
     private data class TextCue(val beginMs: Long, val endMs: Long, val text: String)
@@ -217,7 +219,7 @@ class FsVideoPlayer(
 
     private fun watchComponentReadyForRetry() {
         if (componentReadyRetryJob?.isActive == true) return
-        if (NativeLibraryManager.currentState(NativeComponent.FSPLAYER) is ComponentState.Ready) return
+        if (initialized) return
         componentReadyRetryJob = coroutineScope.launch {
             NativeLibraryManager.state(NativeComponent.FSPLAYER).first { it is ComponentState.Ready }
             if (initialized) return@launch
@@ -240,6 +242,10 @@ class FsVideoPlayer(
         videoDirectOutput = false
         stopSubtitleTick()
         prepareJob?.cancel()
+        // 首次起播可能在 initialize() 之前到达（MainContentState.init 先于
+        // rememberVideoPlayerState 的 DisposableEffect）：initJob 还没创建时 join
+        // 立即返回，会把「组件还没开始加载」误报成 COMPONENT_NOT_READY。
+        if (!initialized && initJob?.isActive != true) startNativeInitIfNeeded()
         prepareJob = coroutineScope.launch(Dispatchers.IO) {
             // 首次起播可能与组件加载并发；等初始化有结论后再判断，避免把“正在加载”报成错误。
             initJob?.join()
@@ -305,9 +311,17 @@ class FsVideoPlayer(
             kernelMutex.withLock {
                 if (_player !== target) return@withLock
                 try {
-                    // 换台走 stop() 而不是 reset()：reset() 会销毁整个播放器和渲染器，
-                    // Surface 随之重建，FFmpeg 侧的 MediaCodec 复用池永远命不中。
-                    target.stop()
+                    if (nativeErrored) {
+                        // 原生错误后内核停在 MP_STATE_ERROR，stop/setDataSource/prepareAsync
+                        // 全部被拒绝：不 reset 的话之后每次换台都只会停在加载中。
+                        nativeErrored = false
+                        logger.w("FSPlayer 上次播放以错误结束，重置原生会话后再起播")
+                        target.reset()
+                    } else {
+                        // 换台走 stop() 而不是 reset()：reset() 会销毁整个播放器和渲染器，
+                        // Surface 随之重建，FFmpeg 侧的 MediaCodec 复用池永远命不中。
+                        target.stop()
+                    }
                     // 旧源的原生旁路已随 stop 停掉，此后的包级旁路帧都属于新源
                     packetTapReceiver = tap?.buffer
                     metadata = Metadata()
@@ -331,6 +345,8 @@ class FsVideoPlayer(
                     throw e
                 } catch (e: Exception) {
                     logger.e("FSPlayer 起播失败: ${e.message}", e)
+                    // 起播失败的原生会话可能已进入 ERROR 状态，下一次 prepare 先 reset
+                    nativeErrored = true
                     triggerError(PlaybackException("FS_ERROR_PREPARE", ERROR_PREPARE, e.message))
                 }
             }
@@ -884,6 +900,8 @@ class FsVideoPlayer(
 
     override fun onError(mp: IMediaPlayer?, what: Int, extra: Int): Boolean {
         if (mp !== _player) return false
+        // 原生错误消息会把内核状态置为 MP_STATE_ERROR，本实例从此拒绝起播调用
+        nativeErrored = true
         val error = when (what) {
             IMediaPlayer.MEDIA_ERROR_UNSUPPORTED -> PlaybackException.UNSUPPORTED_TYPE
             IMediaPlayer.MEDIA_ERROR_TIMED_OUT -> PlaybackException.LOAD_TIMEOUT

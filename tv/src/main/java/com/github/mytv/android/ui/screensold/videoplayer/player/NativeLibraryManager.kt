@@ -39,7 +39,7 @@ enum class NativeComponent(
     val releaseBaseUrl: String = "https://github.com/mytv-android/mytv-lib/releases/download/",
     /**
      * 起播时发现组件缺失或版本过期是否自动补下。
-     * 只有应用主打的播放内核开启；其余组件仍由设置页显式下载。
+     * 所有播放内核都开启；其余组件仍由设置页显式下载。
      */
     val autoDownload: Boolean = false,
 ) {
@@ -55,6 +55,7 @@ enum class NativeComponent(
             "x86_64" to "1c8abbbff1573353b6c1966c91cff94eeb0c2eb1473eb1a22609b2f7cea93ec6",
         ),
         urlPrefix = "vlc-libs",
+        autoDownload = true,
     ),
     IJK(
         displayName = "IJK播放组件",
@@ -69,6 +70,7 @@ enum class NativeComponent(
         ),
         urlPrefix = "ijk-libs",
         releaseBaseUrl = "https://github.com/mytv-android/mytv-lib/releases/download/",
+        autoDownload = true,
     ),
     FSPLAYER(
         displayName = "FSPlayer播放组件",
@@ -84,6 +86,7 @@ enum class NativeComponent(
         urlPrefix = "fsplayer-libs",
         // 线上包是根目录直放的 libfsplayer.so（没有 <abi>/ 前缀），解包时直接落进 ABI 目录
         archiveIntoAbiDirectory = true,
+        autoDownload = true,
     ),
     MPV(
         displayName = "MPV播放组件",
