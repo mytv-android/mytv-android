@@ -164,7 +164,11 @@ fun AppScreen(
                         )
                     }
                     Box(
-                        modifier = modifier.offset { IntOffset(x = 0, y = contentPaddingPx) },
+                        modifier = modifier
+                            .offset { IntOffset(x = 0, y = contentPaddingPx) }
+                            // 内容随顶栏下移多少，底部就收起多少：否则列表视口比屏幕多出顶栏的高度，
+                            // 滚到底部时最后一项会被屏幕底边切掉（收藏、全部频道的竖屏列表实测）
+                            .padding(bottom = with(density) { contentPaddingPx.toDp() }),
                     ) {
                         content { isTopBarVisible = it }
                     }
