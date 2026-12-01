@@ -733,6 +733,11 @@
     <string name="ui_dashboard_module_epg_guide">دليل البرامج</string>
     <string name="ui_no_program">لا توجد برامج</string>
     <string name="ui_epg_today">اليوم</string>
+    <string name="ui_epg_guide_duration_minutes">%1$d دقيقة</string>
+    <string name="ui_epg_guide_duration_hours">%1$d ساعة</string>
+    <string name="ui_epg_guide_duration_hours_minutes">%1$d ساعة %2$d دقيقة</string>
+    <string name="ui_epg_guide_remaining">متبقٍ %1$s</string>
+    <string name="ui_epg_guide_starts_in">يبدأ بعد %1$s</string>
     <string name="ui_channel_count_short">%1$d قناة</string>
     <string name="ui_channel_group_encrypted_unlock_tip">هذه المجموعة مشفرة، انقر لإلغاء القفل</string>
     <string name="ui_channel_screen_recent_short">الأخيرة</string>
@@ -1081,6 +1086,10 @@
     <string name="settings_channels_panel_style_desc">قائمة القنوات التي تظهر عند الضغط على موافق</string>
     <string name="settings_choice_panel_new">الجديد</string>
     <string name="settings_choice_panel_classic">الكلاسيكي</string>
+    <string name="settings_epg_guide_style">واجهة دليل البرامج</string>
+    <string name="settings_epg_guide_style_desc">طريقة عرض الصورة المباشرة في دليل البرامج</string>
+    <string name="settings_choice_epg_guide_window">معاينة كبيرة</string>
+    <string name="settings_choice_epg_guide_background">الفيديو كخلفية</string>
     <string name="settings_channels_preview_desc">يعرض صورة مباشرة صغيرة لكل قناة في القائمة؛ يستهلك بيانات أكثر</string>
     <string name="settings_channels_preview_speed">سرعة تحميل المعاينات</string>
     <string name="settings_channels_preview_speed_desc">اختر «توفير البيانات» عندما تكون الشبكة بطيئة أو تتقطع القائمة</string>

@@ -864,13 +864,17 @@
     <string name="ui_epg_guide_playback">Playback</string>
     <string name="ui_epg_guide_playback_unsupported">Playback unsupported</string>
     <string name="ui_epg_guide_close">Close</string>
-    <string name="ui_epg_guide_stream_count">%1$d streams</string>
     <string name="ui_epg_guide_all_channels">All Channels ∨</string>
     <string name="ui_epg_guide_search_channels">Search Channels</string>
     <string name="ui_epg_guide_now">Now</string>
     <string name="ui_epg_guide_video_preview">Video Preview</string>
     <string name="ui_epg_guide_live">LIVE</string>
     <string name="ui_epg_guide_select_program">Select a program</string>
+    <string name="ui_epg_guide_duration_minutes">%1$d min</string>
+    <string name="ui_epg_guide_duration_hours">%1$d h</string>
+    <string name="ui_epg_guide_duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="ui_epg_guide_remaining">%1$s left</string>
+    <string name="ui_epg_guide_starts_in">Starts in %1$s</string>
     <string name="ui_epg_guide_today_format">\'Today\' - EEEE</string>
     <string name="ui_epg_guide_date_format">MMM d</string>
     <!-- Python 服务 -->
@@ -1216,6 +1220,10 @@
     <string name="settings_channels_panel_style_desc">The channel list that opens with OK</string>
     <string name="settings_choice_panel_new">New</string>
     <string name="settings_choice_panel_classic">Classic</string>
+    <string name="settings_epg_guide_style">EPG guide layout</string>
+    <string name="settings_epg_guide_style_desc">How the live picture is shown in the EPG guide</string>
+    <string name="settings_choice_epg_guide_window">Large preview</string>
+    <string name="settings_choice_epg_guide_background">Video background</string>
     <string name="settings_channels_preview_desc">Shows a small live picture for each channel in the list; uses more data</string>
     <string name="settings_channels_preview_speed">Preview loading speed</string>
     <string name="settings_channels_preview_speed_desc">Choose Data saver when the network is slow or the list stutters</string>

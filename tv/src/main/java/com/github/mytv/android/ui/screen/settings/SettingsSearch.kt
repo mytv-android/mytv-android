@@ -469,6 +469,16 @@ fun rememberSettingsSearchEntries(
     )
     list += SettingsSearchEntry(
         category = SettingsCategories.CHANNELS,
+        title = stringResource(R.string.settings_epg_guide_style),
+        description = stringResource(R.string.settings_epg_guide_style_desc),
+        value = if (Configs.uiEpgGuideVideoBackground) {
+            stringResource(R.string.settings_choice_epg_guide_background)
+        } else {
+            stringResource(R.string.settings_choice_epg_guide_window)
+        },
+    )
+    list += SettingsSearchEntry(
+        category = SettingsCategories.CHANNELS,
         title = stringResource(R.string.ui_classic_show_source_list),
         description = stringResource(R.string.ui_classic_show_source_list_desc),
         isSwitch = true,

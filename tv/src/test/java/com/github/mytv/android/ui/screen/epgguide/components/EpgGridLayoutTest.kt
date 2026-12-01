@@ -39,9 +39,18 @@ class EpgGridLayoutTest {
         }
     }
 
-    @Test fun externalDateBarLeavesInitialChannelIndexUnshifted() {
-        assertEquals(3, epgGridChannelItemIndex(3, hasInternalDateBar = false))
-        assertEquals(4, epgGridChannelItemIndex(3, hasInternalDateBar = true))
+    @Test fun crossingIndexFindsOnlyTheBlockCutByTheLeftEdge() {
+        val blocks = listOf(
+            EpgGridItem.Gap(0, 1_800_000),
+            EpgGridItem.Gap(1_800_000, 3_600_000),
+        )
+        val layout = EpgGridLayout(blocks, 200f, 1f)
+        assertEquals(-1, layout.crossingIndex(0f))
+        assertEquals(0, layout.crossingIndex(50f))
+        assertEquals(-1, layout.crossingIndex(100f))
+        assertEquals(1, layout.crossingIndex(150f))
+        assertEquals(-1, layout.crossingIndex(200f))
+        assertEquals(100f, layout.startPx(1), 0f)
     }
 
     @Test fun blockBuilderKeepsOriginalGapsClippingAndOrder() {

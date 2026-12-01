@@ -51,6 +51,14 @@ fun SettingsChannelsScreen(
                 )
             }
 
+            item(key = "channels_epg_guide_style") {
+                SettingsChoiceItem(
+                    title = stringResource(R.string.settings_epg_guide_style),
+                    choice = epgGuideStyleChoice(),
+                    description = stringResource(R.string.settings_epg_guide_style_desc),
+                )
+            }
+
             item(key = "channels_classic_source_list") {
                 SettingsListItem(
                     headlineContent = stringResource(R.string.ui_classic_show_source_list),
@@ -278,6 +286,22 @@ private fun panelStyleChoice(): SettingsChoice {
         selectedIndex = selectedIndex,
         valueLabel = options[selectedIndex].label,
         onSelect = { index -> Configs.uiUseClassicPanelScreen = index == 1 },
+    )
+}
+
+/** 节目单界面：大预览窗 / 视频做背景 */
+@Composable
+private fun epgGuideStyleChoice(): SettingsChoice {
+    val options = listOf(
+        SettingsChoiceOption(stringResource(R.string.settings_choice_epg_guide_window)),
+        SettingsChoiceOption(stringResource(R.string.settings_choice_epg_guide_background)),
+    )
+    val selectedIndex = if (Configs.uiEpgGuideVideoBackground) 1 else 0
+    return SettingsChoice(
+        options = options,
+        selectedIndex = selectedIndex,
+        valueLabel = options[selectedIndex].label,
+        onSelect = { index -> Configs.uiEpgGuideVideoBackground = index == 1 },
     )
 }
 

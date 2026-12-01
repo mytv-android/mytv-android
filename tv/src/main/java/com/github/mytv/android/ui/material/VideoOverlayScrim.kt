@@ -55,6 +55,12 @@ enum class VideoOverlayEdge {
      */
     BottomEnd,
 
+    /**
+     * 底部整宽，同屏起点一侧另有一片 Start 渐变（节目单「视频做背景」）：高度 = 内容 + VerticalExtent。
+     * 交叠处按 startScrimWidthPxProvider 只补到两者较浓的那个，不叠加变浓；不叠 haze。
+     */
+    BottomBesideStart,
+
     /** 中心：屏幕中央的状态提示。四周留 SideExtent（左右）/ VerticalExtent（上下），横纵都向两侧淡出 */
     Center,
 }
@@ -76,7 +82,7 @@ object VideoOverlayScrimDefaults {
  *   淡出两端斜率都是 0，看不出“到这里截止”的分界；淡出区按 dp 固定，不随盒子宽度伸缩。
  * - [hazeState] 传播放页的 hazeState（MainContent 里 hazeSource 那一个）；不传或低性能时只画渐变。
  *   默认 SurfaceView 渲染下 haze 采不到视频，只剩渐变本身，所以渐变浓度按“不模糊也可读”定。
- * - [startScrimWidthPxProvider] 只给 BottomEnd 用：同屏起点一侧还有一片 Start 渐变（从屏幕起点量起的宽度）时传入，
+ * - [startScrimWidthPxProvider] 只给 BottomEnd / BottomBesideStart 用：同屏起点一侧还有一片 Start 渐变（从屏幕起点量起的宽度）时传入，
  *   交叠处只补到两者较浓的那个，不叠加变浓（否则两片交界处颜色更深，显出一道边）。
  */
 @Composable
@@ -94,6 +100,7 @@ fun VideoOverlayScrim(
 
     // SurfaceView 下 haze 采不到视频（文件头注释已说明），挂 blur 只多一遍全屏采样、零视觉收益。
     val blurModifier = if (hazeState != null && edge != VideoOverlayEdge.BottomEnd &&
+        edge != VideoOverlayEdge.BottomBesideStart &&
         !DevicePerformance.isLowPerformance &&
         Configs.videoPlayerRenderMode == Configs.VideoPlayerRenderMode.TEXTURE_VIEW
     ) {
@@ -110,7 +117,8 @@ fun VideoOverlayScrim(
     }
 
     when (edge) {
-        VideoOverlayEdge.BottomEnd -> {
+        VideoOverlayEdge.BottomEnd, VideoOverlayEdge.BottomBesideStart -> {
+            val fullWidth = edge == VideoOverlayEdge.BottomBesideStart
             val paint = remember(rtl, scrimColor, verticalFade) {
                 EdgeRampBrush(VideoOverlayEdge.Bottom, rtl, scrimColor, verticalFade, EdgeAlpha, HoldAlpha)
             }
@@ -119,7 +127,7 @@ fun VideoOverlayScrim(
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithCache {
                         // Measurement writes this input before draw; no composition feedback loop.
-                        val mask = BottomEndMaskBrush(rtl, startScrimWidthPxProvider().toFloat(), sideFade)
+                        val mask = BottomEndMaskBrush(rtl, startScrimWidthPxProvider().toFloat(), sideFade, fullWidth)
                         onDrawBehind {
                             drawRect(paint)
                             drawRect(mask, blendMode = BlendMode.DstIn)
@@ -248,7 +256,8 @@ private class CenterRampBrush(
 }
 
 /**
- * BottomEnd 的横向遮罩（只用 alpha）：终点一侧半屏满，往起点一侧在 18% 屏宽内平滑淡到 0（RTL 镜像）。
+ * BottomEnd 的横向遮罩（只用 alpha）：终点一侧半屏满，往起点一侧在 18% 屏宽内平滑淡到 0（RTL 镜像）；
+ * [fullWidth]（BottomBesideStart）时整宽都满，只按起点一侧的 Start 渐变扣减。
  * 同屏起点一侧还有宽 [startScrimWidthPx] 的 Start 渐变时，按它在每个位置的浓度 a 反算本层要补多少：
  * 叠上去（src-over）后正好是 max(a, 本层浓度)，交叠处不会比任一片更浓，两片之间没有分界。
  */
@@ -256,6 +265,7 @@ private class BottomEndMaskBrush(
     private val rtl: Boolean,
     private val startScrimWidthPx: Float,
     private val startFadePx: Float,
+    private val fullWidth: Boolean = false,
 ) : ShaderBrush() {
     override fun createShader(size: Size): Shader {
         val width = size.width.coerceAtLeast(1f)
@@ -267,7 +277,7 @@ private class BottomEndMaskBrush(
         val stops = List(MaskSamples + 1) { i ->
             // p：离起点一侧的比例
             val p = i / MaskSamples.toFloat()
-            val own = smoothstep((p - 0.32f) / 0.18f)
+            val own = if (fullWidth) 1f else smoothstep((p - 0.32f) / 0.18f)
             val a = if (startRamp != null) alphaAt(startRamp, p * width / startScrimWidthPx) else 0f
             // 目标 max(a, HoldAlpha × own)；src-over 叠在 a 上需要的浓度 = (目标 − a) / (1 − a)，再折成本层遮罩
             val m = ((HoldAlpha * own - a) / (HoldAlpha * (1f - a).coerceAtLeast(0.001f))).coerceIn(0f, 1f)

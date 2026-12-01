@@ -892,13 +892,17 @@
     <string name="ui_epg_guide_playback">回看</string>
     <string name="ui_epg_guide_playback_unsupported">暂不支持回看</string>
     <string name="ui_epg_guide_close">关闭</string>
-    <string name="ui_epg_guide_stream_count">%1$d 路流</string>
     <string name="ui_epg_guide_all_channels">全部频道 ∨</string>
     <string name="ui_epg_guide_search_channels">搜索频道</string>
     <string name="ui_epg_guide_now">当前</string>
     <string name="ui_epg_guide_video_preview">实时预览</string>
     <string name="ui_epg_guide_live">LIVE</string>
     <string name="ui_epg_guide_select_program">请选择节目</string>
+    <string name="ui_epg_guide_duration_minutes">%1$d 分钟</string>
+    <string name="ui_epg_guide_duration_hours">%1$d 小时</string>
+    <string name="ui_epg_guide_duration_hours_minutes">%1$d 小时 %2$d 分钟</string>
+    <string name="ui_epg_guide_remaining">还剩 %1$s</string>
+    <string name="ui_epg_guide_starts_in">%1$s后开始</string>
     <string name="ui_epg_guide_today_format">\'今天\' - EEEE</string>
     <string name="ui_epg_guide_date_format">M月d日</string>
     <!-- Python 服务 -->
@@ -1237,6 +1241,10 @@
     <string name="settings_channels_panel_style_desc">按确认键弹出的频道列表</string>
     <string name="settings_choice_panel_new">新版</string>
     <string name="settings_choice_panel_classic">经典</string>
+    <string name="settings_epg_guide_style">节目单界面</string>
+    <string name="settings_epg_guide_style_desc">节目单页里实时画面的摆法</string>
+    <string name="settings_choice_epg_guide_window">大预览窗</string>
+    <string name="settings_choice_epg_guide_background">视频做背景</string>
     <string name="settings_channels_preview_desc">列表里显示各频道的实时小画面，会多用流量</string>
     <string name="settings_channels_preview_speed">预览加载速度</string>
     <string name="settings_channels_preview_speed_desc">网络慢或列表卡顿时选省流量</string>

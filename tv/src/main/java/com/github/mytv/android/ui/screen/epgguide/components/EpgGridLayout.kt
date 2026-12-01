@@ -28,10 +28,6 @@ internal data class EpgGridRange(
     val focusEndExclusive: Int,
 )
 
-/** The optional internal date bar occupies one LazyColumn item before channel rows. */
-internal fun epgGridChannelItemIndex(channelIndex: Int, hasInternalDateBar: Boolean): Int =
-    channelIndex + if (hasInternalDateBar) 1 else 0
-
 /** Precompute the original row's accumulated widths once, then locate four bounds in O(log N). */
 internal class EpgGridLayout(val blocks: List<EpgGridItem>, private val hourWidthDp: Float, density: Float) {
     private val starts = FloatArray(blocks.size)
@@ -62,6 +58,15 @@ internal class EpgGridLayout(val blocks: List<EpgGridItem>, private val hourWidt
             firstIndex(ends) { it > scrollPx },
             firstIndex(starts) { it >= scrollPx + viewportPx },
         )
+    }
+
+    /** 块起点（px，从当天 0 点量起） */
+    fun startPx(index: Int): Float = starts[index]
+
+    /** 跨过可视区左缘（起点在左缘之外、终点在左缘之内）的块；没有时返回 -1。每行最多一块 */
+    fun crossingIndex(scrollPx: Float): Int {
+        val index = firstIndex(ends) { it > scrollPx }
+        return if (index < blocks.size && starts[index] < scrollPx - 0.5f) index else -1
     }
 
     private inline fun firstIndex(values: FloatArray, predicate: (Float) -> Boolean): Int {

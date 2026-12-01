@@ -10,6 +10,7 @@ import com.github.mytv.core.data.entities.channel.ChannelGroup
 import com.github.mytv.core.data.entities.channel.ChannelGroupList
 import com.github.mytv.core.data.entities.channel.ChannelList
 import com.github.mytv.core.data.entities.epg.EpgProgramme
+import com.github.mytv.android.ui.screen.epgguide.components.buildEpgGuideCatalog
 import com.github.mytv.android.ui.screen.epgguide.components.findExactProgrammeForDay
 
 class EpgGuideInitialSelectionTest {
@@ -38,38 +39,50 @@ class EpgGuideInitialSelectionTest {
                 ChannelGroup(name = "second", channelList = ChannelList(listOf(target))),
             )
         )
+        val catalog = buildEpgGuideCatalog(groups, emptySet(), "fav")
 
-        assertEquals(InitialChannelLocation(1, 0), findInitialChannelLocation(groups, target.hash))
+        val row = catalog.rowOfChannel(target.hash)
+        assertEquals(1, row)
+        assertEquals("second", catalog.rows[row].section.title)
+        // 分组第一个频道钉在列表顶时对齐分组标题：标题 0、频道 1、标题 2、频道 3
+        assertEquals(2, catalog.pinItemIndex(row))
+        assertEquals(catalog.sections[1], catalog.sectionAtItem(3))
     }
 
     @Test
-    fun returnsFirstLocationForDuplicateChannelHash() {
-        val first = Channel(name = "first", hash = 33)
-        val duplicate = Channel(name = "duplicate", hash = 33)
+    fun prefersGroupRowOverFavoritesRow() {
+        val favorite = Channel(name = "fav-channel", hash = 33)
         val groups = ChannelGroupList(
             listOf(
-                ChannelGroup(name = "first-group", channelList = ChannelList(listOf(first))),
-                ChannelGroup(name = "second-group", channelList = ChannelList(listOf(duplicate))),
+                ChannelGroup(name = "group", channelList = ChannelList(listOf(Channel(name = "other", hash = 11), favorite))),
             )
         )
+        val catalog = buildEpgGuideCatalog(groups, setOf(favorite.name), "fav")
 
-        assertEquals(InitialChannelLocation(0, 0), findInitialChannelLocation(groups, 33))
+        // 收藏分组在最前，同一频道出现两次；初始定位落在所在分组那一行
+        assertEquals(3, catalog.rows.size)
+        assertEquals(true, catalog.rows[0].section.isFavorites)
+        assertEquals(2, catalog.rowOfChannel(favorite.hash))
+        assertEquals(listOf(11, 33), catalog.channels.map { it.hash }.sorted())
     }
 
     @Test
-    fun returnsNullForMissingChannelOrEmptyTarget() {
+    fun returnsMissingRowForUnknownChannelOrEmptyDirectory() {
         val groups = ChannelGroupList(
             listOf(
                 ChannelGroup(
                     name = "only",
                     channelList = ChannelList(listOf(Channel(name = "channel", hash = 44))),
-                )
+                ),
+                ChannelGroup(name = "empty", channelList = ChannelList(emptyList())),
             )
         )
+        val catalog = buildEpgGuideCatalog(groups, emptySet(), "fav")
 
-        assertNull(findInitialChannelLocation(groups, 55))
-        assertNull(findInitialChannelLocation(groups, null))
-        assertNull(findInitialChannelLocation(ChannelGroupList(), 44))
+        assertEquals(-1, catalog.rowOfChannel(55))
+        // 空分组不出现在目录里
+        assertEquals(1, catalog.sections.size)
+        assertEquals(-1, buildEpgGuideCatalog(ChannelGroupList(), emptySet(), "fav").rowOfChannel(44))
     }
 
     @Test

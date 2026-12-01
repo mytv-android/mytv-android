@@ -303,6 +303,9 @@ object Configs {
         /** 使用经典选台界面 */
         UI_USE_CLASSIC_PANEL_SCREEN,
 
+        /** 节目单实时画面铺满整页（视频做背景） */
+        UI_EPG_GUIDE_VIDEO_BACKGROUND,
+
         /** 界面密度缩放比例 */
         UI_DENSITY_SCALE_RATIO,
 
@@ -1074,6 +1077,9 @@ object Configs {
 
     /** 使用经典选台界面 */
     var uiUseClassicPanelScreen by SpState.boolean(KEY.UI_USE_CLASSIC_PANEL_SCREEN.name, true)
+
+    /** 节目单实时画面：false = 大预览窗，true = 视频做背景 */
+    var uiEpgGuideVideoBackground by SpState.boolean(KEY.UI_EPG_GUIDE_VIDEO_BACKGROUND.name, false)
 
     /** 经典选台界面显示订阅源列表 */
     var uiClassicShowSourceList by SpState.boolean(KEY.UI_CLASSIC_SHOW_SOURCE_LIST.name, true)
@@ -2425,6 +2431,7 @@ object Configs {
             uiLazyRenderInterval = uiLazyRenderInterval,
             uiListAnimation = uiListAnimation,
             uiUseClassicPanelScreen = uiUseClassicPanelScreen,
+            uiEpgGuideVideoBackground = uiEpgGuideVideoBackground,
             uiClassicShowSourceList = uiClassicShowSourceList,
             uiClassicShowChannelInfo = uiClassicShowChannelInfo,
             uiClassicShowChannelNo = uiClassicShowChannelNo,
@@ -2630,6 +2637,7 @@ object Configs {
         configs.uiLazyRenderInterval?.let { uiLazyRenderInterval = it }
         configs.uiListAnimation?.let { uiListAnimation = it }
         configs.uiUseClassicPanelScreen?.let { uiUseClassicPanelScreen = it }
+        configs.uiEpgGuideVideoBackground?.let { uiEpgGuideVideoBackground = it }
         configs.uiClassicShowSourceList?.let { uiClassicShowSourceList = it }
         configs.uiClassicShowChannelInfo?.let { uiClassicShowChannelInfo = it }
         configs.uiClassicShowChannelNo?.let { uiClassicShowChannelNo = it }
@@ -2849,6 +2857,7 @@ object Configs {
         val uiLazyRenderInterval: Long? = null,
         val uiListAnimation: Boolean? = null,
         val uiUseClassicPanelScreen: Boolean? = null,
+        val uiEpgGuideVideoBackground: Boolean? = null,
         val uiClassicShowSourceList: Boolean? = null,
         val uiClassicShowChannelInfo: Boolean? = null,
         val uiClassicShowChannelNo: Boolean? = null,
