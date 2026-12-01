@@ -1,0 +1,1162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>融合频道 · 交互设计稿</title>
+<style>
+  :root {
+    --bg: #F9F9FB; --fg: #191C1D; --muted: #41484C; --line: #DDE3E9; --chip: #EDEEF0;
+    --accent: #32647B; --bad: #B3261E; --good: #2E6B3A;
+    --shadow: 0 18px 48px rgba(17,20,21,.16);
+    --font: "Google Sans Flex", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.7 var(--font); -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; }
+  button { color: inherit; cursor: pointer; }
+  button:disabled { cursor: default; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .page { max-width: 1320px; margin: 0 auto; padding: 40px max(20px, env(safe-area-inset-left, 0px)) 88px max(20px, env(safe-area-inset-right, 0px)); }
+  .eyebrow { margin: 0 0 6px; color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: .06em; }
+  h1 { margin: 0; font-size: clamp(30px, 4vw, 40px); line-height: 1.18; letter-spacing: -.02em; }
+  .lede { max-width: 760px; margin: 12px 0 0; color: var(--muted); font-size: 15px; }
+  .lede b { color: var(--fg); font-weight: 600; }
+  .intro { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  @media (min-width: 1050px) { .intro { grid-template-columns: minmax(0, 1fr) 430px; gap: 48px; align-items: start; } }
+  .verdict { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .verdict li { display: grid; grid-template-columns: 44px minmax(0,1fr); gap: 10px; padding: 10px 12px; background: var(--chip); border-radius: 12px; }
+  .verdict .k { color: var(--accent); font-size: 13px; font-weight: 600; }
+  .verdict p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 26px; padding: 12px 0; background: rgba(249,249,251,.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .tgroup { display: inline-flex; align-items: center; gap: 8px; }
+  .tgroup .lbl { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .bgroup { display: inline-flex; gap: 2px; flex-wrap: wrap; }
+  .bgroup button { height: 34px; padding: 0 13px; border: 0; border-radius: 4px; background: var(--chip); color: var(--fg); font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .bgroup button:first-child { border-radius: 17px 4px 4px 17px; }
+  .bgroup button:last-child { border-radius: 4px 17px 17px 4px; }
+  .bgroup button[aria-pressed="true"] { background: var(--accent); color: #fff; border-radius: 17px; }
+  .stage-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-top: 24px; }
+  .stage-cap h2 { margin: 0; font-size: 21px; line-height: 1.35; }
+  .hint { color: var(--muted); font-size: 13px; }
+  .fit { position: relative; width: 100%; margin-top: 14px; overflow: hidden; }
+  .device { position: absolute; left: 0; top: 0; padding: 10px; background: #17191A; border-radius: 30px; box-shadow: var(--shadow); transform-origin: 0 0; }
+  body[data-device="phone"] .device { border-radius: 42px; }
+  .screen {
+    --surface: #111415; --card: #282A2C; --inset: #333537; --plate: #0C0F10; --fg: #E2E2E4; --muted: #C0C7CD;
+    --primary: #9CCDE8; --on-primary: #003547; --sel: #3A4B55; --on-sel: #D2E5F1;
+    --err: #FFB4AB; --on-err: #690005; --line: #41484C; --focus: #E2E2E4; --on-focus: #2E3132;
+    position: relative; display: flex; flex-direction: column; width: 1280px; height: 720px; overflow: hidden;
+    border-radius: 22px; background: radial-gradient(100% 70% at 0 0, #20343A 0, transparent 58%), radial-gradient(90% 70% at 100% 100%, #292D3B 0, transparent 62%), #0D1012;
+    color: var(--fg); font-size: 16px; line-height: 1.45; font-variant-numeric: tabular-nums;
+  }
+  body[data-device="phone"] .screen { width: 390px; height: 844px; border-radius: 32px; font-size: 14px; }
+  .screen button, .screen input, .screen summary { -webkit-tap-highlight-color: transparent; }
+  .screen :focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+  .screen button:focus-visible { background: var(--focus); color: var(--on-focus); }
+  .screen-body { position: relative; flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--sel) transparent; }
+  .step-panel { min-height: 100%; }
+  .appbar { display: flex; align-items: center; gap: 8px; min-height: 72px; padding: 8px 28px; }
+  .appbar h1, .appbar h2 { flex: 1; min-width: 0; margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none; border: 0; border-radius: 22px; background: transparent; color: var(--fg); }
+  .icon-btn:hover { background: var(--inset); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 20px; border: 0; border-radius: 21px; background: var(--inset); color: var(--fg); font-size: 15px; font-weight: 500; white-space: nowrap; }
+  .btn.filled { background: var(--primary); color: var(--on-primary); }
+  .btn.tonal { background: var(--sel); color: var(--on-sel); }
+  .btn.outlined { background: transparent; border: 1px solid var(--line); }
+  .btn.danger { background: var(--err); color: var(--on-err); }
+  .btn:disabled { opacity: .45; }
+  .content { padding: 0 28px 24px; }
+  .config-strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 28px 14px; padding: 10px 12px; border-radius: 16px; background: var(--card); }
+  .config-strip .label { color: var(--muted); font-size: 13px; margin-right: 2px; }
+  .config-switch { display: inline-flex; gap: 2px; }
+  .config-switch button { min-height: 34px; padding: 0 13px; border: 0; border-radius: 17px; background: transparent; color: var(--muted); font-size: 13px; }
+  .config-switch button[aria-pressed="true"] { background: var(--sel); color: var(--on-sel); }
+  .section-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 8px; color: var(--muted); font-size: 13px; font-weight: 500; }
+  .channel-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 20px; }
+  .plate { display: grid; place-items: center; width: 52px; height: 31px; flex: none; border-radius: 4px; background: var(--plate); color: #F5EFF7; font-size: 10px; font-weight: 700; letter-spacing: .02em; }
+  .channel-copy { min-width: 0; display: grid; gap: 2px; }
+  .channel-card { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--card) 72%, transparent); color: var(--fg); text-align: left; transition: transform .2s cubic-bezier(.34,1.45,.5,1), background .12s, color .12s; }
+  .channel-card:hover { background: var(--card); }
+  .channel-card:focus-visible { background: var(--focus); color: var(--on-focus); transform: scale(1.04); z-index: 2; }
+  .channel-plate { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: radial-gradient(80% 100% at 70% 20%, #55758A 0%, transparent 58%), linear-gradient(160deg, #1B3540, #0C0F10 70%); color: #F5EFF7; }
+  .channel-plate::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,.28)); }
+  .channel-logo { position: relative; z-index: 1; max-width: 60%; max-height: 50%; font-size: 15px; line-height: 1; font-weight: 700; letter-spacing: .02em; text-align: center; }
+  .channel-card-content { display: grid; gap: 4px; width: 100%; padding: 8px 10px 10px; }
+  .channel-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
+  .channel-name .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .channel-sub { color: var(--muted); font-size: 12px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .channel-card:focus-visible .channel-sub { color: var(--on-focus); opacity: .76; }
+  .channel-progress { display: block; width: 100%; height: 3px; margin-top: 2px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--fg) 18%, transparent); }
+  .channel-progress i { display: block; width: 58%; height: 100%; border-radius: inherit; background: var(--primary); }
+  .channel-card:focus-visible .channel-progress i { background: var(--on-focus); }
+  .tag { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; background: var(--sel); color: var(--on-sel); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .tag.warn { background: #5A3A20; color: #FFDCC1; }
+  .tag.err { background: var(--err); color: var(--on-err); }
+  .fusion-badge { position: absolute; right: 4px; top: 4px; z-index: 2; background: color-mix(in srgb, var(--primary) 82%, transparent); color: var(--on-primary); }
+  .playing-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; flex: none; color: var(--primary); }
+  .playing-bars i { width: 3px; border-radius: 1.5px; background: currentColor; }
+  .playing-bars i:nth-child(1) { height: 9px; } .playing-bars i:nth-child(2) { height: 16px; } .playing-bars i:nth-child(3) { height: 6px; }
+  .channel-card:focus-visible .playing-bars { color: var(--on-focus); }
+  .row-trail { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+  .channel-card:focus-visible .row-trail { color: var(--on-focus); }
+  .action-bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 10px; border-radius: 18px; background: var(--inset); box-shadow: 0 -8px 24px rgba(0,0,0,.14); }
+  .action-bar .who { flex: 1; min-width: 0; padding: 0 8px; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .empty { display: grid; justify-items: center; gap: 8px; padding: 54px 20px; border-radius: 16px; background: var(--card); color: var(--muted); text-align: center; }
+  .empty b { color: var(--fg); font-size: 17px; font-weight: 500; }
+  .field { display: grid; gap: 7px; min-width: 0; }
+  .field label, .field .label { color: var(--muted); font-size: 13px; }
+  .text-input, .number-input { width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--fg); outline: none; }
+  .text-input:focus, .number-input:focus { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .text-input::placeholder { color: var(--muted); opacity: .72; }
+  .advanced { grid-column: 1 / -1; border-radius: 16px; background: var(--card); overflow: hidden; }
+  .advanced summary { padding: 14px 16px; cursor: pointer; font-size: 15px; font-weight: 500; }
+  .advanced[open] summary { border-bottom: 1px solid var(--line); }
+  .advanced-body { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 16px; }
+  .help { margin: 0; color: var(--muted); font-size: 13px; }
+  .field-error { grid-column: 1 / -1; min-height: 20px; margin: 0; color: var(--err); font-size: 13px; }
+  .picker-grid { display: grid; grid-template-columns: 290px minmax(0,1fr); gap: 18px; padding: 0 28px 24px; }
+  .config-list { display: grid; align-content: start; gap: 4px; }
+  .config-option { display: grid; gap: 3px; min-height: 66px; padding: 10px 13px; border: 0; border-radius: 12px; background: var(--card); color: var(--fg); text-align: left; }
+  .config-option:hover { background: var(--inset); }
+  .config-option[aria-pressed="true"] { background: var(--sel); color: var(--on-sel); }
+  .config-option:focus-visible { background: var(--focus); color: var(--on-focus); }
+  .config-option .meta { color: var(--muted); font-size: 12px; }
+  .config-option[aria-pressed="true"] .meta, .config-option:focus-visible .meta { color: inherit; opacity: .78; }
+  .picker-main { min-width: 0; }
+  .search { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 15px; border-radius: 24px; background: var(--card); color: var(--muted); }
+  .search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--fg); }
+  .search:focus-within { box-shadow: 0 0 0 2px var(--primary); }
+  .picker-list { display: grid; gap: 4px; margin-top: 12px; }
+  .picker-row { display: grid; grid-template-columns: 52px minmax(0,1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 8px 13px 8px 8px; border: 0; border-radius: 12px; background: var(--card); color: var(--fg); text-align: left; }
+  .picker-row:hover:not(:disabled) { background: var(--inset); }
+  .picker-row:focus-visible { background: var(--focus); color: var(--on-focus); }
+  .picker-row:disabled { opacity: .48; }
+  .picker-row .plate { width: 52px; height: 31px; }
+  .picker-row .channel-sub { font-size: 12px; }
+  .step-panel[data-step="4"] { position: absolute; inset: 0; }
+  .player-panel { position: absolute; inset: 0; padding: 0; }
+  #playbackView, #calibrationView { position: absolute; inset: 0; }
+  .player-exit { position: absolute; left: 20px; top: 16px; z-index: 12; background: rgba(12,15,16,.42); color: #fff; backdrop-filter: blur(8px); }
+  .player-exit:focus-visible { background: var(--focus); color: var(--on-focus); }
+  .preview-grid { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; height: 100%; overflow: hidden; border-radius: 0; background: #000; }
+  .preview-grid.single { grid-template-columns: 1fr; height: 100%; border-radius: 0; }
+  .playback-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 8; display: flex; align-items: flex-end; gap: 20px; padding: 84px 32px 28px; background: linear-gradient(180deg, transparent, rgba(51,53,55,.78) 58%, rgba(51,53,55,.96)); color: #fff; }
+  .playback-bar .who { flex: 1; min-width: 0; display: grid; gap: 6px; }
+  .player-title-line { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .playback-bar .who b { font-size: 28px; line-height: 36px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .playback-bar .who > span:last-child { color: rgba(255,255,255,.76); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .playback-bar .tag { background: rgba(255,255,255,.16); color: #fff; }
+  .playback-bar .btn { flex: none; }
+  .preview-pane { position: relative; overflow: hidden; background: linear-gradient(180deg, #486A78 0%, #A8B4A5 52%, #34472F 53%, #16291F 100%); }
+  .preview-pane.audio-pane { background: linear-gradient(180deg, #3E6170 0%, #A4B0A2 52%, #30452E 53%, #14251E 100%); }
+  .preview-pane::before { content: ""; position: absolute; left: -8%; right: -8%; bottom: 20%; height: 42%; background: #233D30; clip-path: polygon(0 78%, 18% 38%, 34% 66%, 56% 12%, 76% 58%, 100% 26%, 100% 100%, 0 100%); opacity: .9; }
+  .preview-pane::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 26%; background: linear-gradient(0deg, rgba(0,0,0,.62), transparent); }
+  .sun { position: absolute; right: 18%; top: 16%; width: 54px; height: 54px; border-radius: 50%; background: #F4D9A0; box-shadow: 0 0 50px rgba(244,217,160,.4); }
+  .pane-label { position: absolute; left: 14px; bottom: 12px; z-index: 2; display: flex; align-items: center; gap: 8px; color: #fff; font-size: 14px; font-weight: 500; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+  .pane-label .tag { background: rgba(0,0,0,.42); color: #fff; }
+  .wave { position: absolute; right: 14px; bottom: 14px; z-index: 2; display: flex; align-items: flex-end; gap: 3px; height: 24px; }
+  .wave i { width: 3px; border-radius: 2px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .wave i:nth-child(1) { height: 8px; } .wave i:nth-child(2) { height: 18px; } .wave i:nth-child(3) { height: 12px; } .wave i:nth-child(4) { height: 22px; } .wave i:nth-child(5) { height: 10px; }
+  .outline-clock { position: absolute; right: 18px; top: 12px; z-index: 5; display: grid; justify-items: end; color: #fff; text-align: right; pointer-events: none; -webkit-text-stroke: 1px rgba(0,0,0,.58); paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0,0,0,.55); }
+  .outline-clock .date { font-size: 14px; font-weight: 500; }
+  .outline-clock .time { font-size: 22px; line-height: 1.2; font-weight: 700; }
+  .calibration { position: absolute; left: 24px; right: 24px; bottom: 20px; z-index: 10; display: grid; grid-template-columns: minmax(210px,.8fr) minmax(300px,1.5fr) auto; align-items: center; gap: 18px; padding: 16px 18px; border-radius: 20px; background: rgba(51,53,55,.92); color: var(--fg); box-shadow: 0 12px 36px rgba(0,0,0,.28); backdrop-filter: blur(14px); }
+  .calibration h2 { margin: 0; font-size: 18px; font-weight: 600; }
+  .offset-readout { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; }
+  .offset-readout strong { color: var(--primary); font-size: 34px; line-height: 1.15; font-weight: 600; }
+  .offset-readout span { color: var(--muted); font-size: 13px; }
+  .slider-wrap { display: grid; gap: 6px; }
+  .slider-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+  input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+  .cal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 330px; }
+  .nudge-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .nudge-row .btn { min-width: 44px; padding: 0 13px; }
+  .step-panel[data-step="5"] { position: absolute; inset: 0; }
+  .anomaly-panel { position: absolute; inset: 0; padding: 0; }
+  .anomaly-tabs { position: absolute; left: 80px; top: 18px; z-index: 9; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+  .anomaly-tabs button { min-height: 38px; padding: 0 14px; border: 1px solid rgba(255,255,255,.22); border-radius: 19px; background: rgba(51,53,55,.72); color: #E2E2E4; font-size: 13px; backdrop-filter: blur(10px); }
+  .anomaly-tabs button[aria-pressed="true"] { background: #E2E2E4; color: #2E3132; border-color: transparent; }
+  .anomaly-panel .preview-grid { height: 100%; border-radius: 0; }
+  .anomaly-card { position: absolute; left: 24px; right: 24px; bottom: 20px; z-index: 10; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 20px; background: rgba(51,53,55,.94); color: var(--fg); box-shadow: 0 12px 36px rgba(0,0,0,.28); backdrop-filter: blur(14px); }
+  .anomaly-card .symbol { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 22px; background: #5A3A20; color: #FFDCC1; }
+  .anomaly-card.error .symbol { background: var(--err); color: var(--on-err); }
+  .anomaly-card h2 { margin: 0; font-size: 18px; font-weight: 600; }
+  .anomaly-card p { margin: 3px 0 0; color: var(--muted); font-size: 14px; }
+  .anomaly-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .dialog-backdrop { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: rgba(0,0,0,.56); }
+  .dialog { width: min(520px, 100%); padding: 24px; border-radius: 28px; background: var(--inset); color: var(--fg); box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+  .dialog h2 { margin: 0; font-size: 22px; line-height: 1.35; font-weight: 600; }
+  .dialog p { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
+  .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+  .step-panel[data-step="2"] { position: absolute; inset: 0; }
+  .dialog-scrim { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(0,0,0,.6); }
+  .settings-dialog { width: min(640px, 100%); max-height: 100%; overflow: auto; padding: 24px; border-radius: 20px; background: var(--inset); color: var(--fg); box-shadow: 0 20px 60px rgba(0,0,0,.4); scrollbar-width: thin; }
+  .settings-dialog h1 { margin: 0 0 20px; font-size: 24px; line-height: 32px; font-weight: 600; text-align: center; }
+  .settings-form { display: grid; gap: 12px; }
+  .settings-form .field label, .settings-form .field .label { color: var(--muted); font-size: 13px; }
+  .settings-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--card); color: var(--fg); text-align: left; }
+  .settings-row:hover { background: color-mix(in srgb, var(--card) 88%, var(--fg)); }
+  .settings-row:focus-visible { background: var(--focus); color: var(--on-focus); }
+  .settings-row-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .settings-row-copy b { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--muted); }
+  .settings-row-copy span { color: var(--muted); font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .settings-row-copy span:nth-child(2) { color: var(--fg); font-size: 15px; line-height: 20px; }
+  .settings-row:focus-visible .settings-row-copy span { color: var(--on-focus); opacity: .76; }
+  .settings-row .icon { color: var(--muted); }
+  .settings-row:focus-visible .icon { color: var(--on-focus); }
+  .settings-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  .toast { position: absolute; left: 50%; bottom: 24px; z-index: 30; max-width: calc(100% - 40px); padding: 10px 16px; border-radius: 12px; background: var(--focus); color: var(--on-focus); font-size: 14px; opacity: 0; transform: translate(-50%, 8px); transition: opacity .18s, transform .18s; pointer-events: none; text-align: center; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .design-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px,1fr)); gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13px; }
+  .design-notes li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+  .design-notes b { color: var(--fg); font-weight: 600; }
+  .phone-only { display: none; }
+
+  body[data-device="phone"] .appbar { min-height: 62px; padding: 6px 14px; }
+  body[data-device="phone"] .appbar h1, body[data-device="phone"] .appbar h2 { font-size: 20px; }
+  body[data-device="phone"] .content { padding-left: 14px; padding-right: 14px; }
+  body[data-device="phone"] .config-strip { margin: 0 14px 10px; padding: 8px; }
+  body[data-device="phone"] .config-strip .label { width: 100%; }
+  body[data-device="phone"] .channel-list { grid-template-columns: 1fr; gap: 2px; }
+  body[data-device="phone"] .channel-card { flex-direction: row; align-items: center; min-height: 64px; border-radius: 4px; background: var(--card); }
+  body[data-device="phone"] .channel-card:focus-visible { transform: none; }
+  body[data-device="phone"] .channel-plate { width: 64px; height: 36px; flex: none; aspect-ratio: auto; border-radius: 0; }
+  body[data-device="phone"] .channel-logo { font-size: 10px; }
+  body[data-device="phone"] .fusion-badge { right: 2px; top: 2px; height: 18px; padding: 0 5px; font-size: 9px; }
+  body[data-device="phone"] .channel-card-content { flex: 1; min-width: 0; padding: 10px 12px 10px 16px; gap: 2px; }
+  body[data-device="phone"] .channel-name { font-size: 15px; gap: 7px; }
+  body[data-device="phone"] .channel-sub { font-size: 12px; }
+  body[data-device="phone"] .channel-progress { margin-top: 4px; }
+  body[data-device="phone"] .row-trail { display: none; }
+  body[data-device="phone"] .action-bar { flex-wrap: wrap; }
+  body[data-device="phone"] .action-bar .who { flex-basis: 100%; }
+  body[data-device="phone"] .action-bar .btn { flex: 1; padding: 0 10px; }
+  body[data-device="phone"] .advanced-body { grid-template-columns: 1fr; }
+  body[data-device="phone"] .picker-grid { grid-template-columns: 1fr; gap: 10px; padding: 0 14px 18px; }
+  body[data-device="phone"] .config-list { display: flex; overflow-x: auto; padding-bottom: 4px; }
+  body[data-device="phone"] .config-option { flex: none; width: 150px; min-height: 58px; }
+  body[data-device="phone"] .player-exit { left: 8px; top: 8px; width: 38px; height: 38px; }
+  body[data-device="phone"] #playbackView { position: relative; display: flex; flex-direction: column; height: 100%; background: radial-gradient(100% 60% at 0 0, #20343A 0, transparent 58%), #0D1012; }
+  body[data-device="phone"] #calibrationView { position: relative; height: 100%; overflow: auto; background: radial-gradient(100% 60% at 0 0, #20343A 0, transparent 58%), #0D1012; }
+  body[data-device="phone"] .preview-grid, body[data-device="phone"] .preview-grid.single { height: 219px; border-radius: 0; }
+  body[data-device="phone"] .playback-bar { position: static; flex-wrap: wrap; gap: 12px; margin: 12px; padding: 16px; border-radius: 20px; background: var(--card); color: var(--fg); }
+  body[data-device="phone"] .playback-bar .who { flex-basis: 100%; }
+  body[data-device="phone"] .playback-bar .who b { font-size: 22px; line-height: 28px; }
+  body[data-device="phone"] .playback-bar .who > span:last-child { color: var(--muted); }
+  body[data-device="phone"] .playback-bar .tag { background: var(--sel); color: var(--on-sel); }
+  body[data-device="phone"] .playback-bar .btn { flex: 1; }
+  body[data-device="phone"] .outline-clock { right: 10px; top: 8px; }
+  body[data-device="phone"] .outline-clock .date { font-size: 10px; }
+  body[data-device="phone"] .outline-clock .time { font-size: 15px; }
+  body[data-device="phone"] .sun { width: 30px; height: 30px; }
+  body[data-device="phone"] .pane-label { left: 8px; bottom: 8px; font-size: 11px; gap: 5px; }
+  body[data-device="phone"] .pane-label .tag { height: 20px; padding: 0 5px; font-size: 10px; }
+  body[data-device="phone"] .wave { display: none; }
+  body[data-device="phone"] .calibration { position: static; grid-template-columns: 1fr; gap: 10px; margin: 12px; padding: 16px; border-radius: 20px; }
+  body[data-device="phone"] .offset-readout strong { font-size: 29px; }
+  body[data-device="phone"] .cal-actions { max-width: none; justify-content: stretch; }
+  body[data-device="phone"] .cal-actions .btn { flex: 1; padding: 0 10px; }
+  body[data-device="phone"] .tv-only { display: none; }
+  body[data-device="phone"] .phone-only { display: inline; }
+  body[data-device="phone"] .anomaly-card { grid-template-columns: auto minmax(0,1fr); gap: 10px; padding: 13px; }
+  body[data-device="phone"] .anomaly-actions { grid-column: 1 / -1; }
+  body[data-device="phone"] .anomaly-actions .btn { flex: 1; padding: 0 10px; }
+  body[data-device="phone"] .dialog { padding: 20px; border-radius: 24px; }
+  body[data-device="phone"] .dialog h2 { font-size: 20px; }
+  body[data-device="phone"] .dialog-scrim { padding: 16px; align-items: end; }
+  body[data-device="phone"] .settings-dialog { max-height: calc(100% - 24px); padding: 20px; border-radius: 24px; }
+  body[data-device="phone"] .settings-dialog h1 { margin-bottom: 16px; font-size: 22px; line-height: 28px; }
+  body[data-device="phone"] .settings-actions .btn { flex: 1; }
+  body[data-device="phone"] .advanced-body { grid-template-columns: 1fr; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body data-device="tv">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m14.6 5.4-6.6 6.6 6.6 6.6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.6v12.8L18.4 12z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m15.4 4.6 4 4M4 20l4.6-1 10-10a2.8 2.8 0 0 0-4-4l-10 10z"/></symbol>
+    <symbol id="i-delete" viewBox="0 0 24 24"><path d="M4.5 7h15M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7M14 10v7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5.4 12.4 4.2 4.2 9-9"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4.2v4h-4"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15m0 0-4-4m4 4-4 4M20 16H5m0 0 4-4m-4 4 4 4"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 3.5 21 20H3zM12 9v5M12 17v.2"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9.4 5.4 6.6 6.6-6.6 6.6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h8M16 7h4M4 17h4M12 17h8"/><circle cx="14" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <header>
+    <div class="intro">
+      <div>
+        <p class="eyebrow">交互设计稿 · 直播频道 · 2026-12-01</p>
+        <h1>融合频道</h1>
+        <p class="lede">视频源提供画面，音频源提供声音。原频道保持不变；新频道保存后就是列表里的普通频道，<b>能播放、编辑、删除和收藏</b>。本稿只演示新增流程，不改现有频道组件。</p>
+      </div>
+      <ul class="verdict" aria-label="设计注记">
+        <li><span class="k">适配</span><p>myTV 没有 APTV 的空白配置类型；一期只在本地配置创建，远程 / 聚合只读。本地空白配置指新建本地配置后不导入频道。</p></li>
+        <li><span class="k">选源</span><p>跨配置选取普通频道；归档配置不进入选源列表，融合频道保留可见状态但不可选。</p></li>
+        <li><span class="k">校准</span><p>左右分屏只用于判断一致性，偏移范围固定 ±100ms，确认覆盖旧值。</p></li>
+        <li><span class="k">异常</span><p>缓冲、失败、失效都用页内提示与明确处理入口，不弹打断式错误框。</p></li>
+        <li><span class="k">模型</span><p>添加入口、双源字段与校准均为新增能力；两路需独立数据模型，不能拼成一个普通线路。</p></li>
+        <li><span class="k">组件</span><p>横屏复用频道网格，竖屏复用分段频道列表；表单沿用设置对话框，播放页沿用视频浮层与信息条。</p></li>
+      </ul>
+    </div>
+    <div class="toolbar" aria-label="原型控制">
+      <div class="tgroup"><span class="lbl">样机</span><div class="bgroup" role="group" aria-label="设备布局">
+        <button type="button" data-device-btn="tv" aria-pressed="true">TV 横屏</button>
+        <button type="button" data-device-btn="phone" aria-pressed="false">手机竖屏</button>
+      </div></div>
+      <div class="tgroup"><span class="lbl">流程</span><div class="bgroup" role="group" aria-label="流程步骤">
+        <button type="button" data-step-btn="1" aria-pressed="true">1 入口与列表</button>
+        <button type="button" data-step-btn="2" aria-pressed="false">2 新建表单</button>
+        <button type="button" data-step-btn="3" aria-pressed="false">3 跨配置选源</button>
+        <button type="button" data-step-btn="4" aria-pressed="false">4 播放与校准</button>
+        <button type="button" data-step-btn="5" aria-pressed="false">5 异常状态</button>
+      </div></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="stage-cap"><h2 id="stageTitle">入口与频道列表</h2><span class="hint" id="stageHint">Enter 播放；长按或右键打开频道操作；Tab 可逐项访问。</span></div>
+    <div class="fit" id="fit">
+      <div class="device" id="device">
+        <div class="screen" id="screen" tabindex="-1" aria-label="融合频道交互样机">
+          <div class="screen-body" id="screenBody">
+            <section class="step-panel" data-step="1" aria-label="入口与频道列表">
+              <div class="appbar">
+                <button class="icon-btn" type="button" aria-label="返回" data-action="back-home"><svg class="icon"><use href="#i-back"/></svg></button>
+                <h1>直播频道</h1>
+                <button class="icon-btn" type="button" aria-label="搜索频道" data-action="search-demo"><svg class="icon"><use href="#i-search"/></svg></button>
+                <button class="btn filled" type="button" id="addChannelBtn"><svg class="icon"><use href="#i-plus"/></svg>添加频道</button>
+              </div>
+              <div class="config-strip">
+                <span class="label" id="configKind">当前配置 · 本地</span>
+                <div class="config-switch" id="quickConfigs" role="group" aria-label="切换当前配置"></div>
+              </div>
+              <div class="content">
+                <div class="section-title"><span id="listTitle">频道</span><span id="listCount"></span></div>
+                <div class="channel-list" id="channelList"></div>
+                <div class="action-bar" id="actionBar" hidden>
+                  <span class="who" id="actionWho"></span>
+                  <button class="btn filled" type="button" data-action="play">播放</button>
+                  <button class="btn" type="button" data-action="edit">编辑</button>
+                  <button class="btn" type="button" data-action="favorite">收藏</button>
+                  <button class="btn" type="button" data-action="delete">删除</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="step-panel" data-step="2" aria-label="新建融合频道" hidden>
+              <div class="dialog-scrim">
+                <div class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="formTitle">
+                  <h1 id="formTitle">新建融合频道</h1>
+                  <div class="settings-form">
+                    <div class="field">
+                      <label for="fusionName">名称</label>
+                      <input class="text-input" id="fusionName" type="text" maxlength="40" placeholder="留空时使用视频源频道名" autocomplete="off">
+                    </div>
+                    <button class="settings-row" type="button" id="videoSourceCard" data-action="pick-video">
+                      <span class="settings-row-copy"><b>视频源 · 提供画面</b><span id="videoSourceName">选择视频源</span><span id="videoSourceMeta">可使用任意非归档配置中的普通频道</span></span>
+                      <svg class="icon"><use href="#i-chev"/></svg>
+                    </button>
+                    <button class="settings-row" type="button" id="audioSourceCard" data-action="pick-audio">
+                      <span class="settings-row-copy"><b>音频源 · 提供声音</b><span id="audioSourceName">选择音频源</span><span id="audioSourceMeta">可与视频源来自不同配置</span></span>
+                      <svg class="icon"><use href="#i-chev"/></svg>
+                    </button>
+                    <details class="advanced" open>
+                      <summary>高级启动延迟</summary>
+                      <div class="advanced-body">
+                        <div class="field"><label for="videoDelay">视频源启动延迟（ms）</label><input class="number-input" id="videoDelay" type="number" min="0" max="60000" step="100" value="0"></div>
+                        <div class="field"><label for="audioDelay">音频源启动延迟（ms）</label><input class="number-input" id="audioDelay" type="number" min="0" max="60000" step="100" value="0"></div>
+                        <p class="help" style="grid-column:1/-1">两路同时加载；延迟只错开起播，不替代播放时的音画校准。</p>
+                      </div>
+                    </details>
+                    <p class="field-error" id="formError" role="alert"></p>
+                  </div>
+                  <div class="settings-actions">
+                    <button class="btn" type="button" data-action="to-list">取消</button>
+                    <button class="btn filled" type="button" id="saveFusionBtn">保存融合频道</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="step-panel" data-step="3" aria-label="跨配置选源" hidden>
+              <div class="appbar">
+                <button class="icon-btn" type="button" aria-label="返回表单" data-action="back-form"><svg class="icon"><use href="#i-back"/></svg></button>
+                <h1 id="pickerTitle">选择视频源</h1>
+              </div>
+              <div class="picker-grid">
+                <div class="config-list" id="configList" role="group" aria-label="配置列表"></div>
+                <div class="picker-main">
+                  <label class="search" for="channelSearch"><svg class="icon"><use href="#i-search"/></svg><input id="channelSearch" type="search" placeholder="搜索当前配置中的频道" autocomplete="off"></label>
+                  <div class="section-title"><span id="pickerConfigName">配置</span><span>归档配置不显示 · 融合频道不可选</span></div>
+                  <div class="picker-list" id="pickerList"></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="step-panel" data-step="4" aria-label="播放与音画校准" hidden>
+              <button class="icon-btn player-exit" type="button" aria-label="返回频道列表" data-action="to-list"><svg class="icon"><use href="#i-back"/></svg></button>
+              <div class="player-panel">
+                <div id="playbackView">
+                  <div class="preview-grid single">
+                    <div class="preview-pane"><span class="sun"></span><span class="pane-label"><span class="tag">视频画面</span><span id="playbackVideoName">CCTV-5 体育</span></span></div>
+                    <div class="outline-clock" aria-label="右上角频道号与日期时间"><span class="date" id="playbackClockDate">12月1日 周二</span><span class="time"><span id="playbackClockTime">20:45:32</span> · 08</span></div>
+                  </div>
+                  <div class="playback-bar">
+                    <span class="who"><span class="player-title-line"><b id="playerTitle">CCTV-5 声画分离</b><span class="tag">融合</span></span><span id="playbackAudioName">声音来自 CCTV-5 赛事原声</span></span>
+                    <button class="btn filled" type="button" id="openCalibrationBtn" data-action="open-calibration"><svg class="icon"><use href="#i-tune"/></svg>音画校准</button>
+                  </div>
+                </div>
+                <div id="calibrationView" hidden>
+                  <div class="preview-grid">
+                    <div class="preview-pane"><span class="sun"></span><span class="pane-label"><span class="tag">视频画面</span><span id="videoPaneName">CCTV-5 体育</span></span></div>
+                    <div class="preview-pane audio-pane"><span class="sun"></span><span class="pane-label"><span class="tag">音频来源</span><span id="audioPaneName">CCTV-5 赛事原声</span></span><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>
+                    <div class="outline-clock" aria-label="右上角频道号与日期时间"><span class="date" id="clockDate">12月1日 周二</span><span class="time"><span id="clockTime">20:45:32</span> · 08</span></div>
+                  </div>
+                  <div class="calibration" id="calibration">
+                    <div>
+                      <h2>音画校准</h2>
+                      <div class="offset-readout"><strong id="offsetValue">+40 ms</strong><span id="offsetMeaning">声音延后</span></div>
+                      <p class="help" id="delaySummary">启动延迟：视频 0ms · 音频 200ms</p>
+                    </div>
+                    <div class="slider-wrap">
+                      <input id="offsetRange" type="range" min="-100" max="100" step="5" value="40" aria-label="音画偏移，负一百至一百毫秒">
+                      <div class="slider-labels"><span>−100ms · 声音提前</span><span>0</span><span>+100ms · 声音延后</span></div>
+                      <div class="nudge-row">
+                        <button class="btn" type="button" data-action="nudge-minus" aria-label="声音提前一百毫秒">−100</button>
+                        <button class="btn" type="button" data-action="nudge-plus" aria-label="声音延后一百毫秒">+100</button>
+                        <button class="btn" type="button" data-action="reset-offset">恢复 0</button>
+                      </div>
+                    </div>
+                    <div class="cal-actions">
+                      <p class="help tv-only" style="width:100%;text-align:right">短按 ±100ms · 长按加速</p>
+                      <p class="help phone-only" style="width:100%;text-align:right">点按 ±100ms · 拖动滑块微调</p>
+                      <button class="btn" type="button" data-action="cancel-calibration">取消</button>
+                      <button class="btn filled" type="button" data-action="confirm-calibration">确认</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="step-panel" data-step="5" aria-label="异常状态" hidden>
+              <button class="icon-btn player-exit" type="button" aria-label="返回频道列表" data-action="to-list"><svg class="icon"><use href="#i-back"/></svg></button>
+              <div class="anomaly-panel">
+                <div class="anomaly-tabs" id="anomalyTabs" role="group" aria-label="异常状态预览">
+                  <button type="button" data-anomaly="audio" aria-pressed="true">音频源缓冲</button>
+                  <button type="button" data-anomaly="video" aria-pressed="false">视频源失败</button>
+                  <button type="button" data-anomaly="invalid" aria-pressed="false">源频道失效</button>
+                </div>
+                <div class="preview-grid" style="height:250px">
+                  <div class="preview-pane"><span class="sun"></span><span class="pane-label"><span class="tag">视频画面</span><span>CCTV-5 体育</span></span></div>
+                  <div class="preview-pane audio-pane"><span class="sun"></span><span class="pane-label"><span class="tag">音频来源</span><span id="anomalyAudioName">CCTV-5 赛事原声</span></span><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>
+                  <div class="outline-clock"><span class="date" id="anomalyClockDate">12月1日 周二</span><span class="time"><span id="anomalyClockTime">20:45:32</span> · 08</span></div>
+                </div>
+                <div class="anomaly-card" id="anomalyCard" role="status">
+                  <span class="symbol"><svg class="icon"><use href="#i-warning"/></svg></span>
+                  <div><h2 id="anomalyTitle">音频源正在缓冲</h2><p id="anomalyText">声音可能落后于画面；缓冲期间会产生同步漂移。</p></div>
+                  <div class="anomaly-actions" id="anomalyActions"></div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="dialog-backdrop" id="dialogBackdrop" hidden>
+            <div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" aria-describedby="dialogText">
+              <h2 id="dialogTitle"></h2><p id="dialogText"></p><div class="dialog-actions" id="dialogActions"></div>
+            </div>
+          </div>
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+    <ul class="design-notes" aria-label="交互说明">
+      <li><b>TV：</b>方向键移动焦点，Enter 确认，Escape 返回；校准页左右键短按 100ms、长按加速。</li>
+      <li><b>手机：</b>同一信息层级改为单列；分屏预览保留，校准改成滑块与 ±100ms 按钮。</li>
+      <li><b>状态：</b>收藏、编辑、删除都作用于融合频道本身；原视频源与音频源不变。</li>
+      <li><b>一致性：</b>两路内容应尽量相同；任一路缓冲都可能让同步漂移，异常页明确提醒。</li>
+    </ul>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const icon = (name) => '<svg class="icon" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+  const configs = [
+    { id: 'home', name: '家庭订阅', type: 'remote', archived: false, channels: [
+      { id: 'h1', name: 'CCTV-1 综合', logo: 'CCTV1', program: '新闻联播' },
+      { id: 'h5', name: 'CCTV-5 体育', logo: 'CCTV5', program: 'CBA 常规赛' },
+      { id: 'hunan', name: '湖南卫视', logo: '湖南', program: '你好，星期六' }
+    ] },
+    { id: 'backup', name: '备用线路', type: 'remote', archived: false, channels: [
+      { id: 'b1', name: 'CCTV-5 赛事原声', logo: '原声', program: '备用线路 · 仅音频' },
+      { id: 'b2', name: 'CCTV-5 体育备用', logo: 'CCTV5', program: '备用线路 · 视频' },
+      { id: 'b3', name: '凤凰资讯', logo: '凤凰', program: '凤凰早班车' },
+      { id: 'b4', name: 'CCTV-1 综合原声', logo: 'CCTV1', program: '备用线路 · 仅音频' },
+      { id: 'b5', name: '湖南卫视原声', logo: '湖南', program: '备用线路 · 仅音频' }
+    ] },
+    { id: 'blank', name: '本地空白配置 1', type: 'local', archived: false, channels: [] },
+    { id: 'old', name: '老订阅', type: 'remote', archived: true, channels: [
+      { id: 'o1', name: '东方卫视', logo: '东方', program: '已归档配置' },
+      { id: 'o2', name: '北京卫视', logo: '北京', program: '已归档配置' }
+    ] },
+    { id: 'fusionDemo', name: '本地融合示例', type: 'local', archived: false, channels: [
+      { id: 'f1', name: 'CCTV-5 声画分离', logo: 'CCTV5', fusion: true, video: { configId: 'home', channelId: 'h5' }, audio: { configId: 'backup', channelId: 'b1' }, videoDelay: 0, audioDelay: 200, offset: 40, favorite: false },
+      { id: 'f2', name: 'CCTV-1 声画分离', logo: 'CCTV1', fusion: true, video: { configId: 'home', channelId: 'h1' }, audio: { configId: 'backup', channelId: 'b4' }, videoDelay: 0, audioDelay: 0, offset: 0, favorite: true },
+      { id: 'f3', name: '湖南卫视 声画分离', logo: '湖南', fusion: true, video: { configId: 'home', channelId: 'hunan' }, audio: { configId: 'backup', channelId: 'b5' }, videoDelay: 0, audioDelay: 0, offset: -20, favorite: false },
+      { id: 'f4', name: 'CCTV-5 备用画面', logo: 'CCTV5', fusion: true, video: { configId: 'backup', channelId: 'b2' }, audio: { configId: 'backup', channelId: 'b1' }, videoDelay: 100, audioDelay: 0, offset: 0, favorite: false },
+      { id: 'f5', name: '凤凰资讯 声画分离', logo: '凤凰', fusion: true, video: { configId: 'backup', channelId: 'b3' }, audio: { configId: 'backup', channelId: 'b3' }, videoDelay: 0, audioDelay: 0, offset: 0, favorite: false }
+    ] }
+  ];
+
+  let currentConfigId = 'fusionDemo';
+  let currentStep = 1;
+  let selectedChannelId = null;
+  let pickerTarget = 'video';
+  let pickerConfigId = 'home';
+  let editingId = null;
+  let savedOffset = 40;
+  let draftOffset = 40;
+  let calibrationOpen = false;
+  let anomaly = 'audio';
+  let draft = emptyDraft();
+  let dialogReturnFocus = null;
+  let toastTimer = null;
+  let holdTimer = null;
+  let holdInterval = null;
+  let pressTimer = null;
+  let longPressTriggered = false;
+
+  function emptyDraft() {
+    return { name: '', video: null, audio: null, videoDelay: 0, audioDelay: 0 };
+  }
+  function currentConfig() { return configs.find((c) => c.id === currentConfigId); }
+  function findConfig(id) { return configs.find((c) => c.id === id); }
+  function resolveSource(ref) {
+    if (!ref) return null;
+    const cfg = findConfig(ref.configId);
+    const ch = cfg && cfg.channels.find((item) => item.id === ref.channelId);
+    return ch ? { channel: ch, config: cfg } : null;
+  }
+  function selectedChannel() {
+    const cfg = currentConfig();
+    return cfg && cfg.channels.find((ch) => ch.id === selectedChannelId);
+  }
+  function focusSoon(fn) {
+    requestAnimationFrame(() => { try { fn(); } catch (_) {} });
+  }
+  function showToast(text) {
+    $('toast').textContent = text;
+    $('toast').classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2400);
+  }
+  function fitStage() {
+    const phone = document.body.dataset.device === 'phone';
+    const w = phone ? 390 : 1280;
+    const h = phone ? 844 : 720;
+    const frameW = w + 20;
+    const frameH = h + 20;
+    const scale = Math.min(1, $('fit').clientWidth / frameW);
+    $('device').style.width = frameW + 'px';
+    $('device').style.height = frameH + 'px';
+    $('device').style.transform = 'scale(' + scale + ')';
+    $('fit').style.height = Math.ceil(frameH * scale) + 'px';
+  }
+  function setDevice(device) {
+    document.body.dataset.device = device;
+    document.querySelectorAll('[data-device-btn]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.deviceBtn === device)));
+    fitStage();
+  }
+
+  const stepMeta = {
+    1: ['入口与频道列表', 'Enter 播放；长按或右键打开频道操作；Tab 可逐项访问。'],
+    2: ['新建融合频道', '名称为空时默认使用视频源频道名；两路都必须选择。'],
+    3: ['跨配置选源', '左侧切换配置，右侧搜索并选频道；归档与融合频道不可选。'],
+    4: ['播放与音画校准', '先进入音画校准再看左右分屏；左右键每次 ±100ms，Escape 取消且不保存。'],
+    5: ['异常状态', '提示留在页面内，处理入口紧跟原因，不打断当前理解。']
+  };
+  function showStep(step, focus) {
+    currentStep = step;
+    document.querySelectorAll('.step-panel').forEach((p) => { p.hidden = Number(p.dataset.step) !== step; });
+    document.querySelectorAll('[data-step-btn]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.stepBtn) === step)));
+    $('stageTitle').textContent = stepMeta[step][0];
+    $('stageHint').textContent = stepMeta[step][1];
+    $('screenBody').scrollTop = 0;
+    if (focus !== false) {
+      const target = step === 1 ? $('addChannelBtn') : step === 2 ? $('fusionName') : step === 3 ? $('channelSearch') : step === 4 ? (calibrationOpen ? $('offsetRange') : $('openCalibrationBtn')) : document.querySelector('[data-anomaly="' + anomaly + '"]');
+      focusSoon(() => target && target.focus({ preventScroll: true }));
+    }
+  }
+
+  function renderQuickConfigs() {
+    const localBlank = configs.find((c) => c.type === 'local' && c.channels.length === 0);
+    const quick = [findConfig('home'), findConfig('fusionDemo'), localBlank].filter(Boolean);
+    $('quickConfigs').innerHTML = quick.map((cfg) => '<button type="button" data-quick-config="' + cfg.id + '" aria-pressed="' + (cfg.id === currentConfigId) + '">' + cfg.name + '</button>').join('');
+    $('configKind').textContent = '当前配置 · ' + (currentConfig().type === 'local' ? '本地' : '远程 / 聚合只读');
+  }
+  function channelRow(ch) {
+    const sub = ch.fusion
+      ? '视频 ' + (resolveSource(ch.video)?.channel.name || '来源失效') + ' · 音频 ' + (resolveSource(ch.audio)?.channel.name || '来源失效')
+      : ch.program;
+    const playing = ch.id === selectedChannelId;
+    return '<button class="channel-card" type="button" data-channel-id="' + ch.id + '" aria-label="' + ch.name + (ch.fusion ? '，融合频道，Enter 播放，长按或右键操作' : '') + '">' +
+      '<span class="channel-plate"><span class="channel-logo">' + ch.logo + '</span>' + (ch.fusion ? '<span class="tag fusion-badge">融合</span>' : '') + '</span>' +
+      '<span class="channel-card-content"><span class="channel-name"><span class="nm">' + ch.name + '</span>' + (playing ? '<span class="playing-bars" aria-label="播放中"><i></i><i></i><i></i></span>' : '') + '</span><span class="channel-sub">' + sub + '</span><span class="channel-progress"><i></i></span></span>' +
+      '<span class="row-trail">' + (ch.favorite ? icon('star') : '') + '</span></button>';
+  }
+  function renderList(focusId) {
+    const cfg = currentConfig();
+    renderQuickConfigs();
+    $('listTitle').textContent = cfg.name + ' · 频道';
+    $('listCount').textContent = cfg.channels.length + ' 个';
+    $('channelList').innerHTML = cfg.channels.length
+      ? cfg.channels.map(channelRow).join('')
+      : '<div class="empty"><b>这是本地空白配置</b><span>新建本地配置后不导入频道；点「添加频道」创建第一个融合频道。</span></div>';
+    if (focusId) focusSoon(() => document.querySelector('[data-channel-id="' + focusId + '"]')?.focus({ preventScroll: true }));
+  }
+  function renderActionBar(focus) {
+    const ch = selectedChannel();
+    $('actionBar').hidden = !ch;
+    if (!ch) return;
+    $('actionWho').textContent = ch.name + (ch.fusion ? ' · 融合频道' : '');
+    const fav = $('actionBar').querySelector('[data-action="favorite"]');
+    fav.innerHTML = icon('star') + (ch.favorite ? '已收藏' : '收藏');
+    if (focus) focusSoon(() => $('actionBar').querySelector('[data-action="play"]').focus({ preventScroll: true }));
+  }
+  function selectChannel(id, focusActions) {
+    selectedChannelId = id;
+    renderActionBar(focusActions);
+  }
+
+  function openAdd() {
+    const cfg = currentConfig();
+    if (cfg.type !== 'local' || cfg.channels.length > 0) {
+      const blank = configs.find((c) => c.type === 'local' && c.channels.length === 0);
+      showDialog({
+        title: cfg.type !== 'local' ? '远程 / 聚合配置只读' : '本地配置已有频道',
+        text: 'myTV 一期只在本地空白配置中创建融合频道。请新建本地配置后不导入频道，或切换到已有本地空白配置。',
+        actions: [
+          { label: blank ? '切换本地空白配置' : '新建本地配置', kind: 'filled', run: () => { closeDialog(); if (blank) switchBlankConfig(); else createLocalConfig(true); } },
+          { label: '取消', run: closeDialog }
+        ]
+      });
+    } else {
+      showDialog({
+        title: '添加频道',
+        text: '当前是本地空白配置（新建本地配置后不导入频道），可以创建融合频道。两路可来自不同配置。',
+        actions: [
+          { label: '融合频道', kind: 'filled', run: () => { closeDialog(); startNewFusion(); } },
+          { label: '取消', run: closeDialog }
+        ]
+      });
+    }
+  }
+  function createLocalConfig(openAfter) {
+    const n = configs.filter((c) => c.type === 'local' && c.name.indexOf('本地空白配置') === 0).length + 1;
+    const cfg = { id: 'local-' + Date.now(), name: '本地空白配置 ' + n, type: 'local', archived: false, channels: [] };
+    configs.push(cfg);
+    currentConfigId = cfg.id;
+    selectedChannelId = null;
+    renderList();
+    renderActionBar();
+    showToast('已新建本地配置，未导入频道');
+    if (openAfter) startNewFusion();
+  }
+  function switchBlankConfig() {
+    let cfg = configs.find((c) => c.type === 'local' && c.channels.length === 0);
+    if (!cfg) { createLocalConfig(true); return; }
+    currentConfigId = cfg.id;
+    selectedChannelId = null;
+    renderList();
+    renderActionBar();
+    showToast('已切换到「' + cfg.name + '」');
+    startNewFusion();
+  }
+  function startNewFusion() {
+    if (currentConfig().channels.length > 0) { openAdd(); return; }
+    editingId = null;
+    draft = emptyDraft();
+    savedOffset = 0;
+    draftOffset = 0;
+    $('formTitle').textContent = '新建融合频道';
+    $('fusionName').value = '';
+    $('videoDelay').value = '0';
+    $('audioDelay').value = '0';
+    $('formError').textContent = '';
+    updateSourceCards();
+    showStep(2);
+  }
+  function startEdit() {
+    const ch = selectedChannel();
+    if (!ch || !ch.fusion) return;
+    editingId = ch.id;
+    draft = { name: ch.name, video: ch.video, audio: ch.audio, videoDelay: ch.videoDelay, audioDelay: ch.audioDelay };
+    savedOffset = ch.offset || 0;
+    $('formTitle').textContent = '编辑融合频道';
+    $('fusionName').value = ch.name;
+    $('videoDelay').value = ch.videoDelay;
+    $('audioDelay').value = ch.audioDelay;
+    $('formError').textContent = '';
+    updateSourceCards();
+    showStep(2);
+  }
+  function updateSourceCards() {
+    const video = resolveSource(draft.video);
+    const audio = resolveSource(draft.audio);
+    $('videoSourceName').textContent = video ? video.channel.name : '选择视频源';
+    $('videoSourceMeta').textContent = video ? video.config.name + ' · ' + video.channel.program : '可使用任意非归档配置中的普通频道';
+    $('audioSourceName').textContent = audio ? audio.channel.name : '选择音频源';
+    $('audioSourceMeta').textContent = audio ? audio.config.name + ' · ' + audio.channel.program : '可与视频源来自不同配置';
+  }
+  function openPicker(target) {
+    pickerTarget = target;
+    const selected = target === 'video' ? draft.video : draft.audio;
+    const fallback = configs.find((c) => !c.archived && c.channels.some((ch) => !ch.fusion));
+    pickerConfigId = selected ? selected.configId : (fallback ? fallback.id : currentConfigId);
+    $('pickerTitle').textContent = target === 'video' ? '选择视频源' : '选择音频源';
+    $('channelSearch').value = '';
+    renderPicker();
+    showStep(3);
+  }
+  function renderPicker() {
+    $('configList').innerHTML = configs.filter((cfg) => !cfg.archived).map((cfg) => {
+      const meta = (cfg.type === 'local' ? '本地 · ' : '远程 · ') + cfg.channels.length + ' 个频道';
+      return '<button class="config-option" type="button" data-picker-config="' + cfg.id + '" aria-pressed="' + (cfg.id === pickerConfigId) + '"><span>' + cfg.name + '</span><span class="meta">' + meta + '</span></button>';
+    }).join('');
+    const cfg = findConfig(pickerConfigId);
+    const q = $('channelSearch').value.trim().toLowerCase();
+    $('pickerConfigName').textContent = cfg.name;
+    const channels = cfg.channels.filter((ch) => ch.name.toLowerCase().includes(q));
+    $('pickerList').innerHTML = channels.length ? channels.map((ch) => {
+      const disabled = cfg.archived || ch.fusion;
+      const reason = cfg.archived ? '归档配置 · 不可选' : ch.fusion ? '融合频道 · 不可选' : ch.program;
+      return '<button class="picker-row" type="button" data-pick-channel="' + ch.id + '"' + (disabled ? ' disabled' : '') + '><span class="plate">' + ch.logo + '</span><span class="channel-copy"><span class="channel-name"><span class="nm">' + ch.name + '</span>' + (ch.fusion ? '<span class="tag">融合</span>' : '') + '</span><span class="channel-sub">' + reason + '</span></span>' + icon('chev') + '</button>';
+    }).join('') : '<div class="empty"><b>没有匹配的频道</b><span>换个关键词，或切换到其他配置。</span></div>';
+  }
+  function saveFusion() {
+    const video = resolveSource(draft.video);
+    const audio = resolveSource(draft.audio);
+    if (!video || !audio) {
+      $('formError').textContent = !video && !audio ? '请先选择视频源和音频源。' : !video ? '请先选择视频源。' : '请先选择音频源。';
+      (!video ? $('videoSourceCard') : $('audioSourceCard')).focus();
+      return;
+    }
+    const name = $('fusionName').value.trim() || video.channel.name;
+    const videoDelay = clamp(Number($('videoDelay').value) || 0, 0, 60000);
+    const audioDelay = clamp(Number($('audioDelay').value) || 0, 0, 60000);
+    const cfg = currentConfig();
+    if (editingId) {
+      const ch = cfg.channels.find((item) => item.id === editingId);
+      if (ch) Object.assign(ch, { name, video: draft.video, audio: draft.audio, videoDelay, audioDelay });
+      showToast('已保存修改，原来源频道不变');
+    } else {
+      if (cfg.channels.length > 0) { $('formError').textContent = '当前配置已非空白，请返回后切换空白配置。'; $('videoSourceCard').focus(); return; }
+      const ch = { id: 'fusion-' + Date.now(), name, logo: video.channel.logo, fusion: true, video: draft.video, audio: draft.audio, videoDelay, audioDelay, offset: 0, favorite: false };
+      cfg.channels.push(ch);
+      selectedChannelId = ch.id;
+      showToast('已保存，可作为普通频道播放');
+    }
+    showStep(1, false);
+    renderList(selectedChannelId);
+    $('actionBar').hidden = true;
+  }
+
+  function updatePlayerMode() {
+    $('playbackView').hidden = calibrationOpen;
+    $('calibrationView').hidden = !calibrationOpen;
+  }
+  function openPlayer() {
+    const ch = selectedChannel();
+    if (!ch) return;
+    $('actionBar').hidden = true;
+    renderList(selectedChannelId);
+    const video = resolveSource(ch.video);
+    const audio = resolveSource(ch.audio);
+    savedOffset = Number.isFinite(ch.offset) ? ch.offset : 0;
+    draftOffset = savedOffset;
+    calibrationOpen = false;
+    $('playerTitle').textContent = ch.name;
+    $('playbackVideoName').textContent = video ? video.channel.name : '视频源失效';
+    $('playbackAudioName').textContent = audio ? '声音来自 ' + audio.channel.name : '音频源失效';
+    $('videoPaneName').textContent = video ? video.channel.name : '视频源失效';
+    $('audioPaneName').textContent = audio ? audio.channel.name : '音频源失效';
+    $('anomalyAudioName').textContent = audio ? audio.channel.name : '音频源失效';
+    $('delaySummary').textContent = '启动延迟：视频 ' + (ch.videoDelay || 0) + 'ms · 音频 ' + (ch.audioDelay || 0) + 'ms';
+    updateOffsetUI();
+    updatePlayerMode();
+    showStep(4);
+  }
+  function openCalibration() {
+    calibrationOpen = true;
+    updatePlayerMode();
+    showStep(4);
+  }
+  function closeCalibration() {
+    draftOffset = savedOffset;
+    calibrationOpen = false;
+    updateOffsetUI();
+    updatePlayerMode();
+    focusSoon(() => $('openCalibrationBtn').focus({ preventScroll: true }));
+  }
+  function updateOffsetUI() {
+    $('offsetRange').value = String(draftOffset);
+    $('offsetValue').textContent = (draftOffset > 0 ? '+' : '') + draftOffset + ' ms';
+    $('offsetMeaning').textContent = draftOffset === 0 ? '对齐' : draftOffset > 0 ? '声音延后' : '声音提前';
+  }
+  function adjustOffset(delta) {
+    draftOffset = clamp(Math.round(draftOffset + delta), -100, 100);
+    updateOffsetUI();
+  }
+  function startHold(direction) {
+    stopHold();
+    holdTimer = setTimeout(() => {
+      adjustOffset(direction * 100);
+      holdInterval = setInterval(() => adjustOffset(direction * 100), 240);
+    }, 450);
+  }
+  function stopHold() {
+    clearTimeout(holdTimer);
+    clearInterval(holdInterval);
+    holdTimer = null;
+    holdInterval = null;
+  }
+  function stopPress() {
+    clearTimeout(pressTimer);
+    pressTimer = null;
+  }
+  function confirmCalibration() {
+    const ch = selectedChannel();
+    if (!ch) return;
+    ch.offset = draftOffset;
+    savedOffset = draftOffset;
+    calibrationOpen = false;
+    updatePlayerMode();
+    showToast('音画偏移已保存');
+    focusSoon(() => $('openCalibrationBtn').focus({ preventScroll: true }));
+  }
+
+  const anomalies = {
+    audio: { title: '音频源正在缓冲', text: '声音可能落后于画面；缓冲期间会产生同步漂移。两路内容应尽量一致。', error: false, actions: [
+      { label: '重新同步', kind: 'filled', run: () => showToast('已按当前偏移重新同步两路') },
+      { label: '仅看视频', run: () => showToast('已暂停音频，保留视频画面') }
+    ] },
+    video: { title: '视频源加载失败', text: '音频仍在播放，但画面不可用。可重试视频，或返回表单更换视频源。', error: true, actions: [
+      { label: '重试视频', kind: 'filled', run: () => showToast('正在重试视频源') },
+      { label: '更换视频源', run: () => { if (selectedChannel()) startEdit(); else showStep(2); } }
+    ] },
+    invalid: { title: '源频道已失效', text: '融合频道依赖的来源已不可用，无法继续播放。编辑来源或删除这条融合频道。', error: true, actions: [
+      { label: '编辑融合', kind: 'filled', run: () => { if (selectedChannel()) startEdit(); else showStep(2); } },
+      { label: '删除融合', kind: 'danger', run: deleteSelected }
+    ] }
+  };
+  function renderAnomaly() {
+    document.querySelectorAll('[data-anomaly]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.anomaly === anomaly)));
+    const item = anomalies[anomaly];
+    $('anomalyCard').classList.toggle('error', item.error);
+    $('anomalyTitle').textContent = item.title;
+    $('anomalyText').textContent = item.text;
+    $('anomalyActions').innerHTML = '';
+    item.actions.forEach((action) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn ' + (action.kind || '');
+      b.textContent = action.label;
+      b.addEventListener('click', action.run);
+      $('anomalyActions').appendChild(b);
+    });
+  }
+  function deleteSelected() {
+    const ch = selectedChannel();
+    if (!ch) return;
+    showDialog({
+      title: '删除融合频道？',
+      text: '将删除「' + ch.name + '」。原视频源和音频源频道不会受影响。',
+      actions: [
+        { label: '取消', run: closeDialog },
+        { label: '删除', kind: 'danger', run: () => {
+          const cfg = currentConfig();
+          cfg.channels = cfg.channels.filter((item) => item.id !== ch.id);
+          selectedChannelId = null;
+          closeDialog();
+          renderList();
+          renderActionBar();
+          showStep(1);
+          showToast('融合频道已删除，来源频道未改动');
+        } }
+      ]
+    });
+  }
+
+  function showDialog(options) {
+    dialogReturnFocus = document.activeElement;
+    $('dialogTitle').textContent = options.title;
+    $('dialogText').textContent = options.text;
+    $('dialogActions').innerHTML = '';
+    options.actions.forEach((action) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn ' + (action.kind || '');
+      b.textContent = action.label;
+      b.addEventListener('click', action.run);
+      $('dialogActions').appendChild(b);
+    });
+    $('dialogBackdrop').hidden = false;
+    focusSoon(() => $('dialogActions').querySelector('button')?.focus());
+  }
+  function closeDialog() {
+    $('dialogBackdrop').hidden = true;
+    if (dialogReturnFocus && document.contains(dialogReturnFocus)) focusSoon(() => dialogReturnFocus.focus({ preventScroll: true }));
+  }
+
+  function moveFocus(direction) {
+    const root = $('dialogBackdrop').hidden ? $('screen') : $('dialog');
+    const items = Array.from(root.querySelectorAll('button:not(:disabled), input:not(:disabled), summary, [tabindex="0"]')).filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && !el.closest('[hidden]');
+    });
+    const active = document.activeElement;
+    let index = items.indexOf(active);
+    if (index < 0) { items[0]?.focus(); return; }
+    const r = active.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let best = null, bestScore = Infinity;
+    items.forEach((el, i) => {
+      if (i === index) return;
+      const q = el.getBoundingClientRect();
+      const dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy;
+      const horizontal = direction === 'left' || direction === 'right';
+      const primary = horizontal ? dx : dy;
+      const secondary = horizontal ? Math.abs(dy) : Math.abs(dx);
+      const valid = direction === 'left' ? primary < -4 : direction === 'right' ? primary > 4 : direction === 'up' ? primary < -4 : primary > 4;
+      if (!valid) return;
+      const score = Math.abs(primary) + secondary * 2.2;
+      if (score < bestScore) { bestScore = score; best = el; }
+    });
+    if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  }
+  function trapTab(e, root) {
+    const items = Array.from(root.querySelectorAll('button:not(:disabled), input:not(:disabled), summary, [tabindex="0"]')).filter((el) => !el.closest('[hidden]'));
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+
+  document.querySelectorAll('[data-device-btn]').forEach((b) => b.addEventListener('click', () => setDevice(b.dataset.deviceBtn)));
+  document.querySelectorAll('[data-step-btn]').forEach((b) => b.addEventListener('click', () => {
+    const step = Number(b.dataset.stepBtn);
+    if (step === 2) {
+      let blank = configs.find((c) => c.type === 'local' && c.channels.length === 0);
+      if (!blank) {
+        createLocalConfig(false);
+        blank = currentConfig();
+      }
+      currentConfigId = blank.id;
+      selectedChannelId = null;
+      renderList();
+      renderActionBar();
+      startNewFusion();
+      return;
+    }
+    if (step === 3) {
+      openPicker('video');
+      return;
+    }
+    if (step === 4) {
+      if (!selectedChannel()) {
+        const cfg = currentConfig();
+        const fusion = cfg.channels.find((ch) => ch.fusion) || configs.flatMap((c) => c.channels).find((ch) => ch.fusion);
+        if (fusion) {
+          const owner = configs.find((c) => c.channels.includes(fusion));
+          currentConfigId = owner.id;
+          selectedChannelId = fusion.id;
+          renderList();
+          renderActionBar();
+        }
+      }
+      if (selectedChannel()) { openPlayer(); return; }
+    }
+    if (step === 5) renderAnomaly();
+    showStep(step);
+  }));
+  $('quickConfigs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-quick-config]');
+    if (!b) return;
+    currentConfigId = b.dataset.quickConfig;
+    selectedChannelId = null;
+    renderList();
+    renderActionBar();
+  });
+  $('channelList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-channel-id]');
+    if (!b) return;
+    if (longPressTriggered) { longPressTriggered = false; return; }
+    const cfg = currentConfig();
+    const ch = cfg.channels.find((item) => item.id === b.dataset.channelId);
+    if (!ch) return;
+    selectedChannelId = ch.id;
+    renderActionBar();
+    if (ch.fusion) openPlayer();
+    else showToast('普通频道播放沿用现有流程；本稿只展开融合频道');
+  });
+  $('channelList').addEventListener('contextmenu', (e) => {
+    const b = e.target.closest('[data-channel-id]');
+    if (!b) return;
+    e.preventDefault();
+    selectChannel(b.dataset.channelId, true);
+  });
+  $('channelList').addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('[data-channel-id]');
+    if (!b) return;
+    stopPress();
+    longPressTriggered = false;
+    pressTimer = setTimeout(() => {
+      longPressTriggered = true;
+      selectChannel(b.dataset.channelId, true);
+    }, 450);
+  });
+  $('channelList').addEventListener('pointerup', stopPress);
+  $('channelList').addEventListener('pointercancel', stopPress);
+  $('channelList').addEventListener('pointerleave', stopPress);
+  $('addChannelBtn').addEventListener('click', openAdd);
+  $('saveFusionBtn').addEventListener('click', saveFusion);
+  $('fusionName').addEventListener('input', () => { $('formError').textContent = ''; });
+  $('videoDelay').addEventListener('input', () => { $('formError').textContent = ''; });
+  $('audioDelay').addEventListener('input', () => { $('formError').textContent = ''; });
+  $('configList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-picker-config]');
+    if (!b) return;
+    pickerConfigId = b.dataset.pickerConfig;
+    renderPicker();
+    focusSoon(() => document.querySelector('[data-picker-config="' + pickerConfigId + '"]')?.focus({ preventScroll: true }));
+  });
+  $('channelSearch').addEventListener('input', renderPicker);
+  $('pickerList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pick-channel]');
+    if (!b || b.disabled) return;
+    const cfg = findConfig(pickerConfigId);
+    const ch = cfg.channels.find((item) => item.id === b.dataset.pickChannel);
+    if (!ch || cfg.archived || ch.fusion) return;
+    draft[pickerTarget] = { configId: cfg.id, channelId: ch.id };
+    updateSourceCards();
+    showStep(2, false);
+    showToast('已选择' + (pickerTarget === 'video' ? '视频源：' : '音频源：') + ch.name);
+    focusSoon(() => $(pickerTarget === 'video' ? 'videoSourceCard' : 'audioSourceCard').focus({ preventScroll: true }));
+  });
+  $('anomalyTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-anomaly]');
+    if (!b) return;
+    anomaly = b.dataset.anomaly;
+    renderAnomaly();
+  });
+  $('offsetRange').addEventListener('input', (e) => { draftOffset = Number(e.target.value); updateOffsetUI(); });
+  $('actionBar').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-action]');
+    if (!b) return;
+    const action = b.dataset.action;
+    const ch = selectedChannel();
+    if (action === 'play') openPlayer();
+    if (action === 'edit') startEdit();
+    if (action === 'delete') deleteSelected();
+    if (action === 'favorite' && ch) { ch.favorite = !ch.favorite; renderActionBar(true); showToast(ch.favorite ? '已收藏融合频道' : '已取消收藏'); }
+  });
+  $('screen').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-action]');
+    if (!b) return;
+    const action = b.dataset.action;
+    if (action === 'pick-video') openPicker('video');
+    if (action === 'pick-audio') openPicker('audio');
+    if (action === 'open-calibration') openCalibration();
+    if (action === 'back-form') showStep(2);
+    if (action === 'to-list') showStep(1);
+    if (action === 'back-home' || action === 'search-demo') showToast(action === 'back-home' ? '已在频道列表' : '搜索频道沿用现有入口，本稿不展开');
+    if (action === 'nudge-minus') adjustOffset(-100);
+    if (action === 'nudge-plus') adjustOffset(100);
+    if (action === 'reset-offset') { draftOffset = 0; updateOffsetUI(); }
+    if (action === 'cancel-calibration') { closeCalibration(); showToast('已取消，未保存校准'); }
+    if (action === 'confirm-calibration') confirmCalibration();
+  });
+  $('dialogBackdrop').addEventListener('click', (e) => { if (e.target === $('dialogBackdrop')) closeDialog(); });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      stopHold();
+      if (!$('dialogBackdrop').hidden) { closeDialog(); return; }
+      if (currentStep === 3) showStep(2);
+      else if (currentStep === 4 && calibrationOpen) { closeCalibration(); showToast('已取消，未保存校准'); }
+      else if (currentStep === 2 || currentStep === 4 || currentStep === 5) showStep(1);
+      return;
+    }
+    if (currentStep === 2 && e.key === 'Tab') {
+      trapTab(e, document.querySelector('.settings-dialog'));
+      return;
+    }
+    if (!$('dialogBackdrop').hidden) {
+      if (e.key === 'Tab') trapTab(e, $('dialog'));
+      if (e.key.startsWith('Arrow') && document.body.dataset.device === 'tv') { e.preventDefault(); moveFocus(e.key.slice(5).toLowerCase()); }
+      return;
+    }
+    const active = document.activeElement;
+    const editable = active && (active.matches('input:not([type="range"]), textarea, select') || active.isContentEditable);
+    if (currentStep === 4 && !editable && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (active === $('offsetRange') || active?.closest('#calibration') || active === $('screen'))) {
+      e.preventDefault();
+      if (e.repeat) return;
+      const dir = e.key === 'ArrowRight' ? 1 : -1;
+      adjustOffset(dir * 100);
+      startHold(dir);
+      return;
+    }
+    if (document.body.dataset.device === 'tv' && !editable && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) {
+      e.preventDefault();
+      moveFocus(e.key.slice(5).toLowerCase());
+    }
+  });
+  document.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') stopHold(); });
+  window.addEventListener('blur', stopHold);
+  window.addEventListener('resize', fitStage);
+  if ('ResizeObserver' in window) new ResizeObserver(fitStage).observe($('fit'));
+
+  function updateClock() {
+    const now = new Date();
+    const week = ['周日','周一','周二','周三','周四','周五','周六'][now.getDay()];
+    const date = (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + week;
+    const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
+    $('clockDate').textContent = date;
+    $('clockTime').textContent = time;
+    $('playbackClockDate').textContent = date;
+    $('playbackClockTime').textContent = time;
+    $('anomalyClockDate').textContent = date;
+    $('anomalyClockTime').textContent = time;
+  }
+
+  renderList();
+  renderActionBar();
+  renderAnomaly();
+  updateClock();
+  setInterval(updateClock, 1000);
+  fitStage();
+  showStep(1, false);
+})();
+</script>
+</body>
+</html>
