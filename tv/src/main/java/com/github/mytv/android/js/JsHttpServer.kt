@@ -249,6 +249,9 @@ class JsHttpServer(
                     ",${escapeAttr(name)}" +
                     "\n",
             )
+            // /live 路由固定输出改写后的 m3u8（见 JsMediaProxy.rewriteManifest）。声明容器类型，
+            // 播放器首次打开就按 HLS 解析，不必先按渐进式解一遍 m3u8 文本再靠换容器重试。
+            sb.append("#KODIPROP:inputstream.adaptive.manifest_type=hls\n")
             sb.append("$base/live/$id\n")
         }
         writeTextResponse(output, 200, "audio/x-mpegurl; charset=utf-8", sb.toString())
