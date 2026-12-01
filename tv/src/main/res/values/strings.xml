@@ -1078,6 +1078,8 @@
     <string name="ui_python_service_auto_restart">脚本退出后自动重启</string>
     <string name="ui_python_service_saving">保存中…</string>
     <string name="ui_python_service_view_log">查看日志</string>
+    <string name="ui_python_service_copy_log">复制日志</string>
+    <string name="ui_python_service_log_copied">日志已复制到剪贴板</string>
     <string name="ui_python_service_log_empty">暂无日志</string>
     <string name="ui_python_service_refresh_now">立即更新脚本</string>
     <string name="ui_python_service_refresh_done">脚本已更新</string>

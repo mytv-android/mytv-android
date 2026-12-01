@@ -1,5 +1,9 @@
 package com.github.mytv.android.ui.screen.settings.subcategories
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +33,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -381,7 +386,7 @@ private fun ServiceActionItem(
 }
 
 /**
- * 服务日志：每 3 秒刷新一次并跟到最新。日志区可获得焦点，遥控器上下键滚动，滚到底后再按下键到「返回」。
+ * 服务日志：每 3 秒刷新一次并跟到最新。日志区可获得焦点，遥控器上下键滚动，滚到底后再按下键到「复制日志」与「返回」。
  */
 @Composable
 fun PythonServiceLogDialog(
@@ -391,6 +396,18 @@ fun PythonServiceLogDialog(
     var log by remember { mutableStateOf("") }
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val logCopied = stringResource(R.string.ui_python_service_log_copied)
+
+    val copyLog: () -> Unit = {
+        val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        if (clipboardManager != null) {
+            clipboardManager.setPrimaryClip(ClipData.newPlainText(service.name, log))
+            Toast.makeText(context, logCopied, Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(context, R.string.ui_error_clipboard_service_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     LaunchedEffect(service.id) {
         while (true) {
@@ -438,6 +455,12 @@ fun PythonServiceLogDialog(
                     .focusable()
                     .verticalScroll(scrollState),
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+            )
+        },
+        dismissButton = {
+            SettingsDialogButton(
+                text = stringResource(R.string.ui_python_service_copy_log),
+                onSelect = copyLog,
             )
         },
         confirmButton = {

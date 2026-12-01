@@ -911,6 +911,8 @@
     <string name="ui_python_service_auto_restart">إعادة التشغيل تلقائياً بعد خروج النص</string>
     <string name="ui_python_service_saving">جارٍ الحفظ…</string>
     <string name="ui_python_service_view_log">عرض السجل</string>
+    <string name="ui_python_service_copy_log">نسخ السجل</string>
+    <string name="ui_python_service_log_copied">تم نسخ السجل إلى الحافظة</string>
     <string name="ui_python_service_log_empty">لا يوجد سجل بعد</string>
     <string name="ui_python_service_refresh_now">تحديث النص الآن</string>
     <string name="ui_python_service_refresh_done">تم تحديث النص</string>

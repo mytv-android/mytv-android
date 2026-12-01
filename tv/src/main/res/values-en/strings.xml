@@ -1048,6 +1048,8 @@
     <string name="ui_python_service_auto_restart">Auto restart after the script exits</string>
     <string name="ui_python_service_saving">Saving…</string>
     <string name="ui_python_service_view_log">View log</string>
+    <string name="ui_python_service_copy_log">Copy log</string>
+    <string name="ui_python_service_log_copied">Log copied to clipboard</string>
     <string name="ui_python_service_log_empty">No log yet</string>
     <string name="ui_python_service_refresh_now">Refresh script now</string>
     <string name="ui_python_service_refresh_done">Script updated</string>
