@@ -388,7 +388,20 @@ class JsMediaProxy(
 
     private fun wrapMediaURL(base: String, url: String, session: MediaSession): String {
         val encoded = Base64.encodeToString(url.toByteArray(Charsets.UTF_8), Base64.URL_SAFE or Base64.NO_WRAP)
-        return "$base/media?u=$encoded&s=${session.id}"
+        return "$base/media${segmentExtension(url)}?u=$encoded&s=${session.id}"
+    }
+
+    /**
+     * 代理地址要带上游扩展名。FFmpeg 的 HLS 解复用器在打开分片前按 URL 扩展名白名单判断
+     * 地址是否像分片（GET /media?u=… 没有扩展名会被拒：`not in allowed_segment_extensions`，
+     * 表现为 -1094995529 "Invalid data found when processing input"），FS 内核因此全线播不了。
+     * 只取路径里的扩展名，查询串里的 wsTime 之类不会被误当成扩展名。
+     */
+    private fun segmentExtension(url: String): String? {
+        val path = url.substringBefore('?').substringBefore('#')
+        val ext = path.substringAfterLast('/', "").substringAfterLast('.', "")
+        return ext.takeIf { it.isNotEmpty() && ext.length <= 8 && ext.all { ch -> ch.isLetterOrDigit() } }
+            ?.let { ".$it" }
     }
 
     private fun resolveURL(baseURL: String, uri: String): String? = runCatching {

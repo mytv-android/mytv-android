@@ -206,7 +206,8 @@ class JsHttpServer(
         when {
             request.path == "/" || request.path == "/all.m3u" -> handlePlaylist(request, output)
             request.path.startsWith("/live/") -> handleLive(request, output)
-            request.path == "/media" -> handleMedia(request, output)
+            // 分片代理地址带扩展名（/media.ts?u=…），见 JsMediaProxy.wrapMediaURL
+            request.path == "/media" || request.path.startsWith(MEDIA_PATH_PREFIX) -> handleMedia(request, output)
             else -> writeTextResponse(output, 404, "text/plain; charset=utf-8", "未找到 ${request.path}")
         }
     }
@@ -445,5 +446,7 @@ class JsHttpServer(
         private val SAFE_ID = Regex("[A-Za-z0-9_\\-]+")
         private val SAFE_TIME = Regex("[0-9]{9,14}")
         private val workerSeq = AtomicInteger(0)
+        /** 分片代理路径前缀；request.path 不含查询串 */
+        private const val MEDIA_PATH_PREFIX = "/media."
     }
 }
