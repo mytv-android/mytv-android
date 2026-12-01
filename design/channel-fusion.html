@@ -470,7 +470,7 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
     </div>
     <ol class="steps" id="tvStepNotes">
       <li><b>快捷操作</b>：在「音频」后面新增一个按钮「声音：本频道」，所有原生内核都显示（音轨按钮只在有多条音轨时出现，不能把入口放在它里面）。正在融合时，按钮文字改成「声音：<i>声音源台名</i>」，再按一次就是校准。</li>
-      <li><b>选声音来源</b>：直接用经典选台面板，只在顶部多一行标题。正在当画面的台、网页类线路置灰，第二行写原因；「融合频道」分组不出现。选中后不换台。</li>
+      <li><b>选声音来源</b>：直接用经典选台面板，只在顶部多一行标题。正在当画面的台<b>只有一条线路时</b>置灰；有多条线路时（聚合配置里很常见）可以选，确认后打开线路面板，画面正在用的那条置灰。网页类线路置灰，第二行写原因；「融合频道」分组不出现。选中后不换台。</li>
       <li><b>试听与校准</b>：选完立刻用新声音播放，底部出现校准浮层：上面一行是声音来源，中间是偏移控件，下面是四个按钮（声音源有多条线路时多一个「声音线路 n/m」，见「订阅源变化」一节）。偏移改动即时生效。按返回只是收起浮层，试听继续，换台后才结束。</li>
       <li><b>保存后</b>：用现有 Snackbar 提示保存位置；换台信息条多一个「融合」标签，放在线路标签前面。</li>
       <li><b>融合频道分组</b>：排在「收藏」「历史」后面，列表为空时不显示。频道号沿用画面源的频道号，第二行照常显示节目单（节目单跟画面源）。</li>
@@ -660,12 +660,17 @@ data class ChannelFusionSource(
         <tr><td>快照线路播不出来</td><td>这时才在后台联网拉一次这一路的订阅源（不切换当前源），拉到就对账重试；还不行，按「声音源播不出」处理（退回画面源的原声）</td></tr>
         <tr><td>订阅源改名</td><td>引用按「源名 + 地址」记（同 <code>IptvSourceRef</code>）。编辑订阅源保存时，把融合频道里指向旧身份的引用改成新的</td></tr>
         <tr><td>订阅源被删</td><td>这一路标「失效」（来源已删除）；快照还能播就继续播，长按可以换来源</td></tr>
-        <tr><td>来源是聚合配置</td><td>聚合会把<b>同一标准名</b>的台合成一个频道，线路按子源顺序拼接、按地址去重（<code>AggregatedChannelMerger</code>）。所以在聚合里选到的不是一个台，而是这个台的一条线路：选源后默认用第一条和画面一路地址不同的线路；声音源有多条线路时，校准浮层的按钮行多一个「声音线路 n/m」，打开现有的线路面板来换。保存时记下这条线路的地址</td></tr>
+        <tr><td>来源是聚合配置</td><td>可以，聚合就是一个普通的来源。它会把<b>同一标准名</b>的台合成一个频道，线路按子源顺序拼接、按地址去重（<code>AggregatedChannelMerger</code>）。所以在聚合里选到的是这个台的<b>一条线路</b>：选源后默认用第一条和画面一路地址不同的线路；声音源有多条线路时，校准浮层的按钮行多一个「声音线路 n/m」，打开现有的线路面板来换。保存时记下这条线路的地址。聚合不是当前源时，读缓存那一步本来就支持聚合（按子源缓存合并）</td></tr>
+        <tr><td>同一个台的两条线路<br>（聚合里最常见）</td><td>画面用「CCTV-5 体育」的线路 1（家庭订阅），声音用同一个台的线路 2（备用线路）。选源面板里正在当画面的台不置灰，确认后打开线路面板，画面那条置灰，见下图。存下来就是两路都指向这个聚合、这个台，只是线路地址不同</td></tr>
+        <tr><td>线路分不清来自哪个子源</td><td>线路面板现在只写线路名或「线路 N」，聚合合并后看不出哪条是哪个子源的。建议合并时给每条线路记下来源子源名（和 <code>httpProxy</code>、<code>tvbusCore</code> 一样只在内存里，不落库），线路面板第二行显示「来自 备用线路」。这对不用融合的聚合用户也有用（见待确认 9）</td></tr>
+        <tr><td>代理与请求头</td><td>请求头和 UA 在解析订阅源时已经写进每条线路，跨源、聚合都不受影响。代理不一样：聚合的线路继承了子源代理（<code>line.httpProxy</code>），但普通源的线路不带代理，播放时回落到<b>当前订阅源</b>的代理（<code>VideoPlayer.resolveEffectiveProxy</code>）。声音一路来自别的源时，会用错代理。修法是解析非当前源时，用 <code>withInheritedProxy</code> 把那个源的代理写进线路，聚合加载已经是这么做的。跨源收藏也有同样的问题</td></tr>
+        <tr><td>自动换线路</td><td>两路在同一个台里时，画面一路出错自动换线路，要跳过声音正在用的那条，反过来也一样。否则两路会放成同一路流</td></tr>
         <tr><td>聚合的子源变了</td><td>子源加载失败会被跳过，调整顺序会改变线路顺序。按地址找线路不受顺序影响；地址没了，按「线路地址变了」处理</td></tr>
         <tr><td>画面一路在聚合里</td><td>同理，画面一路记下用户在线路面板里选的那一条，切换后自动写回</td></tr>
       </tbody>
     </table></div>
-    <p class="note">选源面板里，有多条线路的台第二行写「3 条线路」。从聚合里选也可以，但<b>直接从子源选更不容易出歧义</b>：子源本身也在订阅源列表里，选出来的就是那一个台。</p>
+    <figure><div class="stage mock-root" data-static="aggPick"></div><figcaption><b>聚合里选同一个台的另一条线路</b>：当前源是聚合配置「体育合集」，画面在用「CCTV-5 体育」的线路 1。选源面板里这个台不置灰，第二行写「3 条线路 · 画面在用线路 1」；确认后打开现有的线路面板（右侧），画面那条置灰，第二行是建议新增的「来自 子源名」。</figcaption></figure>
+    <p class="note">选源面板里，有多条线路的台第二行写「3 条线路」。从聚合里选、从子源选都可以：从子源选，选出来的就是那一个台；从聚合选，要多选一次线路。</p>
   </section>
 
   <!-- ───────── 改动清单 ───────── -->
@@ -677,9 +682,9 @@ data class ChannelFusionSource(
       <tbody>
         <tr><td>core/data</td><td>新增 <code>ChannelFusion</code>；<code>ChannelLine</code> 加 <code>fusionId</code>；<code>Configs</code> 加 <code>IPTV_CHANNEL_FUSION_LIST</code></td></tr>
         <tr><td>播放</td><td>新增 <code>FusionPlaybackCoordinator</code>（纯逻辑，可单测）；<code>MainContentState</code> 管理「试听中 / 已保存」两种融合状态；声音一路复用 <code>VideoPlayerState</code> 的构建，不挂 Surface；各内核补「关音频 / 关视频」</td></tr>
-        <tr><td>电视 UI</td><td><code>QuickOpBtnList</code> 加按钮；<code>ClassicChannelScreen</code> 加选源模式（标题、置灰、选中回调）；新增 <code>FusionCalibrationOverlay</code>；新增 <code>FusionActions</code>（复用 Drawer + ListItem）；校准浮层的「声音线路」按钮（复用线路面板）；<code>PlayerTags</code> 加「融合 / 原声」；经典选台、新版频道面板、频道页的分组列表加「融合频道」</td></tr>
+        <tr><td>电视 UI</td><td><code>QuickOpBtnList</code> 加按钮；<code>ClassicChannelScreen</code> 加选源模式（标题、置灰、选中回调）；新增 <code>FusionCalibrationOverlay</code>；新增 <code>FusionActions</code>（复用 Drawer + ListItem）；校准浮层的「声音线路」按钮（复用线路面板）；选源时同台换线路（线路面板加「禁用某条」入参）；线路面板第二行「来自 子源名」；<code>PlayerTags</code> 加「融合 / 原声」；经典选台、新版频道面板、频道页的分组列表加「融合频道」</td></tr>
         <tr><td>竖屏</td><td>「更多」页加磁贴；选源弹层（复用 <code>PortraitChannelBrowser</code>）；校准弹层；频道页 Chip；长按 bottom sheet 加改名</td></tr>
-        <tr><td>工具</td><td>新增 <code>FusionListOps</code>（按「源 + 线路」解析、刷新对账、失效）与单测；订阅源编辑保存时迁移融合频道的引用</td></tr>
+        <tr><td>工具</td><td>新增 <code>FusionListOps</code>（按「源 + 线路」解析、刷新对账、失效）与单测；订阅源编辑保存时迁移融合频道的引用；解析非当前源时用 <code>withInheritedProxy</code> 写入该源代理；<code>AggregatedChannelMerger</code> 给线路记来源子源名（只在内存）</td></tr>
         <tr><td>面板 / 文档（可选）</td><td><code>HttpServer</code> 加 <code>/api/fusions</code>（增删改）；mytv-panel 频道页加分区并回拷构建产物；mytv-doc 补一节</td></tr>
         <tr><td>字符串</td><td>zh / en / ar 各约 20 条</td></tr>
       </tbody>
@@ -710,6 +715,7 @@ data class ChannelFusionSource(
       <li><b>二期要不要做「自动对齐」？</b><div class="opt">画面源自己也有声音（只是不好）时，可以拿它和声音源做包络互相关，自动算出偏移（字幕旁路的 <code>SidecarClockAligner</code> 已经实现了这套算法）。校准浮层里加一个「自动对齐」按钮。两路解说不同就会失败，只能当辅助。</div></li>
       <li><b>网页面板这期做不做？</b><div class="opt">不做的话，电视上的融合频道就不能改名（默认用画面源台名），只能在竖屏改。</div></li>
       <li><b>订阅源改名的问题，要不要顺手修？</b><div class="opt">按代码看，改订阅源的名字或地址时，现在什么都不迁移：收藏会显示「来源已删除」，引用它的聚合配置也会悄悄少掉这个子源（<code>resolveAggregateSubSources</code> 按名字 + 地址精确匹配）。融合频道这期会在改名时迁移引用；收藏和聚合要不要一起改，另开一个提交？</div></li>
+      <li><b>线路面板要不要显示「来自 子源名」？</b><div class="opt">聚合合并时给线路记下来源子源，线路面板第二行显示出来。不只融合频道受益，所有用聚合的人都能看出线路 2 是哪个源的。</div></li>
     </ol>
   </section>
 </div>
@@ -917,6 +923,21 @@ function buildActions(o) {
       items.map((it, i) => '<span class="li' + (it[2] ? ' ' + it[2] : '') + (i === o.focus ? ' focus' : '') + '">' + ic(it[0]) + '<span>' + it[1] + '</span></span>').join('') + '</div></div>';
   }
   return buildGroup(Object.assign({}, o, { col: 2, row: o.target })) + '<div class="abs scrim-all"></div>' + box;
+}
+function buildAggPick() {
+  const srcs = ['家庭订阅', '备用线路', '体育专线', '体育合集'];
+  const chs = [['01', 'CCTV-1 综合', '2 条线路'], ['05', 'CCTV-5 体育', '3 条线路 · 画面在用线路 1'], ['06', 'CCTV-5+ 体育赛事', '2 条线路'], ['42', '广东体育', '中超联赛 上海 vs 山东']];
+  const lines = [['线路 1', '来自 家庭订阅 · 正在作为画面', '', true], ['线路 2', '来自 备用线路', '38 ms'], ['线路 3', '来自 体育专线', '52 ms']];
+  return pic() +
+    '<div class="abs scrim-l" style="--w:660px"></div>' +
+    '<div class="abs cp-title"><div class="t">选择声音来源</div><div class="s">画面：CCTV-5 体育 · 体育合集 线路 1</div></div>' +
+    '<div class="abs cp-col" style="left:24px;width:164px">' + srcs.map((x, i) => '<div class="cp-it' + (i === 3 ? ' sel' : '') + '"><span class="grow">' + x + '</span>' + (i === 3 ? '<span class="bars"><i></i><i></i><i></i></span>' : '') + '</div>').join('') + '</div>' +
+    '<div class="abs cp-col" style="left:192px;width:136px"><div class="cp-it sel"><span class="grow">央视</span></div><div class="cp-it"><span class="grow">体育</span></div></div>' +
+    '<div class="abs cp-col" style="left:332px;width:320px">' + chs.map((c, i) => '<div class="cp-ch' + (i === 1 ? ' playing' : '') + '"><span class="num">' + c[0] + '</span><span class="tx"><span class="a">' + c[1] + '</span><span class="b">' + c[2] + '</span></span></div>').join('') + '</div>' +
+    '<div class="abs" style="right:0;top:0;bottom:0;width:330px;padding:28px 18px;background:var(--m-card);border-radius:20px 0 0 20px;color:var(--m-fg);box-shadow:-12px 0 40px rgba(0,0,0,.25)">' +
+      '<div style="font-size:20px;line-height:28px;font-weight:600;margin:0 4px 14px">线路</div>' +
+      lines.map((l, i) => '<div class="cp-ch' + (i === 1 ? ' focus' : '') + (l[3] ? ' dis' : '') + '" style="border-radius:28px"><span class="tx"><span class="a">' + l[0] + '</span><span class="b">' + l[1] + '</span></span><span class="b" style="font-size:13px;opacity:.8">' + l[2] + '</span></div>').join('') +
+    '</div>';
 }
 function buildBuffering() {
   return pic() + clock() + '<div class="abs scrim-all" style="background:rgba(0,0,0,.18)"></div><div class="abs loading"><i></i></div>';
@@ -1278,6 +1299,7 @@ $$('[data-static]').forEach((st) => {
   const kind = st.dataset.static;
   if (kind === 'audioFail') mount(st, 'tv', buildSaved({ fusionName: 'CCTV-5 体育', orig: true, snack: { text: '声音源播放失败，已改用画面源的原声' } }));
   else if (kind === 'buffering') mount(st, 'tv', buildBuffering());
+  else if (kind === 'aggPick') mount(st, 'tv', buildAggPick());
   else if (kind === 'stale') mount(st, 'tv', buildGroup({ g: FUSION_G, col: 2, row: 1, fusions: defaultFusions(), playing: 'fusion', fusionName: 'CCTV-5 体育', stale: true }));
 });
 
