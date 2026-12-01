@@ -524,37 +524,43 @@ class MainContentState(
         registerPlayerListeners()
     }
 
+    // 收藏列表里是 index = -1 的频道副本，当前频道按台名判断是否收藏（收藏按台名唯一）：
+    // 正在播收藏的频道就默认在收藏里换台，不依赖上次是否在面板里点过收藏分组。
     private fun getPrevFavoriteChannel(): Channel? {
-        if (!Configs.iptvChannelFavoriteListVisible) return null
+        if (!Configs.iptvChannelFavoriteEnable) return null
 
         val channelGroupList = channelGroupListProvider()
         val favoriteChannelList = favoriteChannelListProvider()
 
-        if (_currentChannel !in favoriteChannelList) return null
+        val currentIdx = favoriteChannelList.indexOfFirst { it.name == _currentChannel.name }
+        if (currentIdx < 0) return null
 
-        val currentIdx = favoriteChannelList.indexOf(_currentChannel)
-
-        return favoriteChannelList.getOrElse(currentIdx - 1) {
+        val target = favoriteChannelList.getOrElse(currentIdx - 1) {
             if (Configs.iptvChannelChangeListLoop) favoriteChannelList.lastOrNull()
             else channelGroupList.channelLastOrNull()
-        }
+        } ?: return null
+        return resolveCatalogChannel(target)
     }
 
     private fun getNextFavoriteChannel(): Channel? {
-        if (!Configs.iptvChannelFavoriteListVisible) return null
+        if (!Configs.iptvChannelFavoriteEnable) return null
 
         val channelGroupList = channelGroupListProvider()
         val favoriteChannelList = favoriteChannelListProvider()
 
-        if (_currentChannel !in favoriteChannelList) return null
+        val currentIdx = favoriteChannelList.indexOfFirst { it.name == _currentChannel.name }
+        if (currentIdx < 0) return null
 
-        val currentIdx = favoriteChannelList.indexOf(_currentChannel)
-
-        return favoriteChannelList.getOrElse(currentIdx + 1) {
+        val target = favoriteChannelList.getOrElse(currentIdx + 1) {
             if (Configs.iptvChannelChangeListLoop) favoriteChannelList.firstOrNull()
             else channelGroupList.channelFirstOrNull()
-        }
+        } ?: return null
+        return resolveCatalogChannel(target)
     }
+
+    /** 收藏里的频道是 index = -1 的副本，换台目标优先换成当前目录里的同名频道（频道号/节目单以目录为准） */
+    private fun resolveCatalogChannel(channel: Channel): Channel =
+        channelGroupListProvider().channelList.firstOrNull { it.name == channel.name } ?: channel
 
     private fun getPrevHistoryChannel(): Channel? {
         if (!Configs.iptvChannelHistoryListVisible) return null
@@ -589,7 +595,8 @@ class MainContentState(
     }
 
     private fun getPrevChannel(): Channel {
-        return getPrevHistoryChannel() ?: getPrevFavoriteChannel() ?: run {
+        // 正在播收藏的频道优先在收藏里换台，其次才是最近观看 / 分组
+        return getPrevFavoriteChannel() ?: getPrevHistoryChannel() ?: run {
             val channelGroupList = channelGroupListProvider()
             
             if (Configs.iptvChannelChangeCrossGroup) {
@@ -631,7 +638,8 @@ class MainContentState(
     }
 
     private fun getNextChannel(): Channel {
-        return getNextHistoryChannel() ?: getNextFavoriteChannel() ?: run {
+        // 正在播收藏的频道优先在收藏里换台，其次才是最近观看 / 分组
+        return getNextFavoriteChannel() ?: getNextHistoryChannel() ?: run {
             val channelGroupList = channelGroupListProvider()
             
             if (Configs.iptvChannelChangeCrossGroup) {

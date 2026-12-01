@@ -1468,7 +1468,6 @@ fun MainContent(
                 videoPlayerMetadataProvider = { videoPlayerState.metadata },
                 videoPlayerRealtimeBitrateProvider = { videoPlayerState.realtimeBitrate },
                 channelFavoriteEnabledProvider = { Configs.iptvChannelFavoriteEnable },
-                channelFavoriteListVisibleProvider = { Configs.iptvChannelFavoriteListVisible },
                 onChannelFavoriteListVisibleChange = {
                     Configs.iptvChannelFavoriteListVisible = it
                 },

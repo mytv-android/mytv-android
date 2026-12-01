@@ -216,11 +216,16 @@ fun ClassicChannelScreen(
             fallbackGroup = channelGroupList.getOrNull(max(0, initCurrentGroupIdx)),
         )
     }
-    val favoriteListEmpty = favoriteChannelListProvider().isEmpty()
+    val favoriteList = favoriteChannelListProvider()
+    val favoriteListEmpty = favoriteList.isEmpty()
+    // 正在播收藏的频道：面板默认落在收藏分组，与上下键在收藏里换台的范围保持一致
+    val currentIsFavorite = favoriteEnabled && favoriteList.any { it.name == currentChannel.name }
     val historyListEmpty = historyChannelListProvider().isEmpty()
     var focusedChannelGroup by remember {
         mutableStateOf(
-            if (channelHistoryListVisible && !historyListEmpty)
+            if (currentIsFavorite)
+                ClassicPanelScreenFavoriteChannelGroup
+            else if (channelHistoryListVisible && !historyListEmpty)
                 ClassicPanelScreenHistoryChannelGroup
             else if (channelFavoriteListVisible && !favoriteListEmpty)
                 ClassicPanelScreenFavoriteChannelGroup
@@ -229,7 +234,7 @@ fun ClassicChannelScreen(
         )
     }
     var focusedChannel by remember { mutableStateOf(
-        if (initCurrentGroupIdx >= 0)
+        if (currentIsFavorite || initCurrentGroupIdx >= 0)
             currentChannel
         else
             focusedChannelGroup.channelList.firstOrNull() ?: Channel()

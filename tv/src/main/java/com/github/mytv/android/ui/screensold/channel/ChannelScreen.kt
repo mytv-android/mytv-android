@@ -83,7 +83,7 @@ private const val ChannelScreenEnterStaggerMillis = 40L
  * 上面是正在播放区（换台信息条同款，不带简介），下面左列收藏 / 最近、右侧频道货架（一组一行，延伸到屏幕右缘）。
  * 右上角只留日期时间。点任意空白处关闭。
  *
- * 换台循环跟着换台来源走：从收藏磁贴换台 → 之后上下键在收藏里循环；从最近磁贴 → 在最近里循环；从货架 → 全部频道。
+ * 换台循环：正在播收藏的频道 → 上下键在收藏里循环；其它频道跟着换台来源走——从最近磁贴 → 在最近里循环；从货架 → 全部频道。
  */
 @Composable
 fun ChannelScreen(
@@ -103,7 +103,6 @@ fun ChannelScreen(
     videoPlayerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     videoPlayerRealtimeBitrateProvider: () -> Int? = { null },
     channelFavoriteEnabledProvider: () -> Boolean = { false },
-    channelFavoriteListVisibleProvider: () -> Boolean = { false },
     onChannelFavoriteListVisibleChange: (Boolean) -> Unit = {},
     channelHistoryEnabledProvider: () -> Boolean = { false },
     channelHistoryListVisibleProvider: () -> Boolean = { false },
@@ -138,7 +137,6 @@ fun ChannelScreen(
                 videoPlayerMetadataProvider = videoPlayerMetadataProvider,
                 videoPlayerRealtimeBitrateProvider = videoPlayerRealtimeBitrateProvider,
                 channelFavoriteEnabledProvider = channelFavoriteEnabledProvider,
-                channelFavoriteListVisibleProvider = channelFavoriteListVisibleProvider,
                 onChannelFavoriteListVisibleChange = onChannelFavoriteListVisibleChange,
                 channelHistoryEnabledProvider = channelHistoryEnabledProvider,
                 channelHistoryListVisibleProvider = channelHistoryListVisibleProvider,
@@ -215,7 +213,6 @@ private fun ChannelScreenBottom(
     videoPlayerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     videoPlayerRealtimeBitrateProvider: () -> Int? = { null },
     channelFavoriteEnabledProvider: () -> Boolean = { false },
-    channelFavoriteListVisibleProvider: () -> Boolean = { false },
     onChannelFavoriteListVisibleChange: (Boolean) -> Unit = {},
     channelHistoryEnabledProvider: () -> Boolean = { false },
     channelHistoryListVisibleProvider: () -> Boolean = { false },
@@ -231,12 +228,12 @@ private fun ChannelScreenBottom(
         val favoriteList = favoriteChannelListProvider()
         val historyList = historyChannelListProvider()
         val currentName = currentChannelProvider().name
-        val favoriteVisible = channelFavoriteListVisibleProvider()
         val historyVisible = channelHistoryListVisibleProvider()
 
-        // 上次从收藏 / 最近换的台、且正在播放的还在那个列表里：焦点落回那块磁贴；否则落货架
+        // 正在播收藏的频道：焦点默认落在收藏；否则上次从收藏 / 最近换的台、且正在播放的
+        // 还在那个列表里时落回那块磁贴；都没有就落货架
         val focusTab = when {
-            favoriteEnabled && favoriteVisible && favoriteList.any { it.name == currentName } -> ChannelSideTab.Favorite
+            favoriteEnabled && favoriteList.any { it.name == currentName } -> ChannelSideTab.Favorite
             historyEnabled && historyVisible && historyList.any { it.name == currentName } -> ChannelSideTab.History
             else -> null
         }
@@ -429,7 +426,6 @@ private fun ChannelScreenBottomSideListPreview() {
                 epgListProvider = { EpgList.example(ChannelGroupList.EXAMPLE.channelList) },
                 showEpgProgrammeProgressProvider = { true },
                 channelFavoriteEnabledProvider = { true },
-                channelFavoriteListVisibleProvider = { true },
                 channelHistoryEnabledProvider = { true },
             )
         }
