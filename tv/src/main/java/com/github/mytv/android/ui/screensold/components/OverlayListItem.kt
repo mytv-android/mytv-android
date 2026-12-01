@@ -113,13 +113,29 @@ fun OverlayListItem(
     trailingText: String? = null,
     trailingColor: Color = Color.Unspecified,
     trailingContent: (@Composable () -> Unit)? = null,
+    disabled: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val colors = overlayItemColors(isFocused)
     val shape = LocalDynamicCinemaTokens.current.shapes.pill
     val typography = MaterialTheme.typography
-    val headlineColor = if (selected) colors.accent else colors.content
+    val headlineColor = (if (selected) colors.accent else colors.content).let { color ->
+        if (disabled) color.copy(alpha = 0.38f) else color
+    }
+    val variantColor = colors.variant.let { color ->
+        if (disabled) color.copy(alpha = 0.38f) else color
+    }
+    val supportingTextColor = if (disabled) {
+        colors.content.copy(alpha = 0.38f)
+    } else {
+        supportingColor.takeOrElse { colors.variant }
+    }
+    val trailingTextColor = if (disabled) {
+        colors.content.copy(alpha = 0.38f)
+    } else {
+        trailingColor.takeOrElse { colors.variant }
+    }
 
     CompositionLocalProvider(LocalContentColor provides colors.content) {
         Row(
@@ -162,7 +178,7 @@ fun OverlayListItem(
                         Text(
                             text = headlineMeta,
                             style = typography.labelMedium,
-                            color = colors.variant,
+                            color = variantColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -172,7 +188,7 @@ fun OverlayListItem(
                     Text(
                         text = supporting,
                         style = typography.bodyMedium,
-                        color = supportingColor.takeOrElse { colors.variant },
+                        color = supportingTextColor,
                         maxLines = supportingMaxLines,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -181,7 +197,7 @@ fun OverlayListItem(
                     Text(
                         text = extraSupporting,
                         style = typography.bodyMedium,
-                        color = colors.variant,
+                        color = variantColor,
                     )
                 }
             }
@@ -190,7 +206,7 @@ fun OverlayListItem(
                 Text(
                     text = trailingText,
                     style = typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                    color = trailingColor.takeOrElse { colors.variant },
+                    color = trailingTextColor,
                     maxLines = 1,
                 )
             }

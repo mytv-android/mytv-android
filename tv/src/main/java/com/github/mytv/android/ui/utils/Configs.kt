@@ -182,6 +182,9 @@ object Configs {
         /** 订阅源线路可播放地址列表 */
         IPTV_CHANNEL_LINE_PLAYABLE_URL_LIST,
 
+        /** 全局禁用的订阅源线路 URL */
+        IPTV_CHANNEL_LINE_DISABLED_URL_LIST,
+
         /** 是否启用数字选台 */
 
         /** 换台列表首尾循环 **/
@@ -976,6 +979,9 @@ object Configs {
     /** 订阅源线路可播放地址列表 */
     // IPTV_CHANNEL_LINE_PLAYABLE_URL_LIST,
     var iptvChannelLinePlayableUrlList by SpState.stringSet(KEY.IPTV_CHANNEL_LINE_PLAYABLE_URL_LIST.name, emptySet())
+
+    /** 全局禁用的订阅源线路 URL */
+    var iptvChannelLineDisabledUrlList by SpState.stringSet(KEY.IPTV_CHANNEL_LINE_DISABLED_URL_LIST.name, emptySet())
 
     /** 换台列表首尾循环 **/
     var iptvChannelChangeListLoop by SpState.boolean(KEY.IPTV_CHANNEL_CHANGE_LIST_LOOP.name, true)

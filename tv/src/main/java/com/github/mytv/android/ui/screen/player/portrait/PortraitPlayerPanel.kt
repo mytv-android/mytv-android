@@ -291,11 +291,7 @@ fun PortraitNowPlayingCard(
             },
             onToggleFavorite = { onChannelFavoriteToggle(mainContentState.currentChannel) },
             onNextLine = {
-                val channel = mainContentState.currentChannel
-                val size = channel.lineList.size
-                if (size > 1) {
-                    mainContentState.changeCurrentChannel(channel, (mainContentState.currentChannelLineIdx + 1) % size)
-                }
+                mainContentState.changeCurrentChannelLineToNext()
             },
             onShowLines = { mainContentState.isChannelLineScreenVisible = true },
         )

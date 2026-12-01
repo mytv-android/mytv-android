@@ -319,21 +319,28 @@ fun ChannelsChannelItemPreview(
     // 订阅源级开关：当前源勾选「关闭预览图」时禁用预览抓帧，优先生效
     val showChannelPreview =
         isShowPreviewProvider() && Configs.uiShowChannelPreview && !Configs.iptvSourceCurrent.disableChannelPreview
+    val disabledUrlList = Configs.iptvChannelLineDisabledUrlList
     val isScrollingProvider = LocalListScrolling.current
 
     var preview by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(channel, showChannelPreview) {
+    LaunchedEffect(channel, showChannelPreview, disabledUrlList) {
         preview = null
 
         if (showChannelPreview) {
             awaitImageLoadGate(isScrollingProvider)
             val line = channel.lineList.firstOrNull { line ->
-                Configs.iptvChannelLinePlayableUrlList.contains(line.url) && line.hybridType == ChannelLine.HybridType.None
+                line.url !in disabledUrlList &&
+                    Configs.iptvChannelLinePlayableUrlList.contains(line.url) &&
+                    line.hybridType == ChannelLine.HybridType.None
             } ?: channel.lineList.firstOrNull { line ->
-                Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())  && line.hybridType == ChannelLine.HybridType.None
-            } ?: channel.lineList.first()
-            // 卡片实际显示宽度只有几百像素；按 1280 宽解码，避免整张 1080p/4K 帧常驻。
-            preview = M3u8AnalysisUtil.getFirstFrame(line, maxWidth = 1280)
+                line.url !in disabledUrlList &&
+                    Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost()) &&
+                    line.hybridType == ChannelLine.HybridType.None
+            } ?: channel.lineList.firstOrNull { it.url !in disabledUrlList }
+            if (line != null) {
+                // 卡片实际显示宽度只有几百像素；按 1280 宽解码，避免整张 1080p/4K 帧常驻。
+                preview = M3u8AnalysisUtil.getFirstFrame(line, maxWidth = 1280)
+            }
         }
     }
 

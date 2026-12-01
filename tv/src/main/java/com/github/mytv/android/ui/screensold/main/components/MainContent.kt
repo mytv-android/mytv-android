@@ -176,16 +176,22 @@ fun MainContent(
     val isLoading = isLoadingProvider()
     val coroutineScope = rememberCoroutineScope()
     val log = remember { Logger.create("MainContent")}
-    val initialHybridType = remember(
-        settingsViewModel.iptvChannelLastPlay,
-        settingsViewModel.iptvChannelLastPlayLineIdx,
-    ) {
-        settingsViewModel.iptvChannelLastPlay
-            .lineList
-            .getOrNull(settingsViewModel.iptvChannelLastPlayLineIdx)
-            ?.hybridType
-            ?: settingsViewModel.iptvChannelLastPlay.lineList.firstOrNull()?.hybridType
-            ?: ChannelLine.HybridType.None
+    val lastChannel = settingsViewModel.iptvChannelLastPlay
+    val hasLastChannel = lastChannel != Channel.EMPTY && lastChannel != Channel.EXAMPLE
+    val initialChannel = if (hasLastChannel) {
+        lastChannel
+    } else {
+        filteredChannelGroupListProvider().channelFirstOrNull() ?: Channel.EXAMPLE
+    }
+    val initialLineIdx = resolveInitialLineIdx(
+        lineList = initialChannel.lineList,
+        preferredIdx = settingsViewModel.iptvChannelLastPlayLineIdx.takeIf { hasLastChannel },
+        playableUrlList = settingsViewModel.iptvChannelLinePlayableUrlList,
+        playableHostList = settingsViewModel.iptvChannelLinePlayableHostList,
+        disabledUrlList = settingsViewModel.iptvChannelLineDisabledUrlList,
+    )
+    val initialHybridType = remember(initialChannel, initialLineIdx) {
+        initialChannel.lineList.getOrNull(initialLineIdx)?.hybridType ?: ChannelLine.HybridType.None
     }
     var playerHybridType by remember { mutableStateOf(initialHybridType) }
     val currentVideoPlayerCore = Configs.videoPlayerCore
@@ -396,8 +402,14 @@ fun MainContent(
         if (mainContentState.isExternalPlayback) return@LaunchedEffect
         if (initCurrentChannel != null) {
             val lineList = initCurrentChannel.lineList
-            val targetLineIdx = if (lineList.isNotEmpty()) (lastLineIdx + lineList.size) % lineList.size else 0
-            val targetLine = lineList.getOrNull(targetLineIdx) ?: lineList.firstOrNull()
+            val targetLineIdx = resolveInitialLineIdx(
+                lineList = lineList,
+                preferredIdx = lastLineIdx,
+                playableUrlList = settingsViewModel.iptvChannelLinePlayableUrlList,
+                playableHostList = settingsViewModel.iptvChannelLinePlayableHostList,
+                disabledUrlList = settingsViewModel.iptvChannelLineDisabledUrlList,
+            )
+            val targetLine = lineList.getOrNull(targetLineIdx)
             val currentLine = mainContentState.currentChannelLine
             val isSamePlaybackTarget =
                 initCurrentChannel.name == mainContentState.currentChannel.name &&
@@ -407,7 +419,11 @@ fun MainContent(
 
             if (!isSamePlaybackTarget || pendingPlayback != null) {
                 log.i("加载就绪，切换至对应频道: ${initCurrentChannel.name}${if (pendingPlayback != null) "（回看 ${pendingPlayback.title}）" else ""}")
-                mainContentState.changeCurrentChannel(initCurrentChannel, lastLineIdx, pendingPlayback)
+                mainContentState.changeCurrentChannel(
+                    initCurrentChannel,
+                    targetLineIdx.takeIf { it >= 0 },
+                    pendingPlayback,
+                )
             }
         } else {
             val firstChannel = channelGroupList.channelFirstOrNull()
@@ -1011,6 +1027,14 @@ fun MainContent(
                         mainContentState.currentChannel,
                         mainContentState.currentChannel.lineList.indexOf(it),
                     )
+                },
+                onLineLongPressed = { line ->
+                    val disabledUrls = settingsViewModel.iptvChannelLineDisabledUrlList
+                    settingsViewModel.iptvChannelLineDisabledUrlList = if (line.url in disabledUrls) {
+                        disabledUrls - line.url
+                    } else {
+                        disabledUrls + line.url
+                    }
                 },
                 hazeState = hazeState,
                 onClose = { mainContentState.isChannelLineScreenVisible = false },
@@ -1780,20 +1804,10 @@ private fun getKeyDownEvent(
             mainContentState.changeCurrentChannelToPrev()
         }
         KeyDownAction.ChangeCurrentChannelLineIdxToPrev -> {
-            if (mainContentState.currentChannel.lineList.size > 1) {
-                mainContentState.changeCurrentChannel(
-                    mainContentState.currentChannel,
-                    mainContentState.currentChannelLineIdx - 1,
-                )
-            }
+            mainContentState.changeCurrentChannelLineToPrev()
         }
         KeyDownAction.ChangeCurrentChannelLineIdxToNext -> {
-            if (mainContentState.currentChannel.lineList.size > 1) {
-                mainContentState.changeCurrentChannel(
-                    mainContentState.currentChannel,
-                    mainContentState.currentChannelLineIdx + 1,
-                )
-            }
+            mainContentState.changeCurrentChannelLineToNext()
         }
         KeyDownAction.ToIptvSourceScreen -> { mainContentState.isIptvSourceScreenVisible = true }
         KeyDownAction.ToChannelScreen -> { if (!isLoading) mainContentState.isChannelScreenVisible = true }

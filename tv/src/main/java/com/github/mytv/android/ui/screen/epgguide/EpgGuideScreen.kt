@@ -66,6 +66,7 @@ import com.github.mytv.android.ui.material.ProgressBar
 import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.screen.components.ProgrammeImage
 import com.github.mytv.android.ui.screensold.update.UpdateRemindScreen
+import com.github.mytv.android.ui.screensold.main.components.resolveAvailableLineIdx
 import com.github.mytv.android.ui.screen.epgguide.components.EpgGuideCombinedGrid
 import com.github.mytv.android.ui.screen.epgguide.components.EpgGuideProgramDetail
 import com.github.mytv.android.ui.screen.settings.settingsVM
@@ -77,7 +78,6 @@ import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.focusOnLaunched
 import com.github.mytv.android.ui.utils.TrackScreen
 import com.github.mytv.android.ui.utils.isPortraitLayout
-import com.github.mytv.core.util.utils.urlHost
 import com.github.mytv.core.designsystem.Icon.Filled
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -412,13 +412,20 @@ private fun HeroSection(
 
     // 焦点在同一频道停留 600ms 才切预览，快速翻动时不反复起播
     var previewChannel by remember { mutableStateOf<Channel?>(null) }
-    val previewLine = remember(previewChannel) {
-        previewChannel?.lineList?.firstOrNull { line ->
-            Configs.iptvChannelLinePlayableUrlList.contains(line.url)
-        } ?: previewChannel?.lineList?.firstOrNull { line ->
-            Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())
-        } ?: previewChannel?.lineList?.firstOrNull()
+    val disabledUrlList = Configs.iptvChannelLineDisabledUrlList
+    val previewLine = remember(previewChannel, disabledUrlList) {
+        val lineList = previewChannel?.lineList.orEmpty()
+        val lineIdx = resolveAvailableLineIdx(
+            lineList = lineList,
+            playableUrlList = Configs.iptvChannelLinePlayableUrlList,
+            playableHostList = Configs.iptvChannelLinePlayableHostList,
+            disabledUrlList = disabledUrlList,
+        )
+        lineList.getOrNull(lineIdx)
     }
+    val allPreviewLinesDisabled = previewChannel?.lineList?.let { lines ->
+        lines.isNotEmpty() && lines.all { it.url in disabledUrlList }
+    } == true
     val isWebViewLine = remember(previewLine) {
         previewLine?.hybridType == ChannelLine.HybridType.WebView
     }
@@ -436,6 +443,8 @@ private fun HeroSection(
     LaunchedEffect(previewLine) {
         if (previewLine != null) {
             player.prepare(previewLine)
+        } else {
+            player.stop()
         }
     }
 
@@ -500,7 +509,11 @@ private fun HeroSection(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = stringResource(R.string.ui_epg_guide_select_program),
+                            text = if (allPreviewLinesDisabled) {
+                                stringResource(R.string.ui_channel_all_lines_disabled)
+                            } else {
+                                stringResource(R.string.ui_epg_guide_select_program)
+                            },
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

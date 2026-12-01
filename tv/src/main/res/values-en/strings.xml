@@ -150,6 +150,8 @@
     <string name="ui_channel_view_source">Source</string>
     <string name="ui_channel_view_epg">EPG</string>
     <string name="ui_channel_view_route">Line</string>
+    <string name="ui_channel_line_disabled">Disabled</string>
+    <string name="ui_channel_all_lines_disabled">All lines for the current channel are disabled</string>
     <string name="ui_channel_view_playback_control">Playback Control</string>
     <string name="ui_channel_view_player1">Player:</string>
     <string name="ui_channel_view_video_track">Video Track</string>

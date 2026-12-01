@@ -36,12 +36,14 @@ fun ChannelLineItem(
     lineIdxProvider: () -> Int = { 0 },
     isSelectedProvider: () -> Boolean = { false },
     onSelected: () -> Unit = {},
+    onLongSelected: () -> Unit = {},
 ) {
     val line = lineProvider()
     val lineIdx = lineIdxProvider()
     val isSelected = isSelectedProvider()
+    val isDisabled = line.url in settingsVM.iptvChannelLineDisabledUrlList
 
-    val lineDelay = rememberLineDelay(line)
+    val lineDelay = rememberLineDelay(line, disabled = isDisabled)
 
     // 类型写成标题后的次要色文字，不用小标签
     val typeList = buildList {
@@ -57,6 +59,7 @@ fun ChannelLineItem(
 
     // 延迟写成文字，超时用 error
     val delayText = when {
+        isDisabled -> stringResource(R.string.ui_channel_line_disabled)
         line.hybridType == ChannelLine.HybridType.WebView -> null
         lineDelay > 0L -> "$lineDelay ms"
         lineDelay < 0L -> stringResource(R.string.ui_channel_info_timeout)
@@ -66,8 +69,9 @@ fun ChannelLineItem(
     OverlayListItem(
         modifier = modifier
             .ifElse(isSelected, Modifier.focusOnLaunchedSaveable())
-            .handleKeyEvents(onSelect = onSelected),
+            .handleKeyEvents(onSelect = onSelected, onLongSelect = onLongSelected),
         selected = isSelected,
+        disabled = isDisabled,
         headline = line.name ?: "${stringResource(R.string.ui_channel_view_route)}${lineIdx + 1}",
         headlineMeta = typeList.takeIf { it.isNotEmpty() }?.joinToString(" · "),
         supporting = line.url,
@@ -78,13 +82,13 @@ fun ChannelLineItem(
 }
 
 @Composable
-private fun rememberLineDelay(line: ChannelLine): Long {
+private fun rememberLineDelay(line: ChannelLine, disabled: Boolean): Long {
     // 订阅源级开关：当前源勾选「关闭延迟检测」时不发起测延迟请求，直接不显示延迟标签
-    val enabled = !settingsVM.iptvSourceCurrent.disableDelayDetection
+    val enabled = !disabled && !settingsVM.iptvSourceCurrent.disableDelayDetection
     var elapsedTime by remember(line, enabled) { mutableLongStateOf(0) }
 
     if (enabled) {
-        LaunchedEffect(line) {
+        LaunchedEffect(line, enabled) {
             elapsedTime = try {
                 line.url.probeLatency { builder ->
                     builder.apply {

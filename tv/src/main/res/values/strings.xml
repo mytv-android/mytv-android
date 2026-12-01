@@ -150,6 +150,8 @@
     <string name="ui_channel_view_source">订阅源</string>
     <string name="ui_channel_view_epg">节目单</string>
     <string name="ui_channel_view_route">线路</string>
+    <string name="ui_channel_line_disabled">已禁用</string>
+    <string name="ui_channel_all_lines_disabled">当前频道线路均已禁用</string>
     <string name="ui_channel_view_playback_control">播放控制</string>
     <string name="ui_channel_view_player1">播放器：</string>
     <string name="ui_channel_view_video_track">视轨</string>

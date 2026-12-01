@@ -38,9 +38,11 @@ import com.github.mytv.core.data.entities.epg.EpgProgrammeReserve
 import com.github.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import com.github.mytv.core.data.utils.ChannelUtil
 import com.github.mytv.core.data.utils.Constants
+import com.github.mytv.core.data.utils.Globals
 import com.github.mytv.core.util.utils.urlHost
 import com.github.mytv.android.ui.material.ConfirmDialog
 import com.github.mytv.android.ui.material.SimplePopup
+import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.Visibility
 import com.github.mytv.android.ui.material.rememberDebounceState
 import com.github.mytv.android.ui.screen.channels.ChannelsScreen
@@ -49,6 +51,7 @@ import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.screensold.channel.ChannelTempScreen
 import com.github.mytv.android.ui.screensold.channelline.ChannelLineScreen
 import com.github.mytv.android.ui.screensold.epg.EpgScreen
+import com.github.mytv.android.ui.screensold.main.components.resolveAvailableLineIdx
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerScreen
 import com.github.mytv.android.ui.screensold.videoplayer.rememberVideoPlayerState
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
@@ -94,25 +97,24 @@ fun MultiViewItem(
 
     var currentLineIdx by remember(channel) {
         mutableStateOf(
-            channel.lineList.indexOfFirst { line ->
-                Configs.iptvChannelLinePlayableUrlList.contains(line.url)
-            }.let { idx ->
-                if (idx < 0) channel.lineList.indexOfFirst { line ->
-                    Configs.iptvChannelLinePlayableHostList.contains(line.url.urlHost())
-                } else idx
-            }.coerceAtLeast(0)
+            resolveAvailableLineIdx(
+                lineList = channel.lineList,
+                playableUrlList = Configs.iptvChannelLinePlayableUrlList,
+                playableHostList = Configs.iptvChannelLinePlayableHostList,
+                disabledUrlList = Configs.iptvChannelLineDisabledUrlList,
+            )
         )
     }
     var currentPlaybackEpgProgramme by remember { mutableStateOf<EpgProgramme?>(null) }
 
     val line = remember(channel, currentLineIdx) {
-        channel.lineList.getOrElse(currentLineIdx) { channel.lineList.first() }
+        channel.lineList.getOrNull(currentLineIdx)
     }
     val isWebViewLine = remember(line) {
-        line.hybridType == ChannelLine.HybridType.WebView
+        line?.hybridType == ChannelLine.HybridType.WebView
     }
 
-    val supportPlayback = remember(line) { line.supportPlayback }
+    val supportPlayback = remember(line) { line?.supportPlayback == true }
 
     var actionsVisible by remember { mutableStateOf(false) }
     var moveVisible by remember { mutableStateOf(false) }
@@ -134,10 +136,20 @@ fun MultiViewItem(
     }
     // 回调随频道/线路更新，但同一个播放器只订阅一次。
     val onError by rememberUpdatedState<() -> Unit> {
-        if (currentPlaybackEpgProgramme == null && channel.lineList.size > 1) {
-            Configs.iptvChannelLinePlayableUrlList -= line.url
-            Configs.iptvChannelLinePlayableHostList -= line.url.urlHost()
-            currentLineIdx = (currentLineIdx + 1) % channel.lineList.size
+        val currentLine = line ?: return@rememberUpdatedState
+        if (currentPlaybackEpgProgramme == null) {
+            Configs.iptvChannelLinePlayableUrlList -= currentLine.url
+            Configs.iptvChannelLinePlayableHostList -= currentLine.url.urlHost()
+            val disabledUrls = Configs.iptvChannelLineDisabledUrlList
+            val nextLineIdx = (currentLineIdx + 1 until channel.lineList.size)
+                .firstOrNull { channel.lineList[it].url !in disabledUrls }
+                ?: (0 until currentLineIdx)
+                    .firstOrNull { channel.lineList[it].url !in disabledUrls }
+            if (nextLineIdx != null) {
+                currentLineIdx = nextLineIdx
+            } else if (channel.lineList.all { it.url in disabledUrls }) {
+                Snackbar.show(Globals.context.getString(R.string.ui_channel_all_lines_disabled))
+            }
         }
     }
     DisposableEffect(player) {
@@ -163,8 +175,16 @@ fun MultiViewItem(
         currentPlaybackEpgProgramme = null
         channelInfoVisible = true
         channelInfoHide.send()
-        line.proceedUrl = null
-        player.prepare(line)
+        val targetLine = line
+        if (targetLine == null) {
+            player.stop()
+            if (channel.lineList.isNotEmpty()) {
+                Snackbar.show(Globals.context.getString(R.string.ui_channel_all_lines_disabled))
+            }
+        } else {
+            targetLine.proceedUrl = null
+            player.prepare(targetLine)
+        }
         applyVolume()
     }
 
@@ -194,14 +214,16 @@ fun MultiViewItem(
         shape = dynamicCinema.shapes.item,
         focusedScale = dynamicCinema.focus.scale,
     ) {
-        VideoPlayerScreen(
-            state = player,
-            forceTextureView = false,
-            lineProvider = { line },
-            closeTempChannelScreen = { channelInfoVisible = false },
-            onSelect = { actionsVisible = true },
-            onLongSelect = { moveVisible = true },
-        )
+        if (line != null) {
+            VideoPlayerScreen(
+                state = player,
+                forceTextureView = false,
+                lineProvider = { line },
+                closeTempChannelScreen = { channelInfoVisible = false },
+                onSelect = { actionsVisible = true },
+                onLongSelect = { moveVisible = true },
+            )
+        }
 
         // 静音角标：半透明黑底小标签，图标 + 文字「静音」
         if (player.volume == 0f) {
@@ -229,7 +251,7 @@ fun MultiViewItem(
             }
         }
 
-        Visibility({ channelInfoVisible }) {
+        Visibility({ channelInfoVisible && line != null }) {
             ChannelTempScreen(
                 channelProvider = channelProvider,
                 channelLineIdxProvider = { currentLineIdx },
@@ -293,7 +315,7 @@ fun MultiViewItem(
                 actionsVisible = false
             },
             onVideoPlayerReload = {
-                player.prepare(line)
+                line?.let { player.prepare(it) }
                 actionsVisible = false
             },
             onSwitchLine = {
@@ -400,10 +422,18 @@ fun MultiViewItem(
     ) {
         ChannelLineScreen(
             channelProvider = { channel },
-            currentLineProvider = { line },
+            currentLineProvider = { line ?: ChannelLine() },
             onLineSelected = { selectedLine ->
                 channelLineScreenVisible = false
                 currentLineIdx = channel.lineList.indexOf(selectedLine).coerceAtLeast(0)
+            },
+            onLineLongPressed = { selectedLine ->
+                val disabledUrls = settings.iptvChannelLineDisabledUrlList
+                settings.iptvChannelLineDisabledUrlList = if (selectedLine.url in disabledUrls) {
+                    disabledUrls - selectedLine.url
+                } else {
+                    disabledUrls + selectedLine.url
+                }
             },
             onClose = { channelLineScreenVisible = false },
         )
@@ -427,9 +457,11 @@ fun MultiViewItem(
             onEpgProgrammePlayback = { programme ->
                 epgScreenVisible = false
                 currentPlaybackEpgProgramme = programme
-                val playbackLine = channel.lineList.getOrElse(currentLineIdx) { channel.lineList.first() }
-                playbackLine.proceedUrl = buildPlaybackUrl(playbackLine.url, playbackLine, programme)
-                player.prepare(playbackLine)
+                val playbackLine = line
+                if (playbackLine != null) {
+                    playbackLine.proceedUrl = buildPlaybackUrl(playbackLine.url, playbackLine, programme)
+                    player.prepare(playbackLine)
+                }
             },
             onEpgProgrammeReserve = { programme ->
                 val reserve = settings.epgChannelReserveList.firstOrNull { it.test(channel, programme) }
@@ -451,9 +483,8 @@ fun MultiViewItem(
             onEpgProgrammeLive = {
                 epgScreenVisible = false
                 currentPlaybackEpgProgramme = null
-                val liveLine = channel.lineList.getOrElse(currentLineIdx) { channel.lineList.first() }
-                liveLine.proceedUrl = null
-                player.prepare(liveLine)
+                line?.proceedUrl = null
+                line?.let { player.prepare(it) }
             },
             onClose = { epgScreenVisible = false },
         )

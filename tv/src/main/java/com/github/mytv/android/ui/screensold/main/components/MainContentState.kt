@@ -55,8 +55,40 @@ import java.net.URI
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-import kotlin.math.max
-import kotlin.math.min
+
+/** 自动选线：禁用线路永不参与，按可播放 URL、可播放 Host、首个可用线路顺序选择。 */
+internal fun resolveAvailableLineIdx(
+    lineList: List<ChannelLine>,
+    playableUrlList: Set<String>,
+    playableHostList: Set<String>,
+    disabledUrlList: Set<String>,
+): Int {
+    val urlIdx = lineList.indexOfFirst { line ->
+        line.url !in disabledUrlList && line.url in playableUrlList
+    }
+    if (urlIdx >= 0) return urlIdx
+
+    val hostIdx = lineList.indexOfFirst { line ->
+        line.url !in disabledUrlList && line.url.urlHost() in playableHostList
+    }
+    if (hostIdx >= 0) return hostIdx
+
+    return lineList.indexOfFirst { it.url !in disabledUrlList }
+}
+
+/** 启动/恢复播放时优先保留上次线路；该线路禁用或越界时才自动选可用线路。 */
+internal fun resolveInitialLineIdx(
+    lineList: List<ChannelLine>,
+    preferredIdx: Int?,
+    playableUrlList: Set<String>,
+    playableHostList: Set<String>,
+    disabledUrlList: Set<String>,
+): Int {
+    if (lineList.isEmpty()) return -1
+    val preferred = preferredIdx?.let { ((it % lineList.size) + lineList.size) % lineList.size }
+    if (preferred != null && lineList[preferred].url !in disabledUrlList) return preferred
+    return resolveAvailableLineIdx(lineList, playableUrlList, playableHostList, disabledUrlList)
+}
 
 @Stable
 class MainContentState(
@@ -384,8 +416,16 @@ class MainContentState(
             settingsViewModel.iptvChannelLinePlayableUrlList -= currentChannelLine.url
             settingsViewModel.iptvChannelLinePlayableHostList -= currentChannelLine.url.urlHost()
 
-            if (_currentChannelLineIdx < _currentChannel.lineList.size - 1) {
-                changeCurrentChannel(_currentChannel, _currentChannelLineIdx + 1)
+            val lineList = _currentChannel.lineList
+            val nextLineIdx = (_currentChannelLineIdx + 1 until lineList.size).firstOrNull { idx ->
+                lineList[idx].url !in settingsViewModel.iptvChannelLineDisabledUrlList
+            }
+            if (nextLineIdx != null) {
+                changeCurrentChannel(_currentChannel, nextLineIdx)
+            } else if (lineList.isNotEmpty() &&
+                lineList.all { it.url in settingsViewModel.iptvChannelLineDisabledUrlList }
+            ) {
+                Snackbar.show(Globals.context.getString(R.string.ui_channel_all_lines_disabled))
             }
         }
 
@@ -462,16 +502,23 @@ class MainContentState(
     }
 
     init {
-        val initialChannel = settingsViewModel.iptvChannelLastPlay.let{
-            if(it != Channel.EMPTY && it != Channel.EXAMPLE)
-                it
-            else
-                channelGroupListProvider().channelFirstOrNull() ?: Channel.EXAMPLE
+        val lastChannel = settingsViewModel.iptvChannelLastPlay
+        val hasLastChannel = lastChannel != Channel.EMPTY && lastChannel != Channel.EXAMPLE
+        val initialChannel = if (hasLastChannel) {
+            lastChannel
+        } else {
+            channelGroupListProvider().channelFirstOrNull() ?: Channel.EXAMPLE
         }
-        val initialLineIdx = settingsViewModel.iptvChannelLastPlayLineIdx
+        val initialLineIdx = resolveInitialLineIdx(
+            lineList = initialChannel.lineList,
+            preferredIdx = settingsViewModel.iptvChannelLastPlayLineIdx.takeIf { hasLastChannel },
+            playableUrlList = settingsViewModel.iptvChannelLinePlayableUrlList,
+            playableHostList = settingsViewModel.iptvChannelLinePlayableHostList,
+            disabledUrlList = settingsViewModel.iptvChannelLineDisabledUrlList,
+        )
 
         if (initialChannel != Channel.EMPTY && initialChannel != Channel.EXAMPLE && initialChannel.lineList.isNotEmpty()) {
-            changeCurrentChannel(initialChannel, initialLineIdx)
+            changeCurrentChannel(initialChannel, initialLineIdx.takeIf { it >= 0 })
         }
 
         registerPlayerListeners()
@@ -626,19 +673,15 @@ class MainContentState(
     }
 
     private fun getLineIdx(lineList: ChannelLineList, lineIdx: Int? = null): Int {
-        val idx = if (lineIdx == null) {
-            val idx = lineList.indexOfFirst { line ->
-                settingsViewModel.iptvChannelLinePlayableUrlList.contains(line.url)
-            }
+        if (lineList.isEmpty()) return -1
+        if (lineIdx != null) return ((lineIdx % lineList.size) + lineList.size) % lineList.size
 
-            if (idx < 0) {
-                lineList.indexOfFirst { line ->
-                    settingsViewModel.iptvChannelLinePlayableHostList.contains(line.url.urlHost())
-                }
-            } else idx
-        } else (lineIdx + lineList.size) % lineList.size
-
-        return max(0, min(idx, lineList.size - 1))
+        return resolveAvailableLineIdx(
+            lineList = lineList,
+            playableUrlList = settingsViewModel.iptvChannelLinePlayableUrlList,
+            playableHostList = settingsViewModel.iptvChannelLinePlayableHostList,
+            disabledUrlList = settingsViewModel.iptvChannelLineDisabledUrlList,
+        )
     }
 
     /**
@@ -655,7 +698,7 @@ class MainContentState(
             lineList = ChannelLineList(listOf(ChannelLine(url = url))),
             index = -1,
         )
-        changeCurrentChannel(channel)
+        changeCurrentChannel(channel, 0)
         _externalChannel = channel
         log.i("投屏推流接管播放: $name -> $url")
     }
@@ -666,11 +709,19 @@ class MainContentState(
         playbackEpgProgramme: EpgProgramme? = null,
         isReplacePlaybackEpgProgramme: Boolean = true,
     ) {
+        val realLineIdx = getLineIdx(channel.lineList, lineIdx)
+        if (realLineIdx !in channel.lineList.indices) {
+            if (channel.lineList.isNotEmpty() &&
+                channel.lineList.all { it.url in settingsViewModel.iptvChannelLineDisabledUrlList }
+            ) {
+                Snackbar.show(Globals.context.getString(R.string.ui_channel_all_lines_disabled))
+            }
+            return
+        }
         if (channel != _externalChannel) _externalChannel = null
         _isPlaybackEndedOptionScreenVisible = false
         _webViewVideoFallbackActive = false
         settingsViewModel.iptvChannelLastPlay = channel
-        val realLineIdx = getLineIdx(channel.lineList, lineIdx)
         // 换台/换线/更换回看节目视为新的播放目标，重置停滞自动重载计数
         if (channel != _currentChannel ||
             realLineIdx != _currentChannelLineIdx ||
@@ -859,6 +910,38 @@ class MainContentState(
         changeCurrentChannel(getNextChannel())
     }
 
+    fun changeCurrentChannelLineToPrev() {
+        changeCurrentChannelLine(-1)
+    }
+
+    fun changeCurrentChannelLineToNext() {
+        changeCurrentChannelLine(1)
+    }
+
+    private fun changeCurrentChannelLine(step: Int) {
+        val lineList = _currentChannel.lineList
+        if (lineList.isEmpty()) return
+        if (lineList.size == 1) {
+            if (lineList[0].url in settingsViewModel.iptvChannelLineDisabledUrlList) {
+                Snackbar.show(Globals.context.getString(R.string.ui_channel_all_lines_disabled))
+            }
+            return
+        }
+        var idx = _currentChannelLineIdx
+        repeat(lineList.size) {
+            idx = (idx + step + lineList.size) % lineList.size
+            if (idx != _currentChannelLineIdx &&
+                lineList[idx].url !in settingsViewModel.iptvChannelLineDisabledUrlList
+            ) {
+                changeCurrentChannel(_currentChannel, idx)
+                return
+            }
+        }
+        if (lineList.all { it.url in settingsViewModel.iptvChannelLineDisabledUrlList }) {
+            Snackbar.show(Globals.context.getString(R.string.ui_channel_all_lines_disabled))
+        }
+    }
+
     private fun getNextPlaybackEpgProgramme(): EpgProgramme? {
         val currentPlayback = _currentPlaybackEpgProgramme ?: return null
         val epg = epgListProvider().match(_currentChannel, Configs.epgSourceFollowIptv) ?: return null
@@ -912,6 +995,7 @@ class MainContentState(
         lineIdx: Int? = _currentChannelLineIdx,
     ): Boolean {
         val currentLineIdx = getLineIdx(channel.lineList, lineIdx)
+        if (currentLineIdx !in channel.lineList.indices) return false
         return channel.lineList[currentLineIdx].supportPlayback
     }
 

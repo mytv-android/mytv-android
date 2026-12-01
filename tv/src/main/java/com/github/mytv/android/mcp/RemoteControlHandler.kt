@@ -9,8 +9,10 @@ import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgList.Companion.match
 import com.github.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import com.github.mytv.core.data.utils.ChannelAlias
+import com.github.mytv.core.data.utils.Globals
 import com.github.mytv.core.data.utils.Logger
 import com.github.mytv.android.BuildConfig
+import com.github.mytv.android.R
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.SnackbarUIState
 import com.github.mytv.android.ui.screensold.main.components.MainContentState
@@ -237,8 +239,16 @@ class RemoteControlHandler(
 
         return when (val resolution = resolveChannel(raw, groupList)) {
             is ChannelResolver.Resolution.Found -> {
-                state.changeCurrentChannel(resolution.channel, command.line)
-                notify("已切换到 ${resolution.channel.name}")
+                val targetChannel = resolution.channel
+                if (command.line == null && targetChannel.lineList.isNotEmpty() &&
+                    targetChannel.lineList.all { it.url in Configs.iptvChannelLineDisabledUrlList }
+                ) {
+                    val message = Globals.context.getString(R.string.ui_channel_all_lines_disabled)
+                    Snackbar.show(message)
+                    return CommandResult(result = "unsupported", message = message)
+                }
+                state.changeCurrentChannel(targetChannel, command.line)
+                notify("已切换到 ${targetChannel.name}")
                 CommandResult(result = "playing", status = status())
             }
 
@@ -260,15 +270,36 @@ class RemoteControlHandler(
     private fun changeLine(command: RemoteCommand): CommandResult {
         val channel = state.currentChannel
         val lineCount = channel.lineList.size
-        if (lineCount <= 1) {
-            return CommandResult(result = "unsupported", message = "${channel.name} 只有一条线路")
+        if (lineCount == 0) {
+            return CommandResult(result = "unsupported", message = "${channel.name} 没有可用线路")
         }
 
+        val disabledUrls = Configs.iptvChannelLineDisabledUrlList
+        if (lineCount == 1 && command.index == null) {
+            val message = if (channel.lineList[0].url in disabledUrls) {
+                Globals.context.getString(R.string.ui_channel_all_lines_disabled)
+            } else {
+                "${channel.name} 只有一条线路"
+            }
+            return CommandResult(result = "unsupported", message = message)
+        }
         val targetIdx = when {
-            command.direction == "next" -> state.currentChannelLineIdx + 1
-            command.direction == "prev" -> state.currentChannelLineIdx - 1
+            command.direction == "next" -> (0 until lineCount)
+                .map { (state.currentChannelLineIdx + 1 + it) % lineCount }
+                .firstOrNull { channel.lineList[it].url !in disabledUrls }
+            command.direction == "prev" -> (0 until lineCount)
+                .map { (state.currentChannelLineIdx - 1 - it + lineCount) % lineCount }
+                .firstOrNull { channel.lineList[it].url !in disabledUrls }
             command.index != null -> command.index
             else -> return CommandResult(result = "bad_request", message = "请提供 index 或 direction")
+        }
+        if (targetIdx == null) {
+            val message = if (channel.lineList.all { it.url in disabledUrls }) {
+                Globals.context.getString(R.string.ui_channel_all_lines_disabled)
+            } else {
+                "没有更多可用线路"
+            }
+            return CommandResult(result = "unsupported", message = message)
         }
         if (targetIdx !in 0 until lineCount) {
             return CommandResult(result = "bad_request", message = "线路序号超出范围（0..${lineCount - 1}）")
@@ -369,7 +400,13 @@ class RemoteControlHandler(
             )
         }
 
-        if (channel.lineList.none { it.supportPlayback }) {
+        val disabledUrls = Configs.iptvChannelLineDisabledUrlList
+        if (channel.lineList.isNotEmpty() && channel.lineList.all { it.url in disabledUrls }) {
+            val message = Globals.context.getString(R.string.ui_channel_all_lines_disabled)
+            Snackbar.show(message)
+            return CommandResult(result = "unsupported", message = message)
+        }
+        if (channel.lineList.none { it.url !in disabledUrls && it.supportPlayback }) {
             return CommandResult(result = "unsupported", message = "${channel.name} 的线路不支持回看")
         }
 

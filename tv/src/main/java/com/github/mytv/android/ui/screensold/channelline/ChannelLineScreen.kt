@@ -28,6 +28,7 @@ fun ChannelLineScreen(
     channelProvider: () -> Channel = { Channel() },
     currentLineProvider: () -> ChannelLine = { ChannelLine() },
     onLineSelected: (ChannelLine) -> Unit = {},
+    onLineLongPressed: (ChannelLine) -> Unit = {},
     hazeState: HazeState? = null,
     onClose: () -> Unit = {},
 ) {
@@ -58,6 +59,7 @@ fun ChannelLineScreen(
             lineListProvider = { channelProvider().lineList },
             currentLineProvider = currentLineProvider,
             onSelected = onLineSelected,
+            onLineLongPressed = onLineLongPressed,
             onUserAction = { screenAutoCloseState.active() },
         )
     }

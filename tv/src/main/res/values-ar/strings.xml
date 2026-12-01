@@ -151,6 +151,8 @@
     <string name="ui_channel_view_source">مصدر الاشتراك</string>
     <string name="ui_channel_view_epg">دليل البرامج</string>
     <string name="ui_channel_view_route">خط</string>
+    <string name="ui_channel_line_disabled">معطّل</string>
+    <string name="ui_channel_all_lines_disabled">جميع خطوط القناة الحالية معطّلة</string>
     <string name="ui_channel_view_playback_control">تحكم التشغيل</string>
     <string name="ui_channel_view_player1">مشغل:</string>
     <string name="ui_channel_view_video_track">مسار الفيديو</string>

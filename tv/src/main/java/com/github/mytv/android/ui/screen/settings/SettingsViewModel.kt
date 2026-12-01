@@ -150,6 +150,14 @@ class SettingsViewModel : ViewModel() {
             Configs.iptvChannelLinePlayableUrlList = value
         }
 
+    private var _iptvChannelLineDisabledUrlList by mutableStateOf(emptySet<String>())
+    var iptvChannelLineDisabledUrlList: Set<String>
+        get() = _iptvChannelLineDisabledUrlList
+        set(value) {
+            _iptvChannelLineDisabledUrlList = value
+            Configs.iptvChannelLineDisabledUrlList = value
+        }
+
     private var _epgSourceCurrent by mutableStateOf(EpgSource())
     var epgSourceCurrent: EpgSource
         get() = _epgSourceCurrent
@@ -288,6 +296,7 @@ class SettingsViewModel : ViewModel() {
         updateIfChanged(_iptvChannelLastPlayLineIdx, Configs.iptvChannelLastPlayLineIdx) { _iptvChannelLastPlayLineIdx = it }
         updateIfChanged(_iptvChannelLinePlayableHostList, Configs.iptvChannelLinePlayableHostList) { _iptvChannelLinePlayableHostList = it }
         updateIfChanged(_iptvChannelLinePlayableUrlList, Configs.iptvChannelLinePlayableUrlList) { _iptvChannelLinePlayableUrlList = it }
+        updateIfChanged(_iptvChannelLineDisabledUrlList, Configs.iptvChannelLineDisabledUrlList) { _iptvChannelLineDisabledUrlList = it }
         updateIfChanged(_epgSourceCurrent, Configs.epgSourceCurrent) { _epgSourceCurrent = it }
         updateIfChanged(_epgSourceList, Configs.epgSourceList) { _epgSourceList = it }
         updateIfChanged(_epgChannelReserveList, Configs.epgChannelReserveList) { _epgChannelReserveList = it }
@@ -321,6 +330,8 @@ class SettingsViewModel : ViewModel() {
                 updateIfChanged(_iptvChannelLinePlayableHostList, Configs.iptvChannelLinePlayableHostList) { _iptvChannelLinePlayableHostList = it }
             Configs.KEY.IPTV_CHANNEL_LINE_PLAYABLE_URL_LIST.name ->
                 updateIfChanged(_iptvChannelLinePlayableUrlList, Configs.iptvChannelLinePlayableUrlList) { _iptvChannelLinePlayableUrlList = it }
+            Configs.KEY.IPTV_CHANNEL_LINE_DISABLED_URL_LIST.name ->
+                updateIfChanged(_iptvChannelLineDisabledUrlList, Configs.iptvChannelLineDisabledUrlList) { _iptvChannelLineDisabledUrlList = it }
             Configs.KEY.EPG_SOURCE_CURRENT.name ->
                 updateIfChanged(_epgSourceCurrent, Configs.epgSourceCurrent) { _epgSourceCurrent = it }
             Configs.KEY.EPG_SOURCE_LIST.name ->
