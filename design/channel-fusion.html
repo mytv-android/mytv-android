@@ -434,7 +434,7 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
     <div class="cards">
       <div class="card-s"><h3>多屏同看</h3><p><code>MultiViewItem</code> 已经能同时解码多路、只放其中一路的声音（<code>player.muted</code>）。两个播放器实例同时跑，在这个应用里已经验证过。</p></div>
       <div class="card-s"><h3>字幕旁路</h3><p><code>Media3AudioSidecar</code> 是一个隐藏的 ExoPlayer：不挂 Surface，关掉视频轨，只解声音。<code>SidecarClockAligner</code> 负责两路对时，靠绝对时间或音频包络互相关求偏移。融合的「声音一路」就是它的完整播放版。</p></div>
-      <div class="card-s"><h3>跨订阅源收藏</h3><p><code>ChannelFavorite</code> 存「订阅源 + 分组 + 频道快照」，播放时当前源优先、快照兜底，刷新后找不到就标「失效」。融合频道的两个来源原样照搬这一套。</p></div>
+      <div class="card-s"><h3>跨订阅源收藏</h3><p><code>ChannelFavorite</code> 存「订阅源 + 分组 + 频道快照」，刷新后找不到就标「失效」。融合频道沿用这种存法和失效标记，但<b>解析规则不能照搬</b>，原因见「订阅源变了怎么办」。</p></div>
       <div class="card-s"><h3>经典选台的订阅源列</h3><p>经典选台可以在左列浏览别的订阅源，不用真的切换源。选声音来源直接用它，只是选中后不换台，而是把这个台交回来当声音源。</p></div>
     </div>
     <p class="note">真正需要新写的只有两块：<b>两路同步协调器</b>（起播、互相等待、偏移、漂移纠正）和<b>校准浮层</b>。其余都是现有组件加一个模式或一个条目。</p>
@@ -471,7 +471,7 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
     <ol class="steps" id="tvStepNotes">
       <li><b>快捷操作</b>：在「音频」后面新增一个按钮「声音：本频道」，所有原生内核都显示（音轨按钮只在有多条音轨时出现，不能把入口放在它里面）。正在融合时，按钮文字改成「声音：<i>声音源台名</i>」，再按一次就是校准。</li>
       <li><b>选声音来源</b>：直接用经典选台面板，只在顶部多一行标题。正在当画面的台、网页类线路置灰，第二行写原因；「融合频道」分组不出现。选中后不换台。</li>
-      <li><b>试听与校准</b>：选完立刻用新声音播放，底部出现校准浮层：上面一行是声音来源，中间是偏移控件，下面是四个按钮。偏移改动即时生效。按返回只是收起浮层，试听继续，换台后才结束。</li>
+      <li><b>试听与校准</b>：选完立刻用新声音播放，底部出现校准浮层：上面一行是声音来源，中间是偏移控件，下面是四个按钮（声音源有多条线路时多一个「声音线路 n/m」，见「订阅源变化」一节）。偏移改动即时生效。按返回只是收起浮层，试听继续，换台后才结束。</li>
       <li><b>保存后</b>：用现有 Snackbar 提示保存位置；换台信息条多一个「融合」标签，放在线路标签前面。</li>
       <li><b>融合频道分组</b>：排在「收藏」「历史」后面，列表为空时不显示。频道号沿用画面源的频道号，第二行照常显示节目单（节目单跟画面源）。</li>
       <li><b>长按操作</b>：分组里长按，不是切换收藏，而是弹出同款居中抽屉：校准声音、换声音来源、删除、返回。删除前有二次确认（与 d66c8b62 一致）。</li>
@@ -603,7 +603,7 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
   <!-- ───────── 数据 ───────── -->
   <section class="blk">
     <div class="eyebrow">数据</div>
-    <h2>存法照搬收藏</h2>
+    <h2>存法参照收藏，多记源地址和线路</h2>
 <pre><code>@Serializable
 data class ChannelFusion(
     val id: String,                   // 生成后不变
@@ -615,15 +615,17 @@ data class ChannelFusion(
 
 @Serializable
 data class ChannelFusionSource(
-    val channel: Channel,             // 保存时的快照（含线路），源里找不到时兜底
     val iptvSourceName: String,
+    val iptvSourceUrl: String,        // 名 + 地址确定一个源（同 IptvSourceRef），改名时迁移
     val groupName: String,
+    val channel: Channel,             // 保存时的快照（含线路），源里找不到时兜底
+    val lineUrl: String,              // 钉住的那条线路：偏移是针对这一对线路校准的
     val missing: Boolean = false,     // 刷新后找不到，显示「失效」
 )</code></pre>
     <ul class="plain">
       <li>存在 <code>Configs.iptvChannelFusionList</code>（SharedPreferences JSON，同收藏），自动进入云同步、备份和 <code>/api/configs</code>。</li>
       <li>列表里的融合频道就是一个普通 <code>Channel</code>：台名、台标、节目单都取画面源，线路取画面源的线路。<code>ChannelLine</code> 新增一个 <code>fusionId</code>（只在内存里，和 <code>tvbusCore</code> 一样不落库，计入 equals），播放端看到它就启动声音一路。</li>
-      <li>来源解析、失效判定、按台名找回，复用 <code>FavoriteListOps</code> 的同一套规则，抽成纯函数写单测。</li>
+      <li>来源解析<b>不用</b>收藏的「当前源优先、按标准名找回」，规则见下一节。对账和失效判定抽成纯函数 <code>FusionListOps</code> 写单测，<code>findInCatalog</code> 这类遍历工具可以共用。</li>
       <li>线路上的回看信息清空：一期融合频道<b>不支持回看和时移</b>（两路时移流对齐还要另做），节目单照常看。</li>
     </ul>
     <div class="tbl-wrap"><table>
@@ -639,6 +641,33 @@ data class ChannelFusionSource(
     </table></div>
   </section>
 
+  <!-- ───────── 订阅源变化 ───────── -->
+  <section class="blk">
+    <div class="eyebrow">订阅源变化</div>
+    <h2>订阅源刷新、切换、改名，或者是聚合配置时</h2>
+    <p class="note">融合频道<b>不能</b>照搬收藏的解析规则，原因有两条：</p>
+    <ul class="plain">
+      <li><b>收藏是「当前源优先」</b>（<code>FavoritePlaybackResolver</code>）：当前源里有同名或同标准名的台，就播当前源的版本。融合频道两路都这样解析，就会被换成当前源的台。如果两路本来同名（例如两个源都叫「CCTV-5 体育」，用户就是要 A 源的画面配 B 源的声音），切到 A 源后，声音一路会解析成和画面同一路流，融合等于没做。</li>
+      <li><b>收藏刷新后按标准名找回</b>：标准名会去掉 <code>-HD</code>、<code>-UHD</code>、<code>-HEVC</code> 等后缀，「CCTV-5-UHD」和「CCTV-5-HD」都是 CCTV5。收藏这样找回没问题；融合频道这样找回，可能把声音换成画面那一路。</li>
+    </ul>
+    <p class="note">所以融合频道的每一路都钉在「订阅源 + 线路」上，按下表处理。融合频道在哪个订阅源下看都是同一个东西，播放时也不切换当前源。</p>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>情况</th><th>怎么处理</th></tr></thead>
+      <tbody>
+        <tr><td>切换当前订阅源</td><td>不影响融合频道：每一路只在自己的订阅源里找，不看当前源。该路的源正好是当前源时，用已加载的目录；不是时用 <code>IptvSourceLoader.loadCachedChannelGroupList</code> 读那个源的磁盘缓存（聚合配置也能读），不切源，也不联网；连缓存都没有，就用保存时的快照</td></tr>
+        <tr><td>订阅源刷新<br>（手动、定时、启动）</td><td>哪个源加载完，就用新目录对账引用它的融合频道，依次找：同分组同名 → 同名 → 含记下线路地址的台（比对地址时忽略查询参数，因为 token 常变）。找到就更新快照和线路；找不到就标「失效」，继续用快照播。<b>不按标准名找</b>。刷新返回空目录时不动（同收藏）</td></tr>
+        <tr><td>线路地址变了</td><td>先找记下的地址；找不到，就用这个台第一条和另一路地址不同的线路，并用 Snackbar 提示一次「声音线路已变，如不同步请重新校准」。偏移是针对一对线路校准的，换了线路，CDN 延迟可能就不一样了</td></tr>
+        <tr><td>快照线路播不出来</td><td>这时才在后台联网拉一次这一路的订阅源（不切换当前源），拉到就对账重试；还不行，按「声音源播不出」处理（退回画面源的原声）</td></tr>
+        <tr><td>订阅源改名</td><td>引用按「源名 + 地址」记（同 <code>IptvSourceRef</code>）。编辑订阅源保存时，把融合频道里指向旧身份的引用改成新的</td></tr>
+        <tr><td>订阅源被删</td><td>这一路标「失效」（来源已删除）；快照还能播就继续播，长按可以换来源</td></tr>
+        <tr><td>来源是聚合配置</td><td>聚合会把<b>同一标准名</b>的台合成一个频道，线路按子源顺序拼接、按地址去重（<code>AggregatedChannelMerger</code>）。所以在聚合里选到的不是一个台，而是这个台的一条线路：选源后默认用第一条和画面一路地址不同的线路；声音源有多条线路时，校准浮层的按钮行多一个「声音线路 n/m」，打开现有的线路面板来换。保存时记下这条线路的地址</td></tr>
+        <tr><td>聚合的子源变了</td><td>子源加载失败会被跳过，调整顺序会改变线路顺序。按地址找线路不受顺序影响；地址没了，按「线路地址变了」处理</td></tr>
+        <tr><td>画面一路在聚合里</td><td>同理，画面一路记下用户在线路面板里选的那一条，切换后自动写回</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">选源面板里，有多条线路的台第二行写「3 条线路」。从聚合里选也可以，但<b>直接从子源选更不容易出歧义</b>：子源本身也在订阅源列表里，选出来的就是那一个台。</p>
+  </section>
+
   <!-- ───────── 改动清单 ───────── -->
   <section class="blk">
     <div class="eyebrow">实现</div>
@@ -648,9 +677,9 @@ data class ChannelFusionSource(
       <tbody>
         <tr><td>core/data</td><td>新增 <code>ChannelFusion</code>；<code>ChannelLine</code> 加 <code>fusionId</code>；<code>Configs</code> 加 <code>IPTV_CHANNEL_FUSION_LIST</code></td></tr>
         <tr><td>播放</td><td>新增 <code>FusionPlaybackCoordinator</code>（纯逻辑，可单测）；<code>MainContentState</code> 管理「试听中 / 已保存」两种融合状态；声音一路复用 <code>VideoPlayerState</code> 的构建，不挂 Surface；各内核补「关音频 / 关视频」</td></tr>
-        <tr><td>电视 UI</td><td><code>QuickOpBtnList</code> 加按钮；<code>ClassicChannelScreen</code> 加选源模式（标题、置灰、选中回调）；新增 <code>FusionCalibrationOverlay</code>；新增 <code>FusionActions</code>（复用 Drawer + ListItem）；<code>PlayerTags</code> 加「融合 / 原声」；经典选台、新版频道面板、频道页的分组列表加「融合频道」</td></tr>
+        <tr><td>电视 UI</td><td><code>QuickOpBtnList</code> 加按钮；<code>ClassicChannelScreen</code> 加选源模式（标题、置灰、选中回调）；新增 <code>FusionCalibrationOverlay</code>；新增 <code>FusionActions</code>（复用 Drawer + ListItem）；校准浮层的「声音线路」按钮（复用线路面板）；<code>PlayerTags</code> 加「融合 / 原声」；经典选台、新版频道面板、频道页的分组列表加「融合频道」</td></tr>
         <tr><td>竖屏</td><td>「更多」页加磁贴；选源弹层（复用 <code>PortraitChannelBrowser</code>）；校准弹层；频道页 Chip；长按 bottom sheet 加改名</td></tr>
-        <tr><td>工具</td><td>新增 <code>FusionListOps</code>（解析、失效、找回）与单测</td></tr>
+        <tr><td>工具</td><td>新增 <code>FusionListOps</code>（按「源 + 线路」解析、刷新对账、失效）与单测；订阅源编辑保存时迁移融合频道的引用</td></tr>
         <tr><td>面板 / 文档（可选）</td><td><code>HttpServer</code> 加 <code>/api/fusions</code>（增删改）；mytv-panel 频道页加分区并回拷构建产物；mytv-doc 补一节</td></tr>
         <tr><td>字符串</td><td>zh / en / ar 各约 20 条</td></tr>
       </tbody>
@@ -680,6 +709,7 @@ data class ChannelFusionSource(
       <li><b>一期范围</b>：融合频道不能收藏、不进多屏同看、不支持回看和投屏，这样可以吗？</li>
       <li><b>二期要不要做「自动对齐」？</b><div class="opt">画面源自己也有声音（只是不好）时，可以拿它和声音源做包络互相关，自动算出偏移（字幕旁路的 <code>SidecarClockAligner</code> 已经实现了这套算法）。校准浮层里加一个「自动对齐」按钮。两路解说不同就会失败，只能当辅助。</div></li>
       <li><b>网页面板这期做不做？</b><div class="opt">不做的话，电视上的融合频道就不能改名（默认用画面源台名），只能在竖屏改。</div></li>
+      <li><b>订阅源改名的问题，要不要顺手修？</b><div class="opt">按代码看，改订阅源的名字或地址时，现在什么都不迁移：收藏会显示「来源已删除」，引用它的聚合配置也会悄悄少掉这个子源（<code>resolveAggregateSubSources</code> 按名字 + 地址精确匹配）。融合频道这期会在改名时迁移引用；收藏和聚合要不要一起改，另开一个提交？</div></li>
     </ol>
   </section>
 </div>
