@@ -398,7 +398,6 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
 .ctags { position: absolute; right: 4px; top: 4px; display: flex; gap: 4px; }
 .ctag { height: 20px; border-radius: 6px; padding: 0 6px; background: rgba(0,0,0,.55); color: #fff; display: flex; align-items: center; font-size: 12px; line-height: 16px; font-weight: 500; }
 .ctag.t { background: var(--m-ter); color: var(--m-on-ter); }
-.ctag.err { background: var(--m-err); color: var(--m-on-err); }
 .mk .mark { box-shadow: 0 0 0 2px var(--m-err); }
 .mk .tcard.focus.mark { box-shadow: 0 0 0 2px var(--m-focus), 0 0 0 5px var(--m-err); }
 .side { position: absolute; right: 0; top: 0; bottom: 0; width: 330px; padding: 28px 18px; background: var(--m-card); border-radius: 20px 0 0 20px; color: var(--m-fg); box-shadow: -12px 0 40px rgba(0,0,0,.25); --m-ov: var(--m-fg); --m-ov2: var(--m-muted); }
@@ -448,7 +447,7 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
 <div class="wrap">
   <div class="eyebrow">设计稿 · 频道融合 · 2026-12-01</div>
   <h1>频道融合：画面用这一路，声音用那一路</h1>
-  <p class="lede">有的线路画质好，声音却有问题：没声音、爆音、只有单声道或解说不对。另一条线路声音正常，画面又差。频道融合把两路拼成一个新频道：<b>画面取自「画面源」，声音取自「声音源」</b>，两个原频道都不改。APTV 已经有这个功能：先切到空白配置，在表单里选两个频道，保存后播放时再校准。这一稿按 myTV 的数据模型和遥控器操作重新安排了三点：<b>① 放在频道页</b>：首页「全部频道」页的顶栏新增「新建融合频道」，先选画面、再选声音（可以跨订阅源，也可以是聚合里同一个台的另一条线路），然后进<b>校准页</b>边预览边调，满意了再保存；<b>播放时的选台面板一点不改</b>；<b>② 保存后放进频道页的「融合频道」分组</b>，在哪个订阅源下都能看到；<b>③ 只保留一个「声音偏移」</b>，在校准页里看着调：左边<b>预览窗</b>放融合后的效果，右边<b>对照窗</b>放声音源自己的画面，下面两条<b>声音波形</b>（画面源原声 / 声音源）。两个窗口是同一时刻、波形的峰上下对齐，就对上了；声音源是广播、没有画面时，靠波形和口型。主体是电视和手机竖屏，网页面板列为可选。现有页面和组件样式不变，只新增频道页的一个按钮和一个分组、一个选择模式，加上一个校准页。</p>
+  <p class="lede">有的线路画质好，声音却有问题：没声音、爆音、只有单声道或解说不对。另一条线路声音正常，画面又差。频道融合把两路拼成一个新频道：<b>画面取自「画面源」，声音取自「声音源」</b>，两个原频道都不改。APTV 已经有这个功能：先切到空白配置，在表单里选两个频道，保存后播放时再校准。这一稿按 myTV 的数据模型和遥控器操作重新安排了三点：<b>① 放在频道页</b>：首页「全部频道」页的顶栏新增「新建融合频道」，先选画面、再选声音（可以跨订阅源，也可以是聚合里同一个台的另一条线路），然后进<b>校准页</b>边预览边调，满意了再保存；<b>播放时的选台面板一点不改</b>；<b>② 单独存储，和订阅源互不影响</b>：保存时把两路的频道和线路整份存下，订阅源刷新、切换、改名、删除都不改它，它也不改订阅源；跟收藏一样进云同步。保存后放进频道页的「融合频道」分组，在哪个订阅源下都能看到；<b>③ 只保留一个「声音偏移」</b>，在校准页里看着调：左边<b>预览窗</b>放融合后的效果，右边<b>对照窗</b>放声音源自己的画面，下面两条<b>声音波形</b>（画面源原声 / 声音源）。两个窗口是同一时刻、波形的峰上下对齐，就对上了；声音源是广播、没有画面时，靠波形和口型。主体是电视和手机竖屏，网页面板列为可选。现有页面和组件样式不变，只新增频道页的一个按钮和一个分组、一个选择模式，加上一个校准页。</p>
 
   <div class="toolbar">
     <div class="tgrp"><span class="lbl">样机配色</span>
@@ -469,6 +468,7 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
       <tbody>
         <tr><td>从哪里创建</td><td>先新建或切到空白配置，再「添加融合频道」，在表单里分别选视频源和音频源</td><td>频道页顶栏「新建融合频道」→ 选画面 → 选声音（同一个页面的选择模式，可以切换预览的订阅源）→ 进<b>校准页</b>边预览边调，满意再「保存为融合频道」。快捷操作里留一个捷径：正在看的台直接当画面</td></tr>
         <tr><td>放在哪里</td><td>空白配置里，和普通频道混在一起</td><td>频道页的「融合频道」分组，排在分组 Chip 末尾，所有订阅源下都有，列表为空时不显示。<b>选台面板里不显示</b>。myTV 的频道全部来自订阅源，没有能手工添加频道的配置；如果为此新造一种配置类型，用户还得来回切换订阅源</td></tr>
+        <tr><td>和订阅源的关系</td><td>存在那份空白配置里，跟着配置走</td><td><b>单独存储，互不影响</b>：存两路频道和线路的快照，播放只用快照；订阅源刷新、切换、改名、删除都不改它。跟收藏一样进云同步</td></tr>
         <tr><td>名称</td><td>可填写，留空用视频源台名</td><td>默认用画面源台名。竖屏和网页面板可以改名；电视端不弹出键盘</td></tr>
         <tr><td>同步参数</td><td>视频源、音频源各有一个启动延迟，播放时还能再校准</td><td>合并成<b>一个「声音偏移」</b>（正数 = 声音延后），校准时直接修改它。两路由协调器同时起播，哪一路起播快慢用户不必关心，所以两个启动延迟用不上</td></tr>
         <tr><td>校准</td><td>±100 ms，长按加速；左右分屏分别看视频源和音频源</td><td>同样每次 0.1 秒，按住加速，范围放宽到 ±30 秒（不同 CDN 的直播常常相差好几秒）。校准页里有预览窗（融合后的效果）、对照窗（声音源自己的画面）和两条声音波形，看着调；声音源是广播时对照窗没有画面，靠波形</td></tr>
@@ -484,7 +484,7 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
     <div class="cards">
       <div class="card-s"><h3>多屏同看</h3><p><code>MultiViewItem</code> 已经能同时解码多路、只放其中一路的声音（<code>player.muted</code>）。两个播放器实例同时跑，在这个应用里已经验证过。</p></div>
       <div class="card-s"><h3>字幕旁路</h3><p><code>Media3AudioSidecar</code> 是一个隐藏的 ExoPlayer：不挂 Surface，关掉视频轨，只解声音。<code>SidecarClockAligner</code> 负责两路对时，靠绝对时间或音频包络互相关求偏移。融合的「声音一路」就是它的完整播放版。IJK / FS / Media3 的画面一路也已经能交出 PCM（<code>pushVisiblePcm</code>），校准页的「画面源原声」波形直接用它的 10 ms RMS 包络。</p></div>
-      <div class="card-s"><h3>跨订阅源收藏</h3><p><code>ChannelFavorite</code> 存「订阅源 + 分组 + 频道快照」，刷新后找不到就标「失效」。融合频道沿用这种存法和失效标记，但<b>解析规则不能照搬</b>，原因见「订阅源变了怎么办」。</p></div>
+      <div class="card-s"><h3>跨订阅源收藏</h3><p><code>ChannelFavorite</code> 存「订阅源 + 分组 + 频道快照」，单独一个列表，跟着云同步走。融合频道借它的存法和同步，但<b>不借它的解析</b>：收藏播放时回订阅源找台，融合频道只播自己存的快照，见「订阅源变化」。</p></div>
       <div class="card-s"><h3>频道页</h3><p>首页「全部频道」（<code>ChannelsScreen</code>）已经有顶栏按钮位（<code>AppScaffoldHeaderBtn</code>）、分组 Chip 和带标签的卡片（线路数、IPv6、失效）。选画面、选声音直接用它的选择模式，只多一个「订阅源」预览开关。</p></div>
     </div>
     <p class="note">真正需要新写的只有两块：<b>两路同步协调器</b>（起播、互相等待、偏移、漂移纠正）和<b>校准页</b>（两个窗口、两条波形）。其余都是现有组件加一个模式或一个条目。</p>
@@ -528,7 +528,7 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
       <li><b>校准页</b>：选完声音就进来，两路同时起播。<b>预览窗</b>放画面源的画面 + 声音源的声音，就是保存后的样子；<b>对照窗</b>放声音源自己的画面（声音一路临时打开视频轨），它和你听到的声音天然同步，所以两个窗口调成同一时刻，声音就对上了。中间两条<b>声音波形</b>滚动显示最近 9 秒：上面是画面源原声（画面一路静音解码，只取包络），下面是声音源；欢呼、哨声、同一个主播说话会在两条上各起一个峰。偏移改动即时生效，窗口和波形一起动。按返回回到「选声音」，没保存的不留。</li>
       <li><b>保存后</b>：预览窗放大成全屏接着播（不重新起播），对照窗那一路关掉视频轨。用现有 Snackbar 提示保存位置；换台信息条多一个「融合」标签，放在线路标签前面。</li>
       <li><b>融合频道分组</b>：卡片右上角是「融合」标签（和线路数、IPv6 用同一个 <code>ChannelsChannelItemTag</code>）。确认就播放。</li>
-      <li><b>长按管理</b>：只在这个分组里，长按弹出收藏页同款的居中抽屉：校准声音、换声音来源、删除、返回。删除前二次确认（与 d66c8b62 一致）。其它分组长按仍是收藏。</li>
+      <li><b>长按管理</b>：只在这个分组里，长按弹出收藏页同款的居中抽屉：校准声音、换画面来源、换声音来源、删除，返回键关闭。删除前二次确认（与 d66c8b62 一致）。其它分组长按仍是收藏。融合频道不跟着订阅源更新线路，哪一路地址过期了，就在这里换来源、重新选一次。</li>
       <li><b>快捷操作捷径</b>：快捷操作的「音频」后面新增「声音」按钮。播放融合频道时，它打开校准页；在普通频道上，它直接跳到频道页的「选声音」，画面预设为正在看的台，省掉选画面那一步。快捷操作不是选台面板；这个按钮去不去掉，见待确认 1。</li>
     </ol>
     <div class="three" style="margin-top:20px">
@@ -546,7 +546,7 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
     <div class="three">
       <figure><div class="stage mock-root" data-static="audioFail"></div><figcaption><b>声音源播不出</b>：先自动试声音频道的下一条线路，全部失败就改用画面源自己的声音，不中断画面。Snackbar 提示一次，信息条的「融合」标签换成「原声」。</figcaption></figure>
       <figure><div class="stage mock-root" data-static="buffering"></div><figcaption><b>任一路在缓冲</b>：另一路一起暂停等它，两路都就绪后同时继续，中间显示现有的加载指示器。这样画面会停一下，但声音不会越拖越偏。</figcaption></figure>
-      <figure><div class="stage mock-root" data-static="stale"></div><figcaption><b>来源频道失效</b>：订阅源刷新后，在原来的源和分组里找不到这个台（会先按台名、标准名找回），就用现有的「失效」标签标出；仍用保存时的线路快照播放，长按可以换来源。</figcaption></figure>
+      <figure><div class="stage mock-root" data-static="otherSrc"></div><figcaption><b>订阅源变了</b>：当前源切到「备用线路」后，「融合频道」分组还在，是同一份列表。订阅源刷新、改名、删除也一样，融合频道照常播自己存的线路，不标「失效」。</figcaption></figure>
     </div>
   </section>
   <!-- ───────── 竖屏 ───────── -->
@@ -561,7 +561,7 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
           <button data-ph="pick" aria-pressed="false"><b>2 选画面 → 选声音</b><br><span class="hint">同一个页面的选择模式：订阅源 Chip → 分组 Chip → 频道行，不能选的置灰。</span></button>
           <button data-ph="calib" aria-pressed="false"><b>3 校准页</b><br><span class="hint">预览窗、对照窗上下排，下面两条波形；−/＋ 每次 0.1 秒、按住加速，滑块粗调。</span></button>
           <button data-ph="group" aria-pressed="false"><b>4 「融合频道」分组</b><br><span class="hint">第二行写声音来自哪个台，名字后面是「融合」标签。</span></button>
-          <button data-ph="actions" aria-pressed="false"><b>5 长按管理</b><br><span class="hint">同收藏的 bottom sheet；竖屏多一个「改名」。</span></button>
+          <button data-ph="actions" aria-pressed="false"><b>5 长按管理</b><br><span class="hint">同收藏的 bottom sheet：校准、换画面来源、换声音来源、改名、删除。</span></button>
         </div>
         <p class="note">竖屏播放页下方的「频道」Tab 相当于选台面板，也不加融合频道。播放融合频道时，「更多」页的「声音来源」磁贴打开校准页；普通频道上点它，跳到「全部频道」页的选声音，画面预设为当前台。竖屏的两个窗口上下排、和屏幕一样宽，比左右各占一半好对照。</p>
         <div class="readout" id="phReadout"></div>
@@ -664,36 +664,37 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
   <!-- ───────── 数据 ───────── -->
   <section class="blk">
     <div class="eyebrow">数据</div>
-    <h2>存法参照收藏，多记源地址和线路</h2>
+    <h2>单独存一份，和订阅源互不影响，跟着云同步走</h2>
 <pre><code>@Serializable
 data class ChannelFusion(
     val id: String,                   // 生成后不变
     val name: String = "",            // 空 = 用画面源台名
-    val video: ChannelFusionSource,   // 画面
-    val audio: ChannelFusionSource,   // 声音
+    val video: ChannelFusionSide,     // 画面
+    val audio: ChannelFusionSide,     // 声音
     val audioOffsetMs: Int = 0,       // 正 = 声音延后，负 = 声音提前，±30000
 )
 
 @Serializable
-data class ChannelFusionSource(
-    val iptvSourceName: String,
-    val iptvSourceUrl: String,        // 名 + 地址确定一个源（同 IptvSourceRef），改名时迁移
-    val groupName: String,
-    val channel: Channel,             // 保存时的快照（含线路），源里找不到时兜底
+data class ChannelFusionSide(
+    val channel: Channel,             // 保存时的整份快照：台名、台标、频道号、全部线路
+                                      // （请求头、UA、代理都在线路上），播放只用它
     val lineUrl: String,              // 钉住的那条线路：偏移是针对这一对线路校准的
-    val missing: Boolean = false,     // 刷新后找不到，显示「失效」
+    val sourceLabel: String,          // 只做显示，如「家庭订阅 / 央视」；源改名、删除都不跟着改
 )</code></pre>
     <ul class="plain">
-      <li>存在 <code>Configs.iptvChannelFusionList</code>（SharedPreferences JSON，同收藏），自动进入云同步、备份和 <code>/api/configs</code>。</li>
-      <li>列表里的融合频道就是一个普通 <code>Channel</code>：台名、台标、节目单都取画面源，线路取画面源的线路。<code>ChannelLine</code> 新增一个 <code>fusionId</code>（只在内存里，和 <code>tvbusCore</code> 一样不落库，计入 equals），播放端看到它就启动声音一路。</li>
-      <li>来源解析<b>不用</b>收藏的「当前源优先、按标准名找回」，规则见下一节。对账和失效判定抽成纯函数 <code>FusionListOps</code> 写单测，<code>findInCatalog</code> 这类遍历工具可以共用。</li>
+      <li><b>单独存储</b>：<code>Configs.iptvChannelFusionList</code>，SharedPreferences 里单独一个键（JSON，同收藏）。不写进任何订阅源，也不进 <code>IptvRepository</code> 的分组列表；「融合频道」分组是频道页自己拼在 Chip 末尾的。</li>
+      <li><b>云同步</b>：云同步（各家 Gist、WebDAV、网络地址、本地文件）、网页面板的 <code>/api/configs</code>、MCP 读写配置，走的都是 <code>Configs.toPartial()</code> / <code>fromPartial()</code>。这两个函数和 <code>Configs.Partial</code> 是逐个字段手写的，<b>三处各加一行</b>才会同步；也不能放进 <code>desensitized()</code> 的排除名单（收藏没被排除，历史被排除了）。拉取云端时和收藏一样整表覆盖。</li>
+      <li><b>和订阅源互不影响</b>：保存时把两路的频道整份存下，之后播放只用这份快照，不回订阅源找台。订阅源刷新、切换、改名、改地址、删除，都不改融合频道；融合频道的新建、修改、删除，也不碰订阅源、收藏和频道列表。各种情况见下一节。</li>
+      <li><b>代理在保存时写进线路</b>：请求头和 UA 解析订阅源时已经写进每条线路；代理没有，普通源的线路不带代理，播放时回落到<b>当前订阅源</b>的代理（<code>VideoPlayer.resolveEffectiveProxy</code>）。所以保存快照时用 <code>withInheritedProxy</code> 把那个源的代理写进线路（聚合加载已经这么做），以后切换当前源也不会用错代理。全局代理和代理规则照常生效，它们不属于订阅源。</li>
+      <li><b>换设备</b>：云同步过去就能播，那台设备上不需要有同样的订阅源。例外是地址只在本机有效的线路（指向 <code>127.0.0.1</code> 的本地服务），那台设备也得开着同样的服务。</li>
+      <li>列表里的融合频道就是一个普通 <code>Channel</code>：台名、台标、节目单都取画面源，线路取画面源快照里的线路。<code>ChannelLine</code> 新增一个 <code>fusionId</code>（只在内存里，和 <code>tvbusCore</code> 一样不落库，计入 equals），播放端看到它就启动声音一路。</li>
       <li>线路上的回看信息清空：一期融合频道<b>不支持回看和时移</b>（两路时移流对齐还要另做），节目单照常看。</li>
     </ul>
     <div class="tbl-wrap"><table>
       <thead><tr><th>相关功能</th><th>融合频道下的行为</th></tr></thead>
       <tbody>
         <tr><td>音量、音量均衡、多声道直通、音轨切换</td><td>作用在声音一路。音轨面板列出的是声音源的音轨</td></tr>
-        <tr><td>线路面板</td><td>列出画面源的线路；声音一路自动从第一条可用线路开始、失败了往后换</td></tr>
+        <tr><td>线路面板</td><td>列出画面源快照里的线路，在这里换的线路写回融合频道自己的记录；声音一路从钉住的那条开始，失败了在快照里往后换（跳过画面在用的地址）</td></tr>
         <tr><td>实时字幕 / 领先字幕</td><td>取声音一路的 PCM（字幕跟着听到的声音走）</td></tr>
         <tr><td>收藏、历史</td><td>历史照常记录；一期不能收藏（「融合频道」分组本身就是自己挑出来的列表），长按改成融合操作</td></tr>
         <tr><td>选台面板</td><td>不显示融合频道。播放融合频道时打开面板，光标落在画面源那个台；上下键在融合频道之间换（同收藏换台的写法）</td></tr>
@@ -706,29 +707,31 @@ data class ChannelFusionSource(
   <!-- ───────── 订阅源变化 ───────── -->
   <section class="blk">
     <div class="eyebrow">订阅源变化</div>
-    <h2>订阅源刷新、切换、改名，或者是聚合配置时</h2>
-    <p class="note">融合频道<b>不能</b>照搬收藏的解析规则，原因有两条：</p>
-    <ul class="plain">
-      <li><b>收藏是「当前源优先」</b>（<code>FavoritePlaybackResolver</code>）：当前源里有同名或同标准名的台，就播当前源的版本。融合频道两路都这样解析，就会被换成当前源的台。如果两路本来同名（例如两个源都叫「CCTV-5 体育」，用户就是要 A 源的画面配 B 源的声音），切到 A 源后，声音一路会解析成和画面同一路流，融合等于没做。</li>
-      <li><b>收藏刷新后按标准名找回</b>：标准名会去掉 <code>-HD</code>、<code>-UHD</code>、<code>-HEVC</code> 等后缀，「CCTV-5-UHD」和「CCTV-5-HD」都是 CCTV5。收藏这样找回没问题；融合频道这样找回，可能把声音换成画面那一路。</li>
-    </ul>
-    <p class="note">所以融合频道的每一路都钉在「订阅源 + 线路」上，按下表处理。融合频道在哪个订阅源下看都是同一个东西，播放时也不切换当前源。</p>
+    <h2>订阅源怎么变，融合频道都不跟着变</h2>
+    <p class="note">融合频道不借收藏的解析。收藏播放时回订阅源找台（<code>FavoritePlaybackResolver</code>：当前源优先，刷新后按标准名找回），所以会跟着订阅源变；标准名还会把「CCTV-5-UHD」「CCTV-5-HD」都当成 CCTV5，融合频道照这样找，可能把声音找成画面那一路。融合频道直接播自己存的线路，下表的结论都是「不影响」，唯一要用户动手的是线路地址过期。</p>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>情况</th><th>融合频道</th></tr></thead>
+      <tbody>
+        <tr><td>切换当前订阅源</td><td>不影响。「融合频道」分组在每个源下都有，是同一份列表；播放时也不切换当前源</td></tr>
+        <tr><td>订阅源刷新<br>（手动、定时、启动）</td><td>不影响。不对账、不改快照，也没有「失效」标记</td></tr>
+        <tr><td>订阅源改名、改地址</td><td>不影响。来源名只是显示用的文字，不迁移</td></tr>
+        <tr><td>订阅源被删</td><td>不影响，照常播。长按抽屉里仍显示保存时的来源名</td></tr>
+        <tr><td>订阅源的代理、请求头改了</td><td>不影响。保存时已经写进快照；想用新设置，就「换画面来源 / 换声音来源」重新选一次</td></tr>
+        <tr><td>钉住的线路播不出</td><td>在<b>快照里</b>的其余线路中换（跳过另一路正在用的地址），换上的写回融合频道自己的记录，Snackbar 提示一次「线路已换，如不同步请重新校准」。快照里都不行：画面一路走现有错误页，声音一路退回画面源原声</td></tr>
+        <tr><td>线路地址过期<br>（带 token 的源）</td><td>融合频道不会自己去订阅源找新地址。长按「换画面来源 / 换声音来源」，回频道页重新选一次；偏移保留，进校准页再对一次</td></tr>
+        <tr><td>云同步、换设备</td><td>跟着 <code>Configs</code> 同步过去就能播，不需要那台设备有同样的订阅源</td></tr>
+        <tr><td>删除融合频道</td><td>只删这一条。两个原频道、收藏、订阅源都不动</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note"><b>选的时候</b>才会读订阅源，选完就存快照，之后和那个源再无关系。下面是选源时的规则：</p>
     <div class="tbl-wrap"><table>
       <thead><tr><th>情况</th><th>怎么处理</th></tr></thead>
       <tbody>
-        <tr><td>切换当前订阅源</td><td>不影响融合频道：每一路只在自己的订阅源里找，不看当前源。该路的源正好是当前源时，用已加载的目录；不是时用 <code>IptvSourceLoader.loadCachedChannelGroupList</code> 读那个源的磁盘缓存（聚合配置也能读），不切源，也不联网；连缓存都没有，就用保存时的快照</td></tr>
-        <tr><td>订阅源刷新<br>（手动、定时、启动）</td><td>哪个源加载完，就用新目录对账引用它的融合频道，依次找：同分组同名 → 同名 → 含记下线路地址的台（比对地址时忽略查询参数，因为 token 常变）。找到就更新快照和线路；找不到就标「失效」，继续用快照播。<b>不按标准名找</b>。刷新返回空目录时不动（同收藏）</td></tr>
-        <tr><td>线路地址变了</td><td>先找记下的地址；找不到，就用这个台第一条和另一路地址不同的线路，并用 Snackbar 提示一次「声音线路已变，如不同步请重新校准」。偏移是针对一对线路校准的，换了线路，CDN 延迟可能就不一样了</td></tr>
-        <tr><td>快照线路播不出来</td><td>这时才在后台联网拉一次这一路的订阅源（不切换当前源），拉到就对账重试；还不行，按「声音源播不出」处理（退回画面源的原声）</td></tr>
-        <tr><td>订阅源改名</td><td>引用按「源名 + 地址」记（同 <code>IptvSourceRef</code>）。编辑订阅源保存时，把融合频道里指向旧身份的引用改成新的</td></tr>
-        <tr><td>订阅源被删</td><td>这一路标「失效」（来源已删除）；快照还能播就继续播，长按可以换来源</td></tr>
-        <tr><td>来源是聚合配置</td><td>可以，聚合就是一个普通的来源。它会把<b>同一标准名</b>的台合成一个频道，线路按子源顺序拼接、按地址去重（<code>AggregatedChannelMerger</code>）。所以在聚合里选到的是这个台的<b>一条线路</b>：选源后默认用第一条和画面一路地址不同的线路；声音源有多条线路时，校准浮层的按钮行多一个「声音线路 n/m」，打开现有的线路面板来换。保存时记下这条线路的地址。聚合不是当前源时，读缓存那一步本来就支持聚合（按子源缓存合并）</td></tr>
-        <tr><td>同一个台的两条线路<br>（聚合里最常见）</td><td>画面用「CCTV-5 体育」的线路 1（家庭订阅），声音用同一个台的线路 2（备用线路）。频道页选声音时，正在当画面的台不置灰，确认后打开线路面板，画面那条置灰，见下图。存下来就是两路都指向这个聚合、这个台，只是线路地址不同</td></tr>
+        <tr><td>浏览别的订阅源</td><td>频道页顶栏的「订阅源」只换预览的源：读那个源的磁盘缓存（<code>IptvSourceLoader.loadCachedChannelGroupList</code>，聚合也行），没有缓存就加载一次；不切换当前源</td></tr>
+        <tr><td>来源是聚合配置</td><td>可以，聚合就是一个普通的来源。它会把<b>同一标准名</b>的台合成一个频道，线路按子源顺序拼接、按地址去重（<code>AggregatedChannelMerger</code>）。所以在聚合里选到的是这个台的<b>一条线路</b>：多条线路的台确认后打开现有的线路面板来选。快照存这个台的全部线路，钉住选中的那条</td></tr>
+        <tr><td>同一个台的两条线路<br>（聚合里最常见）</td><td>画面用「CCTV-5 体育」的线路 1（家庭订阅），声音用同一个台的线路 2（备用线路）。频道页选声音时，正在当画面的台不置灰，确认后打开线路面板，画面那条置灰，见下图。存下来是两份同一个台的快照，只是钉住的线路不同</td></tr>
         <tr><td>线路分不清来自哪个子源</td><td>线路面板现在只写线路名或「线路 N」，聚合合并后看不出哪条是哪个子源的。建议合并时给每条线路记下来源子源名（和 <code>httpProxy</code>、<code>tvbusCore</code> 一样只在内存里，不落库），线路面板第二行显示「来自 备用线路」。这对不用融合的聚合用户也有用（见待确认 9）</td></tr>
-        <tr><td>代理与请求头</td><td>请求头和 UA 在解析订阅源时已经写进每条线路，跨源、聚合都不受影响。代理不一样：聚合的线路继承了子源代理（<code>line.httpProxy</code>），但普通源的线路不带代理，播放时回落到<b>当前订阅源</b>的代理（<code>VideoPlayer.resolveEffectiveProxy</code>）。声音一路来自别的源时，会用错代理。修法是解析非当前源时，用 <code>withInheritedProxy</code> 把那个源的代理写进线路，聚合加载已经是这么做的。跨源收藏也有同样的问题</td></tr>
-        <tr><td>自动换线路</td><td>两路在同一个台里时，画面一路出错自动换线路，要跳过声音正在用的那条，反过来也一样。否则两路会放成同一路流</td></tr>
-        <tr><td>聚合的子源变了</td><td>子源加载失败会被跳过，调整顺序会改变线路顺序。按地址找线路不受顺序影响；地址没了，按「线路地址变了」处理</td></tr>
-        <tr><td>画面一路在聚合里</td><td>同理，画面一路记下用户在线路面板里选的那一条，切换后自动写回</td></tr>
+        <tr><td>自动换线路</td><td>两路是同一个台时，画面一路出错自动换线路，要跳过声音正在用的那条，反过来也一样。否则两路会放成同一路流</td></tr>
       </tbody>
     </table></div>
     <figure><div class="stage mock-root" data-static="aggPick"></div><figcaption><b>聚合里选同一个台的另一条线路</b>：画面选的是家庭订阅的「CCTV-5 体育」，聚合里它是线路 1。频道页选声音时，预览源切到聚合配置「体育合集」，里面的「CCTV-5 体育」不置灰，第二行写「3 条线路 · 可选另一条」；确认后从右侧打开现有的线路面板，画面那条置灰，第二行是建议新增的「来自 子源名」。</figcaption></figure>
@@ -742,12 +745,12 @@ data class ChannelFusionSource(
     <div class="tbl-wrap"><table>
       <thead><tr><th>模块</th><th>改什么</th></tr></thead>
       <tbody>
-        <tr><td>core/data</td><td>新增 <code>ChannelFusion</code>；<code>ChannelLine</code> 加 <code>fusionId</code>；<code>Configs</code> 加 <code>IPTV_CHANNEL_FUSION_LIST</code></td></tr>
+        <tr><td>core/data</td><td>新增 <code>ChannelFusion</code>；<code>ChannelLine</code> 加 <code>fusionId</code>；<code>Configs</code> 加 <code>IPTV_CHANNEL_FUSION_LIST</code>，<code>Configs.Partial</code>、<code>toPartial</code>、<code>fromPartial</code> 各加一行（云同步、备份、<code>/api/configs</code> 跟着走）</td></tr>
         <tr><td>播放</td><td>新增 <code>FusionPlaybackCoordinator</code>（纯逻辑，可单测）；<code>MainContentState</code> 管理「校准中（未保存）/ 已保存」两种融合状态；声音一路复用 <code>VideoPlayerState</code> 的构建，不挂 Surface，校准页里临时开视频轨；各内核补「静音 / 关视频」；画面一路的 PCM 复用字幕旁路的可见侧接口，算包络给波形</td></tr>
         <tr><td>电视 UI</td><td><code>ChannelsScreen</code> 加顶栏按钮、末尾「融合频道」分组、选择模式（标题、预览订阅源、置灰、选中回调、融合分组里长按）；<code>QuickOpBtnList</code> 加「声音」捷径；新增 <code>FusionCalibrationScreen</code>（校准页：预览窗、对照窗、两条波形、偏移，由 <code>PlayerActivity</code> 承载）和 <code>FusionWaveform</code>（电视、竖屏共用）；新增 <code>FusionActions</code>（复用 Drawer + ListItem）；选源时同台换线路（线路面板加「禁用某条」入参）；线路面板第二行「来自 子源名」；<code>PlayerTags</code> 加「融合 / 原声」；<code>MainContentState</code> 加融合频道之间的上下换台。<b>经典选台、新版频道面板不改</b></td></tr>
         <tr><td>竖屏</td><td>「全部频道」页（<code>PortraitChannelBrowser</code>）加顶栏「新建融合」、末尾 Chip、选择模式、长按 bottom sheet（含改名）；校准页（两个窗口上下排）；「更多」页「声音来源」磁贴作捷径。播放页「频道」Tab 不改</td></tr>
-        <tr><td>工具</td><td>新增 <code>FusionListOps</code>（按「源 + 线路」解析、刷新对账、失效）与单测；订阅源编辑保存时迁移融合频道的引用；解析非当前源时用 <code>withInheritedProxy</code> 写入该源代理；<code>AggregatedChannelMerger</code> 给线路记来源子源名（只在内存）</td></tr>
-        <tr><td>面板 / 文档（可选）</td><td><code>HttpServer</code> 加 <code>/api/fusions</code>（增删改）；mytv-panel 频道页加分区并回拷构建产物；mytv-doc 补一节</td></tr>
+        <tr><td>工具</td><td>新增 <code>FusionListOps</code>（保存时做快照、用 <code>withInheritedProxy</code> 写入源代理；增删改；出错时在快照里换线路）与单测；<code>AggregatedChannelMerger</code> 给线路记来源子源名（只在内存）。订阅源的刷新、编辑、删除流程<b>都不改</b></td></tr>
+        <tr><td>面板 / 文档（可选）</td><td>不加新接口：融合列表在 <code>Configs.Partial</code> 里，<code>/api/configs</code> 已经能读写；mytv-panel 的配置模型补字段、频道页加分区并回拷构建产物；mytv-doc 补一节</td></tr>
         <tr><td>字符串</td><td>zh / en / ar 各约 20 条</td></tr>
       </tbody>
     </table></div>
@@ -756,7 +759,7 @@ data class ChannelFusionSource(
   <section class="blk">
     <div class="eyebrow">工作量</div>
     <div class="cards">
-      <div class="card-s"><h3>数据 + 协调器</h3><p>模型、存储、解析失效、两路起停与漂移纠正、各内核静音 / 关视频，含单测。</p><div class="cost">约 2 天</div></div>
+      <div class="card-s"><h3>数据 + 协调器</h3><p>模型、存储与云同步字段、快照与代理写入、两路起停与漂移纠正、各内核静音 / 关视频，含单测。</p><div class="cost">约 1.5 天</div></div>
       <div class="card-s"><h3>电视</h3><p>频道页按钮、选择模式与预览订阅源、分组、长按抽屉、校准页（两个窗口、波形组件、包络采集）、标签、换台。</p><div class="cost">约 3 天</div></div>
       <div class="card-s"><h3>竖屏</h3><p>全部频道页按钮、选择模式、Chip、长按与改名、校准页（复用电视的波形组件）。</p><div class="cost">约 1.5 天</div></div>
       <div class="card-s"><h3>面板 + 文档（可选）</h3><p>分区、新建表单（不含偏移）、接口，文档一节。</p><div class="cost">约 1 天</div></div>
@@ -776,7 +779,7 @@ data class ChannelFusionSource(
       <li><b>一期范围</b>：融合频道不进选台面板（上下键在融合频道之间换）、不能收藏、不进多屏同看、不支持回看和投屏，这样可以吗？</li>
       <li><b>二期要不要做「自动对齐」？</b><div class="opt">画面源自己也有声音（只是不好）时，可以拿它和声音源做包络互相关，自动算出偏移（字幕旁路的 <code>SidecarClockAligner</code> 已经实现了这套算法）。校准页已经有两条波形，二期在波形旁边加一个「自动对齐」按钮即可。两路解说不同时多半对不上，只能当辅助。</div></li>
       <li><b>网页面板这期做不做？</b><div class="opt">不做的话，电视上的融合频道就不能改名（默认用画面源台名），只能在竖屏改。</div></li>
-      <li><b>订阅源改名的问题，要不要顺手修？</b><div class="opt">按代码看，改订阅源的名字或地址时，现在什么都不迁移：收藏会显示「来源已删除」，引用它的聚合配置也会悄悄少掉这个子源（<code>resolveAggregateSubSources</code> 按名字 + 地址精确匹配）。融合频道这期会在改名时迁移引用；收藏和聚合要不要一起改，另开一个提交？</div></li>
+      <li><b>订阅源改名的问题，要不要顺手修？</b><div class="opt">按代码看，改订阅源的名字或地址时，现在什么都不迁移：收藏会显示「来源已删除」，引用它的聚合配置也会悄悄少掉这个子源（<code>resolveAggregateSubSources</code> 按名字 + 地址精确匹配）。融合频道不引用订阅源，不受这个问题影响；收藏和聚合要不要另开一个提交修？</div></li>
       <li><b>线路面板要不要显示「来自 子源名」？</b><div class="opt">聚合合并时给线路记下来源子源，线路面板第二行显示出来。不只融合频道受益，所有用聚合的人都能看出线路 2 是哪个源的。</div></li>
     </ol>
   </section>
@@ -984,7 +987,7 @@ function buildBuffering() {
 
 /* ───────── 电视：频道页 ───────── */
 /**
- * m = { mode: 'normal' | 'pickV' | 'pickA', src, g, area, hi, gi, fusions, video, stale, playingFusion, lineDrawer, snack }
+ * m = { mode: 'normal' | 'pickV' | 'pickA', src, g, area, hi, gi, fusions, video, playingFusion, lineDrawer, replace, audioName, subtitle, snack }
  * 普通模式：当前源的分组 + 末尾「融合频道」；选择模式：预览源的分组，不出现「融合频道」。
  */
 function pageModel(m) {
@@ -995,7 +998,7 @@ function pageModel(m) {
   const g = Math.min(m.g, chips.length - 1);
   let cards;
   if (normal && chips[g] === '融合频道') {
-    cards = m.fusions.map((f, i) => ({ no: f.no, name: f.name, prog: m.stale && i === 1 ? '声音来源已不在「备用线路」' : f.prog, plate: f.plate, tags: m.stale && i === 1 ? [['失效', 'err']] : [['融合', 't']], fusion: i }));
+    cards = m.fusions.map((f, i) => ({ no: f.no, name: f.name, prog: f.prog, plate: f.plate, tags: [['融合', 't']], fusion: i }));
   } else {
     cards = src.groups[g].chs.map((c) => {
       const why = normal ? '' : disabledReason(src, c, m.video, m.mode === 'pickV');
@@ -1004,8 +1007,8 @@ function pageModel(m) {
       return { no: c.no, name: c.name, prog: prog, plate: c.plate, dis: !!why, why: why, tags: nLines > 1 ? [[String(nLines)]] : [], ch: c };
     });
   }
-  const title = normal ? '全部频道' : (m.mode === 'pickV' ? '新建融合频道 · 选画面' : (m.replace ? '换声音来源' : '新建融合频道 · 选声音'));
-  const sub = m.mode === 'pickA' && m.video ? '画面：' + m.video.name + ' · ' + m.video.src : '';
+  const title = normal ? '全部频道' : (m.mode === 'pickV' ? (m.replace ? '换画面来源' : '新建融合频道 · 选画面') : (m.replace ? '换声音来源' : '新建融合频道 · 选声音'));
+  const sub = m.subtitle || (m.mode === 'pickA' && m.video ? '画面：' + m.video.name + ' · ' + m.video.src : (m.mode === 'pickV' && m.replace && m.audioName ? '声音不变：' + m.audioName : ''));
   const heads = normal ? [['plus', '新建融合频道', 'new']] : [['sub', '订阅源：' + src.name + (src.agg ? '（聚合）' : ''), 'src']];
   return { chips: chips, g: g, cards: cards, title: title, sub: sub, heads: heads, normal: normal };
 }
@@ -1039,7 +1042,7 @@ function buildActions(m, a) {
     box = '<div class="abs drawer"><div class="dr-title">删除这个融合频道？</div><div class="dr-sub">「' + esc(f.name) + '」从融合频道分组移除，<br>两个原频道不受影响。</div>' +
       '<div class="dlg-btns"><span class="dbtn' + (a.cfocus === 0 ? ' focus' : '') + '">取消</span><span class="dbtn' + (a.cfocus === 1 ? ' focus' : '') + '" style="color:' + (a.cfocus === 1 ? '' : 'var(--m-err)') + '">删除</span></div></div>';
   } else {
-    const items = [['tune', '校准声音'], ['swap', '换声音来源'], ['del', '删除', 'danger'], ['back', '返回']];
+    const items = [['tune', '校准声音'], ['video', '换画面来源'], ['swap', '换声音来源'], ['del', '删除', 'danger']];
     box = '<div class="abs drawer"><div class="dr-title">' + esc(f.name) + '</div><div class="dr-sub">画面 ' + esc(f.video) + ' · 声音 ' + esc(f.audio) + '</div><div class="dr-grid">' +
       items.map((it, i) => '<span class="li' + (it[2] ? ' ' + it[2] : '') + (i === a.focus ? ' focus' : '') + '">' + ic(it[0]) + '<span>' + it[1] + '</span></span>').join('') + '</div></div>';
   }
@@ -1059,7 +1062,7 @@ const tv = {
 };
 const tvStage = $('#tvStage');
 const isPage = (s) => s === 'chan' || s === 'group' || s === 'pickV' || s === 'pickA';
-const pageInput = () => ({ mode: tv.mode, src: tv.src, g: tv.g, area: tv.area, hi: tv.hi, gi: tv.gi, fusions: tv.fusions, video: tv.video, playingFusion: tv.playing === 'fusion', lineDrawer: tv.lineDrawer, replace: tv.replace, snack: tv.snack });
+const pageInput = () => ({ mode: tv.mode, src: tv.src, g: tv.g, area: tv.area, hi: tv.hi, gi: tv.gi, fusions: tv.fusions, video: tv.video, playingFusion: tv.playing === 'fusion', lineDrawer: tv.lineDrawer, replace: tv.replace, audioName: tv.audio.name, snack: tv.snack });
 const fusionChip = () => SOURCES[0].groups.length;
 
 function snack(text, err) {
@@ -1101,6 +1104,7 @@ function scrollQuick() {
 function tvReadout() {
   const s = tv.step;
   if (s === 'chan') return '首页进去的「全部频道」。顶栏新增「新建融合频道」；有融合频道时，分组 Chip 末尾多一个「融合频道」。播放时的选台面板一点不改。';
+  if (s === 'pickV' && tv.replace) return '换画面来源：选一个台当新的画面，声音不变；选完进校准页再对一次。';
   if (s === 'pickV') return '选画面：和平时浏览一样，确认即选中。顶栏「订阅源」只换这里预览的源，<b>不切换当前源</b>（样机里确认一次换下一个源）。';
   if (s === 'pickA') return tv.lineDrawer ? '线路面板：画面在用的那条置灰，第二行写来自哪个子源（建议新增）。▲▼ 选，确认进校准页，返回关闭。'
     : '选声音：画面那个台只有一条线路时置灰。按 ▲ 到顶栏换订阅源。「体育合集」是聚合配置，里面的 CCTV-5 体育有 3 条线路，可以选另一条。';
@@ -1118,8 +1122,8 @@ function go(step, o) {
   o = o || {};
   tv.lineDrawer = null;
   if (step === 'chan') { Object.assign(tv, { mode: 'normal', replace: false, src: 0, g: 0, area: 'head', hi: 0, gi: 0 }); }
-  if (step === 'group') { ensureCctv5(); Object.assign(tv, { mode: 'normal', replace: false, src: 0, g: fusionChip(), area: 'grid', gi: o.gi || 0 }); }
-  if (step === 'pickV') { Object.assign(tv, { mode: 'pickV', replace: false, video: null, src: 0, g: 0, area: 'grid', gi: 1 }); }
+  if (step === 'group') { if (!o.keep) ensureCctv5(); Object.assign(tv, { mode: 'normal', replace: false, src: 0, g: fusionChip(), area: 'grid', gi: o.gi || 0 }); }
+  if (step === 'pickV') { Object.assign(tv, { mode: 'pickV', replace: !!o.replace, video: null, src: 0, g: 0, area: 'grid', gi: 1 }); }
   if (step === 'pickA') {
     tv.mode = 'pickA'; tv.replace = !!o.replace;
     if (!tv.video) tv.video = VIDEO_DEFAULT();
@@ -1149,7 +1153,7 @@ function toCalibFromPick(audio) {
 }
 function pageBack() {
   if (tv.step === 'pickA') return tv.replace ? go('actions', { target: tv.calibTarget }) : go('pickV');
-  if (tv.step === 'pickV') return go('chan');
+  if (tv.step === 'pickV') return tv.replace ? go('actions', { target: tv.calibTarget }) : go('chan');
   snack('（返回首页）'); renderTv();
 }
 function pageKey(k) {
@@ -1194,6 +1198,7 @@ function pageKey(k) {
       else if (tv.mode === 'pickV') {
         const src = SOURCES[tv.src];
         tv.video = { no: c.no, name: c.name, plate: c.plate, prog: c.ch.prog, src: src.agg ? c.ch.lines[0] : src.name };
+        if (tv.replace) return go('calib', { mode: 'saved', offset: (tv.fusions[tv.calibTarget] || { offset: 0 }).offset, from: 'page' });
         return go('pickA', { keepPos: true });
       } else if (c.ch.lines && c.ch.lines.length > 1) {
         const first = c.ch.lines.findIndex((from) => !(tv.video && tv.video.name === c.name && from === tv.video.src));
@@ -1243,14 +1248,18 @@ function tvKey(k, rep) {
           snack('已保存到频道页的「融合频道」分组'); return go('saved');
         }
         const f = tv.fusions[tv.calibTarget];
+        if (f && tv.video && f.video !== tv.video.name) {
+          if (f.name === f.video) f.name = tv.video.name;
+          Object.assign(f, { video: tv.video.name, no: tv.video.no || f.no, plate: tv.video.plate || f.plate, prog: tv.video.prog || f.prog });
+        }
         if (f) Object.assign(f, { audio: tv.audio.name, where: tv.audio.where, offset: c.offset, radio: tv.audio.radio, aplate: tv.audio.plate });
         snack('偏移已保存');
-        return tv.calibFrom === 'play' ? go('play') : go('group', { gi: tv.calibTarget });
+        return tv.calibFrom === 'play' ? go('play') : go('group', { gi: tv.calibTarget, keep: true });
       }
       return c.mode === 'temp' ? go('pickA', { keepPos: true }) : go('pickA', { replace: true });
     } else if (k === 'back') {
       if (c.mode === 'temp') { snack('没保存，回到选声音'); return go('pickA', { keepPos: true }); }
-      return tv.calibFrom === 'play' ? go('play') : go('group', { gi: tv.calibTarget });
+      return tv.calibFrom === 'play' ? go('play') : go('group', { gi: tv.calibTarget, keep: true });
     }
   } else if (s === 'saved') {
     if (k === 'ok') return go('group');
@@ -1270,13 +1279,14 @@ function tvKey(k, rep) {
     } else {
       if (k === 'left' || k === 'right') a.focus = (a.focus & 2) | (k === 'left' ? 0 : 1);
       else if (k === 'up' || k === 'down') a.focus = (a.focus & 1) | (k === 'up' ? 0 : 2);
-      else if (k === 'back' || (k === 'ok' && a.focus === 3)) { tv.step = 'group'; tv.area = 'grid'; tv.gi = a.target; }
-      else if (k === 'ok' && (a.focus === 0 || a.focus === 1)) {
+      else if (k === 'back') { tv.step = 'group'; tv.area = 'grid'; tv.gi = a.target; }
+      else if (k === 'ok' && a.focus < 3) {
         const f = tv.fusions[a.target] || tv.fusions[0];
         tv.calibTarget = a.target; tv.audio = { name: f.audio, where: f.where, radio: f.radio, plate: f.aplate };
         tv.video = { no: f.no, name: f.video, plate: f.plate, prog: f.prog, src: '家庭订阅' };
-        return a.focus === 0 ? go('calib', { mode: 'saved', offset: f.offset, from: 'page' }) : go('pickA', { replace: true });
-      } else if (k === 'ok' && a.focus === 2) { a.confirm = true; a.cfocus = 0; }
+        if (a.focus === 0) return go('calib', { mode: 'saved', offset: f.offset, from: 'page' });
+        return a.focus === 1 ? go('pickV', { replace: true }) : go('pickA', { replace: true });
+      } else if (k === 'ok' && a.focus === 3) { a.confirm = true; a.cfocus = 0; }
     }
   }
   renderTv();
@@ -1351,13 +1361,13 @@ function renderPh() {
     if (st === 'actions') {
       const f = ph.fusions[ph.target] || ph.fusions[0];
       html += '<div class="abs p-scrim" data-pa="close"></div><div class="abs sheet"><div class="hd"></div><div class="st">' + esc(f.name) + '</div><div class="ss">画面 ' + esc(f.video) + ' · 声音 ' + esc(f.audio) + '</div><div class="sl">' +
-        [['tune', '校准声音', 'cal'], ['swap', '换声音来源', 'swap'], ['edit', '改名', 'rename'], ['del', '删除', 'del']].map((it) => '<span class="li' + (it[2] === 'del' ? ' danger' : '') + '" data-pa="' + it[2] + '" style="cursor:pointer">' + ic(it[0]) + '<span>' + it[1] + '</span></span>').join('') + '</div></div>';
+        [['tune', '校准声音', 'cal'], ['video', '换画面来源', 'swapV'], ['swap', '换声音来源', 'swap'], ['edit', '改名', 'rename'], ['del', '删除', 'del']].map((it) => '<span class="li' + (it[2] === 'del' ? ' danger' : '') + '" data-pa="' + it[2] + '" style="cursor:pointer">' + ic(it[0]) + '<span>' + it[1] + '</span></span>').join('') + '</div></div>';
     }
   } else if (st === 'pick') {
     const src = SOURCES[ph.s], grp = src.groups[Math.min(ph.g, src.groups.length - 1)];
     const forVideo = ph.pickStage === 'V';
-    const title = forVideo ? '选画面' : (ph.mode === 'replace' ? '换声音来源' : '选声音');
-    const sub = forVideo ? '新建融合频道 · 第 1 步' : '画面：' + (ph.video ? ph.video.name + ' · ' + ph.video.src : '');
+    const title = forVideo ? (ph.mode === 'replaceV' ? '换画面来源' : '选画面') : (ph.mode === 'replace' ? '换声音来源' : '选声音');
+    const sub = forVideo ? (ph.mode === 'replaceV' ? '声音不变：' + ph.audio : '新建融合频道 · 第 1 步') : '画面：' + (ph.video ? ph.video.name + ' · ' + ph.video.src : '');
     html = STATUS + phBar(title, sub, '') +
       '<div class="abs p-page"><div class="p-chips" style="margin-top:0">' + SOURCES.map((x, i) => '<span class="pchip' + (i === ph.s ? ' sel' : '') + '" data-psrc="' + i + '" style="cursor:pointer">' + (i === ph.s ? ic('check', 16) : '') + x.name + '</span>').join('') + '</div>' +
       '<div class="p-chips" style="margin-top:8px">' + src.groups.map((x, i) => '<span class="pchip' + (x === grp ? ' sel' : '') + '" data-pgrp="' + i + '" style="cursor:pointer;' + (x === grp ? '' : 'background:transparent;box-shadow:inset 0 0 0 1px var(--m-line)') + '">' + x.name + '</span>').join('') + '</div>' +
@@ -1381,7 +1391,7 @@ function renderPh() {
   $$('#phSteps button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ph === st)));
   $('#phReadout').innerHTML = st === 'calib' ? alignText(ph.offset)
     : st === 'chan' ? '点红框里的「新建融合」开始；有融合频道时 Chip 末尾多一个「融合频道」。'
-    : st === 'pick' ? (ph.pickStage === 'V' ? '先点一个台当画面。' : '再点一个台当声音；顶部 Chip 切换的是这里预览的订阅源，不切换当前源。')
+    : st === 'pick' ? (ph.pickStage === 'V' ? (ph.mode === 'replaceV' ? '换画面：点一个台当新的画面，声音不变，选完进校准页再对一次。' : '先点一个台当画面。') : '再点一个台当声音；顶部 Chip 切换的是这里预览的订阅源，不切换当前源。')
     : st === 'group' ? '长按（或右键）一行出操作。' : '';
   const range = $('#phRange', phStage);
   if (range) range.addEventListener('input', () => setPhOffset(parseFloat(range.value)));
@@ -1417,7 +1427,11 @@ phStage.addEventListener('click', (e) => {
   if (t.dataset.pch) {
     const src = SOURCES[ph.s], grp = src.groups[Math.min(ph.g, src.groups.length - 1)], ch = grp.chs[+t.dataset.pch];
     if (disabledReason(src, ch, ph.video, ph.pickStage === 'V')) return;
-    if (ph.pickStage === 'V') { ph.video = { name: ch.name, src: src.agg ? ch.lines[0] : src.name }; return phGo('pick', { stage: 'A', keepPos: true }); }
+    if (ph.pickStage === 'V') {
+      ph.video = { name: ch.name, src: src.agg ? ch.lines[0] : src.name };
+      if (ph.mode === 'replaceV') return phGo('calib', { mode: 'saved' });
+      return phGo('pick', { stage: 'A', keepPos: true });
+    }
     if (ch.lines && ch.lines.length > 1) {
       const i = Math.max(0, ch.lines.findIndex((from) => !(ph.video && ph.video.name === ch.name && from === ph.video.src)));
       ph.audio = ch.name + ' · 线路 ' + (i + 1); ph.where = src.name + ' · 来自 ' + ch.lines[i]; ph.radio = false; ph.aplate = ch.plate;
@@ -1435,9 +1449,10 @@ phStage.addEventListener('click', (e) => {
       const idx = ph.fusions.findIndex((f) => f.video === v.name); if (idx >= 0) ph.fusions.splice(idx, 1);
       ph.fusions.unshift(Object.assign(CCTV5_FUSION(), { name: v.name, video: v.name, audio: ph.audio || 'CCTV-5 赛事原声', where: ph.where || '备用线路 · 央视', offset: ph.offset, radio: ph.radio, aplate: ph.aplate }));
       phSnack('已保存到「融合频道」分组');
-    } else { const f = ph.fusions[ph.target] || ph.fusions[0]; if (f) { f.offset = ph.offset; if (ph.audio) { f.audio = ph.audio; f.where = ph.where; f.radio = ph.radio; f.aplate = ph.aplate; } } phSnack('偏移已保存'); }
+    } else { const f = ph.fusions[ph.target] || ph.fusions[0]; if (f) { f.offset = ph.offset; if (ph.video && ph.video.name !== f.video) { if (f.name === f.video) f.name = ph.video.name; f.video = ph.video.name; } if (ph.audio) { f.audio = ph.audio; f.where = ph.where; f.radio = ph.radio; f.aplate = ph.aplate; } } phSnack('偏移已保存'); }
     phGo('group');
   }
+  else if (a === 'swapV') { const f = ph.fusions[ph.target] || ph.fusions[0]; ph.audio = f.audio; ph.where = f.where; ph.radio = !!f.radio; ph.aplate = f.aplate || ''; ph.offset = f.offset; phGo('pick', { stage: 'V', mode: 'replaceV' }); }
   else if (a === 'swap') { const f = ph.fusions[ph.target] || ph.fusions[0]; ph.video = { name: f.video, src: '家庭订阅' }; phGo('pick', { stage: 'A', mode: 'replace' }); }
   else if (a === 'cal') { const f = ph.fusions[ph.target] || ph.fusions[0]; ph.offset = f.offset; ph.audio = f.audio; ph.where = f.where; ph.radio = !!f.radio; ph.aplate = f.aplate || ''; ph.video = { name: f.video, src: '家庭订阅' }; phGo('calib', { mode: 'saved' }); }
   else if (a === 'rename') { phSnack('弹出现有的文本输入对话框'); phGo('group'); }
@@ -1480,7 +1495,7 @@ $$('[data-static]').forEach((st) => {
   const both = [CCTV5_FUSION()].concat(defaultFusions());
   if (kind === 'audioFail') mount(st, 'tv', buildSaved({ fusionName: 'CCTV-5 体育', orig: true, snack: { text: '声音源播放失败，已改用画面源的原声' } }));
   else if (kind === 'buffering') mount(st, 'tv', buildBuffering());
-  else if (kind === 'stale') mount(st, 'tv', buildPage({ mode: 'normal', src: 0, g: 3, area: 'grid', gi: 1, fusions: both, stale: true }));
+  else if (kind === 'otherSrc') mount(st, 'tv', buildPage({ mode: 'normal', src: 1, g: 2, area: 'chips', fusions: both, subtitle: '当前订阅源：备用线路' }));
   else if (kind === 'calibRadio') mount(st, 'tv', buildCalibPage({ mode: 'saved', row: 0, btn: 0, offset: 1.2, videoName: 'CCTV-5 体育', audioName: '广东体育广播', radio: true, audioPlate: '粤体' }));
   else if (kind === 'calibFar') mount(st, 'tv', buildCalibPage({ mode: 'temp', row: 0, btn: 0, offset: -6, videoName: 'CCTV-5 体育', audioName: 'CCTV-5 赛事原声' }));
   else if (kind === 'calibOne') mount(st, 'tv', buildCalibPage({ mode: 'temp', row: 0, btn: 0, offset: 0.4, videoName: 'CCTV-5 体育', audioName: 'CCTV-5 赛事原声', noA: true }));
