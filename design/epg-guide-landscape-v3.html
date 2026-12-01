@@ -233,19 +233,16 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
 .l-icon { border-radius: 10px; overflow: hidden; background: var(--m-plate); }
 .l-icon .pimg-t { font-size: 15px; line-height: 20px; }
 .l-text { overflow: hidden; }
-/* 方案 B：照经典选台（VideoOverlayScrim）——内容不画底板，整块放在一片从边缘升起的渐变上：
-   屏幕边缘 86% → 内容外缘往里 32dp 处 74% → 再 152dp（侧边）/ 104dp（上下）内按 smoothstep 淡到 0；渐变外的画面不挡 */
-.ramp-start { pointer-events: none; background: linear-gradient(90deg,
-  color-mix(in srgb, var(--m-scrim) 86%, transparent) 0px,
-  color-mix(in srgb, var(--m-scrim) 74%, transparent) calc(100% - 152px),
-  color-mix(in srgb, var(--m-scrim) 70.8%, transparent) calc(100% - 133px),
-  color-mix(in srgb, var(--m-scrim) 62.4%, transparent) calc(100% - 114px),
-  color-mix(in srgb, var(--m-scrim) 50.6%, transparent) calc(100% - 95px),
-  color-mix(in srgb, var(--m-scrim) 37%, transparent) calc(100% - 76px),
-  color-mix(in srgb, var(--m-scrim) 23.4%, transparent) calc(100% - 57px),
-  color-mix(in srgb, var(--m-scrim) 11.6%, transparent) calc(100% - 38px),
-  color-mix(in srgb, var(--m-scrim) 3.2%, transparent) calc(100% - 19px),
-  transparent 100%); }
+/* 方案 B：照经典选台——渐变上的内容一律不画底：节目块只留分隔线，台标不加底板，已选用主题色字 + ✓，唯一的实心块是焦点胶囊。
+   渐变曲线同 VideoOverlayScrim：屏幕边缘 86% → 内容外缘往里 32dp 处 74% → 再 152dp（侧边）/ 104dp（上下）内按 smoothstep 淡到 0。
+   横屏的两片渐变（左边缘 + 底边）在 canvas 里按 max 合成，交叠处不变浓 */
+.l-scrimcv { width: 960px; height: 540px; pointer-events: none; }
+.tv.bare .g-cell { background: transparent; }
+.tv.bare .g-cell::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: color-mix(in srgb, var(--m-fg) 26%, transparent); }
+.tv.bare .g-cell.focus::before { display: none; }
+.tv.bare .g-ch .plate { background: transparent; color: var(--m-fg); }
+.tv.bare .g-ri.sel { background: transparent; color: var(--m-primary); }
+.g-ri .ck { margin-left: auto; }
 .ramp-bottom { pointer-events: none; background: linear-gradient(0deg,
   color-mix(in srgb, var(--m-scrim) 86%, transparent) 0px,
   color-mix(in srgb, var(--m-scrim) 74%, transparent) calc(100% - 104px),
@@ -257,7 +254,6 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
   color-mix(in srgb, var(--m-scrim) 11.6%, transparent) calc(100% - 26px),
   color-mix(in srgb, var(--m-scrim) 3.2%, transparent) calc(100% - 13px),
   transparent 100%); }
-.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
 /* 压在画面上、没有渐变托底的字：纯白 + 半透明黑描边（同播放页右上角 OutlineText） */
 .l-badge { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; color: #fff; text-shadow: 1px 0 0 rgba(0,0,0,.34), -1px 0 0 rgba(0,0,0,.34), 0 1px 0 rgba(0,0,0,.34), 0 -1px 0 rgba(0,0,0,.34), 0 1px 4px rgba(0,0,0,.3); }
 
@@ -351,7 +347,7 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
   <h1>节目指南第三版</h1>
   <p class="lede">第二版把密度做上去了（约 7 行 × 3 小时），但看着还是别扭：三张卡片套着框、顶部信息区挤、日期混在频道列表里、节目块四种底色、焦点越往下离信息区越远。这一版照 Google 官方三套节目指南的共同做法重排：<b>不套卡片</b>，<b>信息区放宽</b>，<b>网格从「现在」开始</b>，<b>节目块只放一行标题</b>，<b>焦点行固定在信息区正下方</b>，<b>分组连成一条列表</b>。密度保持第二版定下的 200dp/小时、44dp 行高。</p>
 
-  <div class="status" style="margin-top:16px">状态：<b>设计稿，未实现</b>。修订 1（按 12-01 反馈）：信息区做成两个方案对比——<b>A 大预览窗</b>（288×162，不做 Google TV 直播页那种上半屏大图）和 <b>B 视频做背景</b>（实时画面铺满整页，照经典选台只在指南底下铺一片左边缘渐变，右边的画面不挡）；<b>节目图在两个方案里都显示</b>；<b>新增竖屏改版</b>。用下面工具栏切换，横竖屏样机一起变。</div>
+  <div class="status" style="margin-top:16px">状态：<b>设计稿，未实现</b>。修订 1（按 12-01 反馈）：信息区做成两个方案对比——<b>A 大预览窗</b>（288×162，不做 Google TV 直播页那种上半屏大图）和 <b>B 视频做背景</b>（实时画面铺满整页，照经典选台：各栏不画底，字直接压在跟随主题色的边缘渐变上，画面从底下透出来）；<b>节目图在两个方案里都显示</b>；<b>新增竖屏改版</b>。用下面工具栏切换，横竖屏样机一起变。</div>
 
   <!-- ───────── Google ───────── -->
   <section class="blk">
@@ -572,7 +568,7 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
     </div>
     <div class="variants">
       <div class="variant"><h3>A 大预览窗</h3>实时预览从现在的 156×88（第一稿 224×126）放大到 <b>288×162</b>（约屏宽的 30%），仍是信息区右侧一个圆角窗口；信息区 162 高，网格约 6.3 行。</div>
-      <div class="variant"><h3>B 视频做背景</h3>聚焦频道的实时画面<b>铺满整页</b>，照经典选台的做法：指南各栏不画底板，整块放在<b>一片从左边升起的渐变</b>上，渐变只铺到内容右缘外 120dp，<b>右边约 200dp 的画面完全不挡</b>，中间 150dp 是过渡。代价是时间轴收到 640 为止，一屏约 <b>1.5 小时</b>（A 是 3.1 小时）；信息区 136 高，网格约 6.8 行。</div>
+      <div class="variant"><h3>B 视频做背景</h3>聚焦频道的实时画面<b>铺满整页</b>，照经典选台的做法：节目块、台标、左栏都<b>不画底</b>，字直接压在跟随主题色的边缘渐变上，画面从底下透出来；右上角没内容的地方完全不挡。唯一的实心块是焦点胶囊。布局同 A，只是去掉预览窗：信息区 136 高，网格约 6.8 行 × 3.1 小时。</div>
       <div class="variant"><h3>两个方案都有</h3><b>节目图</b>（EPG 里节目自带的 icon）放在信息区最左边 144×81，节目没图就收起；预览不再被节目图顶掉。网格里正在播且够宽的节目块带 64×36 缩略图（11-16 定的规则）。</div>
     </div>
     <div class="stage interactive" id="stage-v3" data-canvas="960" tabindex="0" aria-label="第三版横屏样机，聚焦后用方向键操作"></div>
@@ -635,10 +631,10 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
           <tr><td>页面边距</td><td>左右 24 / 上下 12</td><td class="new">左 32 / 上 24；网格向右、向下出血，底部 44dp 渐隐</td></tr>
           <tr><td>容器</td><td>三张卡片（pageCard，圆角 20）</td><td class="new">无</td></tr>
           <tr><td>左栏</td><td>120 宽卡片，项高 36，圆角 12</td><td class="new">136 宽无底；标题「节目指南」20sp；项高 40 全圆角，15sp；第一项日期，分隔线下是分组</td></tr>
-          <tr><td>信息区</td><td>104 高；四行字 + 立即观看 + 预览 156×88（+ 节目图 156×88）</td><td class="new">A：162 高，右侧预览窗 288×162；B：136 高，无窗口，画面在整页背景里，文字列到 640 为止。都是 13sp 频道行 / 24sp 标题（最多两行）/ 14sp 时间行 / 14sp 简介（放得下几行放几行）；不放按钮</td></tr>
+          <tr><td>信息区</td><td>104 高；四行字 + 立即观看 + 预览 156×88（+ 节目图 156×88）</td><td class="new">A：162 高，右侧预览窗 288×162；B：136 高，无窗口，画面在整页背景里。都是 13sp 频道行 / 24sp 标题（最多两行）/ 14sp 时间行 / 14sp 简介（放得下几行放几行）；不放按钮</td></tr>
           <tr><td>节目图</td><td>信息区左侧 156×88，与预览同尺寸</td><td class="new">信息区左侧 144×81，圆角 10，没图收起（收起时文字列从 184 起）</td></tr>
-          <tr><td>B 的遮罩</td><td>—</td><td class="new">直接用 <code>VideoOverlayScrim(edge = Start)</code>：颜色 <code>videoOverlay.scrim</code>（surfaceContainerHighest），宽 = 内容右缘 640 + 120 = 760；屏幕左缘 86% → 608dp 处 74% → 760dp 淡到 0（smoothstep）。右上角「● 正在直播 · 台名」用描边白字，不加底</td></tr>
-          <tr><td>B 的时间轴</td><td>—</td><td class="new">342–640（298dp ≈ 1.5 小时），右端 40dp 渐隐，表示后面还有；焦点左右移动照样带 48dp 前瞻</td></tr>
+          <tr><td>B 的渐变</td><td>—</td><td class="new">颜色 <code>videoOverlay.scrim</code>（surfaceContainerHighest），曲线同 <code>VideoOverlayScrim</code>（边缘 86% → 内容处 74% → 内容外淡到 0）。两片：左边缘一片宽 = 信息区文字右缘 624 + 120，托左栏和信息区；底边一片高 = 网格 368 + 80，托网格；交叠处取较浓者，不叠加。右上角约 216×92 完全不挡，「● 正在直播 · 台名」用描边白字</td></tr>
+          <tr><td>B 的内容</td><td>—</td><td class="new">节目块不填色，每块开头一条 1dp 分隔线（onSurface 26%），已播文字 58%；台标不加底板；左栏已选 = 主题色字 + ✓；焦点胶囊是唯一的实心块（同经典选台）</td></tr>
           <tr><td>时间表头</td><td>24 高，半点刻度；红色时间胶囊 + 3dp 半透明线</td><td class="new">24 高，半点刻度；左角显示日期；红点 + 红字时间 + 2dp 红线，离现在太近的刻度字隐藏</td></tr>
           <tr><td>日期</td><td>列表第一行，单行 chip 32 高</td><td class="new">左栏第一项 + 弹出列表（项高 36）</td></tr>
           <tr><td>网格起点</td><td>现在居中</td><td class="new">当前半点</td></tr>
@@ -675,9 +671,9 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
     <div class="eyebrow">实现要点与工作量</div>
     <p class="note">按代码推算，没有上设备测帧时间。第二版的轻量节目块、共享分钟时钟、视口外不可聚焦都保留。</p>
     <div class="cards">
-      <div class="card-s"><h3>B：视频做背景怎么做</h3><p>预览播放器的 SurfaceView 铺满整页、放在最底层；上面照 <code>ClassicChannelScreenWrapper</code> 的写法：一个 <code>Layout</code> 先量内容，再按内容右缘 + <code>SideExtent</code> 定 <code>VideoOverlayScrim(edge = Start)</code> 的宽度。没有预览（加载中、线路全禁用、纯音频）时回落到主题背景。</p>
+      <div class="card-s"><h3>B：视频做背景怎么做</h3><p>预览播放器的 SurfaceView 铺满整页、放在最底层；上面照经典选台：<code>VideoOverlayScrim</code> 的 Start 一片 + Bottom 一片，交叠按 max 合成（现成的 <code>startScrimWidthPxProvider</code> 逻辑）；网格、左栏改成不画底的样式。没有预览（加载中、线路全禁用、纯音频）时回落到主题背景。</p>
         <div class="was">A 和 B 都是同一个解码器、同一路流，解码量一样</div>
-        <div class="now">B 多一片 760×540 渐变，复用现成组件；设置里选了 TextureView 渲染时，全屏合成比小窗多吃 GPU</div></div>
+        <div class="now">B 多两片边缘渐变，复用现成组件；设置里选了 TextureView 渲染时，全屏合成比小窗多吃 GPU</div></div>
       <div class="card-s"><h3>焦点行固定在顶部</h3><p>LazyColumn 外包一层自定义 <code>BringIntoViewSpec</code>（<code>LocalBringIntoViewSpec</code>），把聚焦行对齐到列表顶部；分组首行对齐到它的分组标题。</p>
         <div class="was">第二版：焦点到可视区底部才滚</div>
         <div class="now">第三版：每次上下都滚一行，新组合 1 行</div></div>
@@ -699,7 +695,7 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
   <section class="blk">
     <div class="eyebrow">待确认</div>
     <ol class="ask">
-      <li><b>信息区</b>：A 大预览窗（288×162，网格 3.1 小时）还是 B 视频做背景（照经典选台铺左边渐变，右边约 200dp 画面不挡，网格 1.5 小时）。横竖屏跟同一个选择。<div class="opt">也可以两个都做成设置项，默认 A。</div></li>
+      <li><b>信息区</b>：A 大预览窗（288×162，网格 3.1 小时）还是 B 视频做背景（照经典选台：不画底，字压在边缘渐变上，画面透出来；网格同 A）。横竖屏跟同一个选择。<div class="opt">也可以两个都做成设置项，默认 A。</div></li>
       <li><b>节目图位置</b>：信息区最左边 144×81，比预览小。11-16 定的是「和预览同尺寸、左右对称」——预览放大到 288×162 后，同尺寸会把标题挤到约 130dp。<div class="opt">备选：节目图只留在详情弹窗和网格缩略图里。</div></li>
       <li><b>确认键</b>：正在播的节目按确认直接换台（AOSP 同款），已播 / 未播弹详情，长按任何块弹详情。<div class="opt">备选：保持现在「一律弹详情」，那信息区要加回「立即观看」按钮。</div></li>
       <li><b>焦点行位置</b>：固定在网格第一行（Google TV，信息区正下方）。<div class="opt">备选：固定在第二行，多看一行上文。</div></li>
@@ -943,7 +939,6 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
       R.slots.push({ m, span: s.querySelector('span') });
     }
     R.tracks.push(tr);
-    return clip;
   }
   function fit() {
     document.querySelectorAll('[data-canvas]').forEach(s => {
@@ -1048,17 +1043,14 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
   const LG = { padL: 32, padT: 24, railW: 136, mainX: 184, textR: 624, heroR: 928, chW: 152, chGap: 6, rowH: 44, rowGap: 6,
     hourW: 200, look: 48, icW: 144, icH: 81, winW: 288, winH: 162 };
   LG.tlX = LG.mainX + LG.chW + LG.chGap;
-  // A 的时间轴向右出血到屏幕边；B 收到 640（= 内容右缘），右边留给画面
-  LG.vpA = 960 - LG.tlX;
-  LG.vpB = 640 - LG.tlX;
-  let VP = LG.vpA;
+  LG.vp = 960 - LG.tlX;
   const HW = LG.hourW / 60;
   const LL = buildLayout(28, LG.rowH, LG.rowGap, 8);
   const lgeo = v => {
     const heroH = v === 'A' ? 162 : 136, hdrY = LG.padT + heroH + 12, listY = hdrY + 28;
     return { heroH, hdrY, listY, listH: 540 - listY };
   };
-  const clampLX = sx => clamp(sx, T0 * HW, T1 * HW - VP);
+  const clampLX = sx => clamp(sx, T0 * HW, T1 * HW - LG.vp);
   const lr0 = LL.rows.findIndex(r => r.g === 1 && r.ch.id === 'c1');
   const LSX0 = Math.floor(NOW / 30) * 30 * HW;
   const LS = { area: 'grid', row: lr0, cell: liveIdx(LL.rows[lr0].ch), at: NOW, sx: LSX0, sy: 0, dateSel: TODAY, rail: 2, group: 1, pop: TODAY,
@@ -1070,15 +1062,17 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
     stage.textContent = '';
     const B = OPTS.variant === 'B', g = lgeo(OPTS.variant);
     const tv = document.createElement('div');
-    tv.className = 'cv tv';
+    tv.className = 'cv tv' + (B ? ' bare' : '');
     stage.appendChild(tv);
-    VP = B ? LG.vpB : LG.vpA;
-    LS.sx = clampLX(LS.sx);
     const R = RL = { tv, g, B, cells: [], rail: [], slots: [], tracks: [], maxSy: Math.max(0, LL.contentH - g.listH) };
     if (B) {
-      // 画面铺满；指南整块放在一片左边缘渐变上，渐变宽 = 内容右缘 + 120（同 ClassicChannelScreenWrapper）
+      // 画面铺满；上面一层跟随主题色的渐变（左边缘托左栏和信息区、底边托网格），内容不画底，画面从底下透出来
       R.bg = box(tv, 'abs vid', 0, 0, 960, 540);
-      box(tv, 'abs ramp-start', 0, 0, LG.tlX + VP + 120, 540);
+      R.scrim = document.createElement('canvas');
+      R.scrim.className = 'abs l-scrimcv';
+      R.scrim.width = 480; R.scrim.height = 270;
+      tv.appendChild(R.scrim);
+      paintScrimL(R.scrim, g);
       R.badge = box(tv, 'abs l-badge', null, LG.padT, null, null, '');
       R.badge.style.right = '32px';
     }
@@ -1100,8 +1094,7 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
     }
     // 时间表头
     R.hdrDate = box(tv, 'abs g-hd-date tnum ell', LG.mainX, g.hdrY, LG.chW, 24, '');
-    const hclip = mkHeader(tv, R, LG.tlX, g.hdrY, VP, 24, HW, LG.hourW);
-    if (B) hclip.classList.add('fade-r');
+    mkHeader(tv, R, LG.tlX, g.hdrY, LG.vp, 24, HW, LG.hourW);
     // 网格
     const lclip = box(tv, 'abs clip g-listclip', 0, g.listY, 960, g.listH);
     R.list = box(lclip, 'abs anim', 0, 0, 960, LL.contentH);
@@ -1110,7 +1103,7 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
       const { ch } = row;
       box(R.list, 'abs g-ch', LG.mainX, row.y, LG.chW, LG.rowH,
         `<div class="plate">${ch.logo}${FAV.has(ch.id) ? `<span class="g-fav">${svg('heart', 10)}</span>` : ''}</div><div class="g-chname">${esc(ch.name)}</div>`);
-      const clip = box(R.list, 'abs clip' + (B ? ' fade-r' : ''), LG.tlX, row.y, VP, LG.rowH);
+      const clip = box(R.list, 'abs clip', LG.tlX, row.y, LG.vp, LG.rowH);
       const tr = box(clip, 'abs anim', 0, 0, null, LG.rowH);
       R.tracks.push(tr);
       R.cells.push(ch.progs.map((p, j) => mkCell(tr, p, j, r, HW, LG.rowH, 'g-cell')));
@@ -1123,8 +1116,26 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
     const rows = g.listH / (LG.rowH + LG.rowGap);
     document.getElementById('v3-variant').textContent = B ? 'B 视频做背景' : 'A 大预览窗';
     document.getElementById('v3-rows').textContent = `约 ${rows.toFixed(1)} 行`;
-    document.getElementById('v3-hours').textContent = `约 ${(VP / LG.hourW).toFixed(1)} 小时`;
+    document.getElementById('v3-hours').textContent = `约 ${(LG.vp / LG.hourW).toFixed(1)} 小时`;
     fit();
+  }
+  // 左边缘：内容右缘 = 信息区文字右缘；底边：内容 = 时间表头到屏幕底。两片都按 VideoOverlayScrim 的曲线，交叠处取 max
+  function paintScrimL(cv, g) {
+    const hex = getComputedStyle(cv).getPropertyValue('--m-scrim').trim();
+    const [cr, cg, cb] = [1, 3, 5].map(o => parseInt(hex.slice(o, o + 2), 16));
+    const ss = u => { const t = clamp(u, 0, 1); return t * t * (3 - 2 * t); };
+    const ramp = (d, len, fade) => d >= len ? 0 : d <= len - fade ? 0.86 - 0.12 * d / (len - fade) : 0.74 * (1 - ss((d - len + fade) / fade));
+    const sLen = LG.textR + 120, bLen = 540 - g.hdrY + 80;
+    const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, kx = 960 / W, ky = 540 / H;
+    const img = ctx.createImageData(W, H);
+    for (let y = 0; y < H; y++) {
+      const b = ramp(540 - (y + 0.5) * ky, bLen, 104);
+      for (let x = 0; x < W; x++) {
+        const a = Math.max(ramp((x + 0.5) * kx, sLen, 152), b), o = (y * W + x) * 4;
+        img.data[o] = cr; img.data[o + 1] = cg; img.data[o + 2] = cb; img.data[o + 3] = Math.round(a * 255);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
   }
   function pinL(r) {
     const row = LL.rows[r];
@@ -1138,7 +1149,7 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
     if (ic) R.icon.innerHTML = imgHTML(ic);
     const left = ic ? LG.mainX + LG.icW + 16 : LG.mainX;
     R.text.style.left = px(left);
-    R.text.style.width = px((R.B ? LG.tlX + VP : LG.textR) - left);
+    R.text.style.width = px(LG.textR - left);
     const info = heroInfo(ch, p, st.dateSel);
     const desc = DESC[p.title] || '';
     R.text.innerHTML =
@@ -1175,7 +1186,8 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
       } else {
         const gr = GROUPS3[i - 1];
         e.className = 'abs g-ri' + (i - 1 === st.group ? ' sel' : '') + (focus ? ' focus' : '');
-        e.innerHTML = (gr.icon ? `<span class="ic">${svg(gr.icon, 18)}</span>` : '') + `<span class="ell">${esc(gr.name)}</span>`;
+        e.innerHTML = (gr.icon ? `<span class="ic">${svg(gr.icon, 18)}</span>` : '') + `<span class="ell">${esc(gr.name)}</span>` +
+          (R.B && i - 1 === st.group ? `<span class="ck">${svg('check', 16)}</span>` : '');
       }
     });
     R.pop.classList.toggle('show', st.area === 'pop');
@@ -1187,7 +1199,7 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
     R.list.style.transform = `translateY(${-st.sy}px)`;
     R.tracks.forEach(t => { t.style.transform = `translateX(${-st.sx}px)`; });
     paintCells(R.cells, st.sx, st.dateSel, (r, j) => st.area === 'grid' && st.row === r && st.cell === j);
-    paintNow(R, LG.tlX, HW, st.sx, LG.tlX + VP, today);
+    paintNow(R, LG.tlX, HW, st.sx, 960, today);
     heroL();
   }
 
@@ -1198,7 +1210,7 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
       const a = p.start * HW, b = p.end * HW;
       let sx = st.sx;
       if (a < sx + LG.look) sx = a - LG.look;
-      else if (b > sx + VP - LG.look) sx = Math.min(b - VP + LG.look, a - LG.look);
+      else if (b > sx + LG.vp - LG.look) sx = Math.min(b - LG.vp + LG.look, a - LG.look);
       st.sx = clampLX(sx);
     };
     const setAnchor = p => { st.at = Math.max(p.start, st.sx / HW) + 1; };
@@ -1489,7 +1501,7 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
   {
     const a = lgeo('A'), b = lgeo('B');
     const f = g => (g.listH / (LG.rowH + LG.rowGap)).toFixed(1);
-    document.getElementById('cmp-v3').textContent = `A：约 ${f(a)} 行 × ${(LG.vpA / LG.hourW).toFixed(1)} 小时；B：约 ${f(b)} 行 × ${(LG.vpB / LG.hourW).toFixed(1)} 小时（右侧留给画面）`;
+    document.getElementById('cmp-v3').textContent = `A：约 ${f(a)} 行 × ${(LG.vp / LG.hourW).toFixed(1)} 小时；B：约 ${f(b)} 行 × ${(LG.vp / LG.hourW).toFixed(1)} 小时`;
     const pa = PG.bottom - pgeo('A').listY, pb = PG.bottom - pgeo('B').listY;
     const fp = h => (h / (PG.rowH + PG.rowGap)).toFixed(1);
     document.getElementById('cmp-p3').textContent = `A：约 ${fp(pa)} 行 × ${(PG.vp / 144).toFixed(1)} 小时；B：约 ${fp(pb)} 行 × ${(PG.vp / 144).toFixed(1)} 小时`;
@@ -1584,6 +1596,7 @@ ol.issues .n { width: 22px; height: 22px; border-radius: 11px; background: var(-
     const opt = grp.dataset.opt, val = b.dataset.val;
     if (opt === 'scheme') {
       document.querySelectorAll('.mock-root').forEach(m => { m.dataset.scheme = val; });
+      if (RL.scrim) paintScrimL(RL.scrim, RL.g);
       return;
     }
     if (opt === 'variant') OPTS.variant = val;
