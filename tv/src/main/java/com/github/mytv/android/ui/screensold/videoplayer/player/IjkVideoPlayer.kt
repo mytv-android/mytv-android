@@ -255,6 +255,9 @@ private const val FALLBACK_POSITION_POLL_INTERVAL_MS = 1_000L
 /** 位置事件约 200 ms 一次；卡住时内核不再报位置，外推最多这么多 */
 private const val PCM_TAP_POSITION_EXTRAPOLATE_MAX_MS = 500L
 
+/** 包队列字节上限：没设 max-buffer-size，用 IJK 的默认值（即它允许的最大值 15 MB） */
+private const val IJK_MAX_BUFFER_BYTES = 15L * 1024 * 1024
+
 @OptIn(UnstableApi::class)
 class IjkVideoPlayer(
     private val context: Context,
@@ -614,6 +617,9 @@ class IjkVideoPlayer(
                 "audio-passthrough",
                 if (line?.fusionId != null) 0L else 1L,
             )
+            // 融合频道的声音一路：只开音频流（ff_ffplay 的 video_disable），不建视频解码器，
+            // 没有视频流时刷新线程不画，也就不等 Surface。reset() 后选项回默认，每次起播都要设
+            if (audioOnly) setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "vn", 1L)
             if (Configs.videoPlayerForceSoftDecode)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "mediacodec", 0)
             else{
@@ -893,6 +899,27 @@ class IjkVideoPlayer(
         }
         return (lastPlaybackPositionMs + elapsedMs) * 1_000L
     }
+
+    /**
+     * 融合频道退回原声：加载时识别被压着。已就绪就走暂停后续播的入口（加载时建好的领先旁路重新起一代，
+     * 没有就起解码端兜底，原生 PCM 回调融合线路加载前已打开）；还在起播就同加载时一样先挂兜底，
+     * 就绪时接着起。领先旁路已随加载起了的，建识别管线时才看开关，放开后自己就会跑。
+     */
+    override fun startAsrWithoutReload(): Boolean {
+        if (!initialized || !asrEnabledForCurrentSource) return false
+        when {
+            sourceReadyForFallback -> restartFallbackGeneration()
+            !hlsAheadEnabled -> aheadCoordinator.startFallbackOnly()
+        }
+        return true
+    }
+
+    /**
+     * 融合频道：包队列字节上限（[IJK_MAX_BUFFER_BYTES]）按码率折成时长。已缓冲的要读内核属性，
+     * 主线程不读，不扣；读线程攒够 min-frames 就先停读，余下的留在连接里，所以这只是上限口径
+     */
+    override fun fusionHoldBudgetMs(): Long? =
+        streamBitrateEstimateBps?.let { IJK_MAX_BUFFER_BYTES * 8_000L / it }
 
     private fun restartFallbackGeneration() {
         if (!sourceReadyForFallback || !asrEnabledForCurrentSource) return

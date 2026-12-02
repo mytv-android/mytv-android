@@ -109,6 +109,9 @@ class MpvVideoPlayer(
     private var cachedDurationMs = 0L
     private var requestedFrameRate = -1f
 
+    /** 前向缓存字节上限（demuxer-max-bytes），init 时按内存档位定；融合频道估缓冲能装多久用 */
+    @Volatile private var forwardCacheBytes = 0L
+
     // ---- ASR / 领先 ASR：复用 VLC 的旁路方案（MPV 没有原生 PCM tap）----
     private var sourceAheadEligible = false
     private var aheadRunning = false
@@ -249,7 +252,9 @@ class MpvVideoPlayer(
                     applyVideoFilterOptions()
                     applyHeaderAndProxyOptions(playData)
                     applyLavfProbeOptions(playData)
-                    mpv?.setPropertyString("vid", "auto")
+                    // 融合频道的声音一路不选视频轨：不建视频解码器，force-window=no 时也不建 VO，
+                    // 不用挂 Surface（wid 为空也不碰 gpu 的 android 上下文）
+                    mpv?.setPropertyString("vid", if (audioOnly) "no" else "auto")
                     mpv?.setPropertyString("aid", "auto")
                     // 字幕选择同样不能带到下一路：sid 是实例级属性，上一台选过的轨会一直压着
                     // 新源的自动选择（用户关过字幕的频道尤其明显，之后每台都停在关闭状态）
@@ -328,6 +333,7 @@ class MpvVideoPlayer(
         val forwardCacheMb = if (lowRam || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) 32 else 64
         val backCacheMb = 8
         val readaheadSecs = (Configs.videoPlayerBufferTime / 1000.0).coerceIn(1.0, 30.0)
+        forwardCacheBytes = forwardCacheMb * 1024L * 1024L
         lib.setOptionString("demuxer-max-bytes", (forwardCacheMb * 1024 * 1024).toString())
         lib.setOptionString("demuxer-max-back-bytes", (backCacheMb * 1024 * 1024).toString())
         lib.setOptionString("demuxer-readahead-secs", readaheadSecs.toString())
@@ -575,8 +581,8 @@ class MpvVideoPlayer(
         // MPV 没有原生 PCM tap：普通 ASR 与领先 ASR 都靠这条旁路。
         // 不套 VLC 的 HLS 门槛——TS/FLV 也交给 Media3 解析；同步精度可能不如原生 tap，属于已知取舍。
         if (!playData.url.startsWith("http", ignoreCase = true)) return
-        // 融合频道两路都不跑字幕（见 VideoPlayer.asrSuppressed）
-        if (!Configs.videoPlayerRealTimeASR || asrSuppressed || currentLine.fusionId != null) return
+        // 融合频道画面一路、声音来自声音一路时不跑字幕（见 VideoPlayer.asrSuppressed）
+        if (!Configs.videoPlayerRealTimeASR || asrSuppressed) return
         if (currentLine.licenseKey != null) {
             logger.i("ASR 旁路跳过：源受 DRM/许可保护")
             return
@@ -690,6 +696,15 @@ class MpvVideoPlayer(
         resumeAheadSource = null
         activeAheadSource = null
         asrUseGatedDisplay = false
+    }
+
+    /**
+     * 融合频道：前向缓存字节上限（demuxer-max-bytes）按码率折成时长。已缓冲的要读内核属性，主线程不读，不扣；
+     * readahead 读够就先停读，余下的留在连接里，所以这只是上限口径。还没 init 时为 null
+     */
+    override fun fusionHoldBudgetMs(): Long? {
+        val capBytes = forwardCacheBytes.takeIf { it > 0 } ?: return null
+        return streamBitrateEstimateBps?.let { capBytes * 8_000L / it }
     }
 
     override fun currentAsrAheadLeadMs(): Long? =
@@ -1595,7 +1610,8 @@ class MpvVideoPlayer(
         val trackCount = runCatching { mpv?.getPropertyInt("track-list/count") }.getOrNull() ?: 0
         // 轨道列表还没建立时不能判断是纯音频源，等 FILE_LOADED / track-list 事件。
         if (trackCount <= 0) return
-        val hasVideo = (0 until trackCount).any { index ->
+        // 只放声音（vid=no）时列表里仍有视频轨，但永远等不到 video-params，按纯音频源算
+        val hasVideo = !audioOnly && (0 until trackCount).any { index ->
             mpv?.getPropertyString("track-list/$index/type") == "video"
         }
         val width = runCatching {

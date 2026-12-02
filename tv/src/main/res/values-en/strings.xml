@@ -453,6 +453,7 @@
     <string name="ui_fusion_favorite_unsupported">Fusion channels can\'t be added to favorites yet</string>
     <string name="ui_fusion_cast_unsupported">Fusion channels can\'t be cast yet</string>
     <string name="ui_fusion_audio_fallback_original">Audio source unavailable, playing the video source\'s own audio</string>
+    <string name="ui_fusion_offset_too_large">Fusion channel offset too large: the buffer can\'t hold that long, playback may restart</string>
     <string name="ui_fusion_quickop_audio">Audio: %1$s</string>
     <string name="ui_fusion_audio_this_channel">This channel</string>
     <string name="ui_fusion_calib_missing">The fusion channel to calibrate no longer exists</string>
@@ -479,6 +480,7 @@
     <string name="ui_fusion_calib_hint_running">Auto aligning: compares once both sides have 8 seconds of audio</string>
     <string name="ui_fusion_calib_hint_found">Auto aligned (similarity %1$s). Have a listen and adjust by hand if it\'s off</string>
     <string name="ui_fusion_calib_hint_not_found">No match found: the two audio tracks differ (e.g. different commentary). Adjust by watching the compare window and waveforms</string>
+    <string name="ui_fusion_calib_hint_offset_too_large">Offset too large: the paused side can\'t buffer that long, playback may restart</string>
     <string name="ui_fusion_calib_unavailable_video_core">The video side\'s player can\'t provide audio, so auto align is unavailable: adjust using the compare window</string>
     <string name="ui_fusion_calib_unavailable_video_silent">The video source has no audio, so auto align is unavailable: adjust using the compare window</string>
     <string name="ui_fusion_calib_unavailable_audio_core">The audio side\'s player can\'t provide audio data, so auto align is unavailable: adjust using the compare window</string>

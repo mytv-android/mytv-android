@@ -1115,6 +1115,8 @@ class VLCVideoPlayer(
                 }
             }
             media.setHWDecoderEnabled(!Configs.videoPlayerForceSoftDecode, !Configs.videoPlayerForceSoftDecode)
+            // 融合频道的声音一路：不选视频 ES，不建视频解码器和 vout（不挂视图也能起播，见 setPlay）
+            if (audioOnly) media.addOption(":no-video")
             media.addOption(":sub-language=${Locale.getDefault().language}")
             // 字幕样式挂到 Media 上（不带前缀是模块配置，var_OptionParse 才会认）：
             // 每个源新建 input 时重新读取，改设置后换源即生效
@@ -1167,7 +1169,9 @@ class VLCVideoPlayer(
         if (!playbackAllowed()) return
         val sourceToken = sourceOwnershipToken.get()
         mediaPlayer?.let {
-            if (!it.isReleased && !it.isPlaying() && it.getVLCVout().areViewsAttached()){
+            // 平时等视图挂上（onSurfacesCreated 里再调一次）才放；只放声音时 :no-video 不建 vout，
+            // 从没挂过视图的 libvlc MediaPlayer.play() 不等 surface（AWindow 不处于「等待」态），直接放
+            if (!it.isReleased && !it.isPlaying() && (audioOnly || it.getVLCVout().areViewsAttached())){
                 triggerPrepared()
                 coroutineScope.launch(Dispatchers.IO) {
                     if (!it.isReleased && !it.isPlaying() && playbackAllowed() &&

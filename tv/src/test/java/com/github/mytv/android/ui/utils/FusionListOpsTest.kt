@@ -354,6 +354,83 @@ class FusionListOpsTest {
     }
 
     @Test
+    fun resolveWithGroupCarriesConfigOfTheGroupItWasFoundIn() = runBlocking {
+        val cached = channel("CCTV-5 赛事原声", "CCTV5", "http://backup/cctv5.m3u8")
+        val sportsConfig = mapOf("DE" to "1", "HEADERS" to """{"Referer":"http://backup/"}""")
+        val catalog = ChannelGroupList(
+            listOf(
+                ChannelGroup(name = "央视", channelList = ChannelList(listOf(homeCctv5)), config = mapOf("DE" to "2")),
+                ChannelGroup(name = "体育", channelList = ChannelList(listOf(cached)), config = sportsConfig),
+            )
+        )
+
+        val resolved = FusionListOps.resolveSideWithGroup(
+            sportsFusion.audio, sportsFusion.video.lineUrl,
+            currentSource = home,
+            currentCatalog = groupList("央视" to listOf(homeCctv5)),
+            sources = listOf(home, backup),
+        ) { source -> if (source == backup) catalog else null }
+
+        // 声音一路自己那一组的参数，不是同目录里别的分组的
+        assertEquals(sportsConfig, resolved.groupConfig)
+        // 一路本身和 resolveSide 一样：非当前源照样补那个源的代理
+        assertEquals("socks5://10.0.0.2:1080", resolved.side.channel.lineList.single().httpProxy)
+        assertEquals("http://backup/cctv5.m3u8", resolved.side.lineUrl)
+    }
+
+    @Test
+    fun resolveWithGroupUsesCurrentCatalogGroupConfig() = runBlocking {
+        val moved = channel("CCTV-5 体育", "CCTV5", "http://home/5-new.m3u8")
+        val config = mapOf("SCRIPT" to "javascript://ysp.js?url=")
+
+        // 原来的分组里没有了，同名找到了别的分组：参数跟着找到它的那个分组走
+        val resolved = FusionListOps.resolveSideWithGroup(
+            sportsFusion.video, sportsFusion.audio.lineUrl,
+            currentSource = home,
+            currentCatalog = ChannelGroupList(
+                listOf(ChannelGroup(name = "体育", channelList = ChannelList(listOf(moved)), config = config)),
+            ),
+            sources = listOf(home, backup),
+        ) { error("当前源不该读缓存") }
+
+        assertEquals(config, resolved.groupConfig)
+        assertEquals("体育", resolved.side.groupName)
+    }
+
+    @Test
+    fun resolveWithGroupFallsBackToSnapshotWithoutConfig() = runBlocking {
+        // 没有缓存：快照兜底，没有分组参数
+        val noCache = FusionListOps.resolveSideWithGroup(
+            sportsFusion.audio, null, home, ChannelGroupList(), listOf(home, backup),
+        ) { null }
+        assertTrue(noCache.groupConfig.isEmpty())
+        assertEquals(backupCctv5.lineList.map { it.url }, noCache.side.channel.lineList.map { it.url })
+
+        // 缓存里找不到台：同样没有参数，即使目录里的分组声明了
+        val notFound = FusionListOps.resolveSideWithGroup(
+            sportsFusion.audio, null, home, ChannelGroupList(), listOf(home, backup),
+        ) {
+            ChannelGroupList(
+                listOf(
+                    ChannelGroup(
+                        name = "体育",
+                        channelList = ChannelList(listOf(channel("CCTV-1", "CCTV1", "http://backup/cctv1.m3u8"))),
+                        config = mapOf("DE" to "1"),
+                    ),
+                ),
+            )
+        }
+        assertTrue(notFound.groupConfig.isEmpty())
+
+        // 源已被删：原样用快照
+        val deleted = FusionListOps.resolveSideWithGroup(
+            sportsFusion.audio, null, home, ChannelGroupList(), listOf(home),
+        ) { error("源已删除，不该读缓存") }
+        assertSame(sportsFusion.audio, deleted.side)
+        assertTrue(deleted.groupConfig.isEmpty())
+    }
+
+    @Test
     fun resolveBothSidesReadsSharedSourceCacheOnce() = runBlocking {
         val aggregate = IptvSource(name = "聚合", sourceType = IptvSource.SOURCE_TYPE_AGGREGATE)
         val cctv5 = channel("CCTV-5 体育", "CCTV5", "http://a/1.m3u8", "http://b/2.m3u8")

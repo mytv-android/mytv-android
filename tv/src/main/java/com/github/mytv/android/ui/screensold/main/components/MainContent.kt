@@ -795,6 +795,8 @@ fun MainContent(
                     state = videoPlayerState,
                     // 竖屏画面太小不叠播放器信息，改由「更多 → 播放器信息」弹层显示
                     showMetadataProvider = { !isPortrait && Configs.debugShowVideoPlayerMetadata },
+                    // 融合频道的实时字幕在声音一路跑，领先量读它
+                    asrAheadLeadMsProvider = { mainContentState.asrPlayerState.asrAheadLeadMs },
                     forceTextureView = false,
                     lineProvider = {
                         // 读取令牌以建立重组依赖：RELOAD_URL 模式 seek 后令牌自增，
@@ -1396,7 +1398,7 @@ fun MainContent(
                 metadataProvider = { videoPlayerState.metadata },
                 realtimeBitrateProvider = { videoPlayerState.realtimeBitrate },
                 realtimeFrameRateProvider = { videoPlayerState.realtimeFrameRate },
-                asrAheadLeadMsProvider = { videoPlayerState.asrAheadLeadMs },
+                asrAheadLeadMsProvider = { mainContentState.asrPlayerState.asrAheadLeadMs },
                 hazeState = hazeState,
                 onClose = { mainContentState.isVideoPlayerMetadataScreenVisible = false },
             )

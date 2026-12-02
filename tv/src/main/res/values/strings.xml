@@ -464,6 +464,7 @@
     <string name="ui_fusion_favorite_unsupported">融合频道暂不支持收藏</string>
     <string name="ui_fusion_cast_unsupported">融合频道暂不支持投屏</string>
     <string name="ui_fusion_audio_fallback_original">声音源播不出，已改用画面源原声</string>
+    <string name="ui_fusion_offset_too_large">融合频道偏移过大：缓冲放不下这么久，可能会重新起播</string>
     <string name="ui_fusion_quickop_audio">声音：%1$s</string>
     <string name="ui_fusion_audio_this_channel">本频道</string>
     <string name="ui_fusion_calib_missing">要校准的融合频道已不存在</string>
@@ -490,6 +491,7 @@
     <string name="ui_fusion_calib_hint_running">正在自动对齐：两路各攒 8 秒声音后比一次</string>
     <string name="ui_fusion_calib_hint_found">已自动对齐（相似度 %1$s）。听一下，不对再手调</string>
     <string name="ui_fusion_calib_hint_not_found">自动对齐没找到：两路声音不一样（解说不同），请看对照窗和波形手调</string>
+    <string name="ui_fusion_calib_hint_offset_too_large">偏移过大：要停的那一路缓冲放不下这么久，可能会重新起播</string>
     <string name="ui_fusion_calib_unavailable_video_core">画面一路的内核取不到声音，不能自动对齐：看对照窗手调</string>
     <string name="ui_fusion_calib_unavailable_video_silent">画面源没有声音，不能自动对齐：看对照窗手调</string>
     <string name="ui_fusion_calib_unavailable_audio_core">声音一路的内核取不到声音，不能自动对齐：看对照窗手调</string>

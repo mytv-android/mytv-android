@@ -1690,6 +1690,13 @@ class Media3VideoPlayer(
     override fun prepare(line: ChannelLine) {
         cancelPreparation()
         if (released || !playbackAllowed()) return
+        // 融合频道声音一路的实例在复用池里跨会话用，识别处理器只在建播放器时按设置装：建的时候实时字幕关着、
+        // 现在开了，就重建一次装上（每次加载都按当前设置起识别）。平时只放声音、没解过视频，重建不漏解码缓冲；
+        // 校准页对照窗让它解过视频的，这次重建会漏一份（每打开一次实时字幕最多一次）
+        if (fusionAudio && Configs.videoPlayerRealTimeASR && realTimeASRProcessor == null) {
+            logger.i("融合频道声音一路：实时字幕已打开，重建播放器装上识别处理器")
+            rebuildPlayer()
+        }
         // 新线路的轨道选择与解码 / 直通判断都在下面重设媒体源之后发生，这里先定好
         fusionVideo = line.fusionId != null && !fusionAudio
         playRequested = true
@@ -1886,6 +1893,9 @@ class Media3VideoPlayer(
      */
     private fun ensureAheadLiveOffset() {
         if (aheadLiveOffsetChecked || !hlsAheadEnabled || !asrEnabledForCurrentSource) return
+        // 融合频道声音一路不为领先量往回拉：协调器按「同时起播」估两路落后量，内核自己往回跳它算不进去，
+        // 两路会差出这段距离。领先量不够时字幕晚一点出
+        if (fusionAudio) return
         val timeline = videoPlayer.currentTimeline
         val index = videoPlayer.currentMediaItemIndex
         if (timeline.isEmpty || index !in 0 until timeline.windowCount) return
@@ -1944,6 +1954,9 @@ class Media3VideoPlayer(
     /** 融合频道对齐用：在已缓冲的范围里往前跳 [ms]，留点余量免得一跳就卡缓冲；缓冲不够返回 false */
     fun fusionSkipAheadInBuffer(ms: Long): Boolean {
         if (released || ms <= 0) return false
+        // 领先字幕在用缓冲里的提前量（渐进式直播旁路就是可见播放器多缓冲的那一段）：跳了领先量就没了，
+        // 让协调器改停另一路
+        if (hlsAheadEnabled && asrEnabledForCurrentSource) return false
         val position = videoPlayer.currentPosition
         if (videoPlayer.bufferedPosition - position < ms + FUSION_SKIP_MARGIN_MS) return false
         seekTo(position + ms)
@@ -1962,6 +1975,30 @@ class Media3VideoPlayer(
         val target = videoPlayer.currentPosition - ms
         if (target < maxOf(FUSION_WINDOW_START_MARGIN_MS, segmentMs * 2)) return false
         seekTo(target)
+        return true
+    }
+
+    /**
+     * 融合频道：停着时按 [HeapAwareLoadControl] 的口径还能再缓冲多久——预载上限 30 秒与字节预算
+     * （堆的 1/4，4–128 MB）按当前码率折算取小，减去已缓冲的。堆余量不足会更早停，这里不估。
+     */
+    override fun fusionHoldBudgetMs(): Long? {
+        if (released) return null
+        val capacityMs = HeapAwareLoadControl.holdCapacityMs(
+            bitrateBps = streamBitrateEstimateBps,
+            maxHeapBytes = Runtime.getRuntime().maxMemory(),
+        )
+        return (capacityMs - videoPlayer.totalBufferedDuration.coerceAtLeast(0L)).coerceAtLeast(0L)
+    }
+
+    /**
+     * 融合频道退回原声：加载时识别被压着，领先识别没起或因建不出识别管线停在不可用。改走渲染器兜底
+     * （不领先），不重开流；识别处理器要在建播放器时就装上（实时字幕开着建的才有）。
+     */
+    override fun startAsrWithoutReload(): Boolean {
+        if (released || !asrEnabledForCurrentSource || realTimeASRProcessor == null) return false
+        hlsAheadEnabled = false
+        aheadCoordinator.startFallbackOnly()
         return true
     }
 
@@ -1997,6 +2034,22 @@ class Media3VideoPlayer(
         videoPlayer.trackSelectionParameters = videoPlayer.trackSelectionParameters
             .buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, audioOnly)
+            .build()
+    }
+
+    /**
+     * 融合频道声音一路交还复用池：关回视频轨，清掉音轨面板选过的音轨 / 关过的轨道类型，
+     * 下一个会话按默认轨道起播（轨道选择挂在播放器上，换源不清）
+     */
+    fun resetFusionAudioTracks() {
+        audioOnlyOutput = true
+        if (released) return
+        videoPlayer.trackSelectionParameters = videoPlayer.trackSelectionParameters
+            .buildUpon()
+            .clearOverrides()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             .build()
     }
 

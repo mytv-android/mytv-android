@@ -56,6 +56,7 @@ import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerState
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerSeekToMode
+import com.github.mytv.android.ui.screensold.videoplayer.fusion.FusionAudioPlayerPool
 import com.github.mytv.android.ui.screensold.videoplayer.fusion.FusionAudioSession
 import com.github.mytv.android.ui.screensold.videoplayer.fusion.FusionCalibrationBridge
 import com.github.mytv.android.ui.screensold.videoplayer.fusion.FusionCalibrationState
@@ -155,6 +156,9 @@ class MainContentState(
     var fusionSession by mutableStateOf<FusionAudioSession?>(null)
         private set
 
+    /** 声音一路的 Media3 播放器：跨融合会话复用，播放页销毁时才释放（见 [FusionAudioPlayerPool]） */
+    private val fusionAudioPlayerPool = FusionAudioPlayerPool(Globals.context, coroutineScope)
+
     /** 校准页开着时的状态（偏移、自动对齐）；没开为 null。预览窗、页面都按它显示 */
     var fusionCalibration by mutableStateOf<FusionCalibrationState?>(null)
         private set
@@ -171,6 +175,13 @@ class MainContentState(
     /** 音轨面板作用的那一路：融合频道放的是声音一路的声音，退回原声后回到画面一路 */
     val audioTrackPlayerState: VideoPlayerState
         get() = fusionSession?.audioState ?: videoPlayerState
+
+    /**
+     * 跑实时字幕的那一路：融合频道是声音一路（字幕跟着听到的声音走），退回原声后回到画面一路。
+     * 领先字幕的领先量等识别状态读它；字幕本身由画面一路统一显示（见 FusionAudioSession）
+     */
+    val asrPlayerState: VideoPlayerState
+        get() = audioTrackPlayerState
 
     /** 当前是否在播放投屏推流：频道目录就绪后不要用内置频道覆盖它 */
     val isExternalPlayback: Boolean get() = _externalChannel != null
@@ -1127,7 +1138,7 @@ class MainContentState(
             videoState = videoPlayerState,
             videoLineUrl = videoLine.url,
             resolveAudioSide = { avoidUrl ->
-                FusionListOps.resolveSide(
+                val resolved = FusionListOps.resolveSideWithGroup(
                     side = audioSide,
                     avoidUrl = avoidUrl,
                     currentSource = Configs.iptvSourceCurrent,
@@ -1135,17 +1146,38 @@ class MainContentState(
                     sources = Configs.iptvSourceList,
                     loadCached = IptvSourceLoader::loadCachedChannelGroupList,
                 )
+                // 声音一路用它自己那一组的分组参数，同样受总开关控制
+                if (Configs.iptvChannelGroupConfigEnable) resolved else resolved.copy(groupConfig = emptyMap())
             },
-            configuredCoreOf = { url -> matchDecoderConfig(url)?.core ?: Configs.globalVideoPlayerCore },
+            configureLine = { line, groupConfig ->
+                if (groupConfig.isEmpty()) line else applyChannelGroupLineConfig(line, groupConfig)
+            },
+            configuredCoreOf = ::fusionAudioFallbackCore,
             disabledUrlsProvider = { settingsViewModel.iptvChannelLineDisabledUrlList },
+            audioPlayerPool = fusionAudioPlayerPool,
         ).also { it.start() }
     }
 
-    /** 换台或退出播放页：释放声音一路 */
+    /**
+     * 声音一路的线路不走融合时本该用的内核：按地址匹配的解码配置 → 它那一组的分组参数 DE → 全局。
+     * 和 [applyVideoPlayConfig] 给画面一路定内核的优先级一致：DE 只压全局，不压按 Host/URL/设备记的解码配置。
+     */
+    private fun fusionAudioFallbackCore(url: String, groupConfig: Map<String, String>): Configs.VideoPlayerCore =
+        matchDecoderConfig(url)?.core
+            ?: groupConfig["DE"]?.trim()?.toIntOrNull()?.let { Configs.VideoPlayerCore.fromValue(it) }
+            ?: Configs.globalVideoPlayerCore
+
+    /** 换台、换线：释放声音一路（它的 Media3 交还复用池，不销毁） */
     fun releaseFusion() {
         fusionSession?.release()
         fusionSession = null
         FusionPlaybackStatus.originalAudioFusionId = null
+    }
+
+    /** 播放页销毁（MainContentState 被丢弃）：释放声音一路，连同复用的 Media3 播放器 */
+    fun releaseFusionPlayers() {
+        releaseFusion()
+        fusionAudioPlayerPool.release()
     }
 
     /**
@@ -1522,10 +1554,11 @@ fun rememberMainContentState(
     }
 
     // 融合频道的声音一路不归 rememberVideoPlayerState 管：设置里改了音量另外下发，离开播放页时释放
+    // （连同跨会话复用的 Media3 播放器）
     val playerVolume = Configs.videoPlayerVolume
     LaunchedEffect(state, playerVolume) { state.fusionSession?.applyConfiguredVolume() }
     DisposableEffect(state) {
-        onDispose { state.releaseFusion() }
+        onDispose { state.releaseFusionPlayers() }
     }
 
     return state

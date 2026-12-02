@@ -135,6 +135,8 @@ fun VideoPlayerScreen(
     modifier: Modifier = Modifier,
     state: VideoPlayerState = rememberVideoPlayerState(),
     showMetadataProvider: () -> Boolean = { false },
+    /** 播放器信息里的领先字幕领先量：默认读这一路；融合频道的识别在声音一路，由调用方改读它 */
+    asrAheadLeadMsProvider: () -> Long? = { state.asrAheadLeadMs },
     forceTextureView: Boolean = false,
     lineProvider: () -> ChannelLine = { ChannelLine() },
     closeTempChannelScreen: () -> Unit = { },
@@ -370,7 +372,7 @@ fun VideoPlayerScreen(
             metadataProvider = state::metadata,
             realtimeBitrateProvider = state::realtimeBitrate,
             realtimeFrameRateProvider = state::realtimeFrameRate,
-            asrAheadLeadMsProvider = state::asrAheadLeadMs,
+            asrAheadLeadMsProvider = asrAheadLeadMsProvider,
             errorProvider = state::error,
             errorDetailProvider = state::errorDetail,
             componentNotReadyProvider = { state.componentNotReady },

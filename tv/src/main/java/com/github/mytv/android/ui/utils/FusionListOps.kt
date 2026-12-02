@@ -164,7 +164,29 @@ object FusionListOps {
         currentCatalog: ChannelGroupList,
         sources: List<IptvSource>,
         loadCached: suspend (IptvSource) -> ChannelGroupList?,
-    ): ChannelFusionSource {
+    ): ChannelFusionSource =
+        resolveSideWithGroup(side, avoidUrl, currentSource, currentCatalog, sources, loadCached).side
+
+    /** [resolveSideWithGroup] 的结果：解析后的一路，连同台所在分组的分组级参数 */
+    data class ResolvedSide(
+        val side: ChannelFusionSource,
+        /** 找到台时是那个分组的 [ChannelGroup.config]；用快照兜底（没缓存、找不到台、源已删）时为空 */
+        val groupConfig: Map<String, String>,
+    )
+
+    /**
+     * 同 [resolveSide]，另外带出台所在分组的分组级参数：声音一路来自它自己的订阅源和分组，
+     * 线路级参数（HEADERS / HOST / SCRIPT…）和内核参数（DE）要按那个分组算，不能拿画面一路的。
+     * 分组参数总开关由调用方判断。
+     */
+    suspend fun resolveSideWithGroup(
+        side: ChannelFusionSource,
+        avoidUrl: String?,
+        currentSource: IptvSource,
+        currentCatalog: ChannelGroupList,
+        sources: List<IptvSource>,
+        loadCached: suspend (IptvSource) -> ChannelGroupList?,
+    ): ResolvedSide {
         val isCurrent = isFromSource(side, currentSource.name, currentSource.url)
         val source = if (isCurrent) currentSource else sources.firstOrNull { isFromSource(side, it.name, it.url) }
         val catalog = when {
@@ -172,11 +194,16 @@ object FusionListOps {
             source != null -> loadCached(source)
             else -> null
         }
-        val resolved = catalog?.let { findChannel(side, it) }?.let { (group, channel) ->
+        val found = catalog?.let { findChannel(side, it) }
+        val resolved = found?.let { (group, channel) ->
             side.copy(channel = channel, groupName = group.name, lineUrl = pinLine(channel, side.lineUrl, avoidUrl))
         } ?: side
-        if (isCurrent || source == null) return resolved
-        return resolved.copy(channel = resolved.channel.withInheritedProxy(source.httpProxy))
+        val groupConfig = found?.first?.config.orEmpty()
+        if (isCurrent || source == null) return ResolvedSide(resolved, groupConfig)
+        return ResolvedSide(
+            resolved.copy(channel = resolved.channel.withInheritedProxy(source.httpProxy)),
+            groupConfig,
+        )
     }
 
     /**

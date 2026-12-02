@@ -444,6 +444,7 @@
     <string name="ui_fusion_favorite_unsupported">لا يمكن إضافة قنوات الدمج إلى المفضلة بعد</string>
     <string name="ui_fusion_cast_unsupported">لا يمكن بث قنوات الدمج بعد</string>
     <string name="ui_fusion_audio_fallback_original">مصدر الصوت غير متاح، يتم تشغيل الصوت الأصلي لمصدر الفيديو</string>
+    <string name="ui_fusion_offset_too_large">إزاحة قناة الدمج كبيرة جدًا: لا يتسع التخزين المؤقت لهذه المدة، وقد يُعاد التشغيل</string>
     <string name="ui_fusion_quickop_audio">الصوت: %1$s</string>
     <string name="ui_fusion_audio_this_channel">هذه القناة</string>
     <string name="ui_fusion_calib_missing">قناة الدمج المراد معايرتها لم تعد موجودة</string>
@@ -470,6 +471,7 @@
     <string name="ui_fusion_calib_hint_running">جارٍ المحاذاة التلقائية: تتم المقارنة بعد جمع 8 ثوانٍ من الصوت من كلا الطرفين</string>
     <string name="ui_fusion_calib_hint_found">تمت المحاذاة تلقائيًا (التشابه %1$s). استمع واضبط يدويًا إن لزم</string>
     <string name="ui_fusion_calib_hint_not_found">لم يُعثر على تطابق: الصوتان مختلفان (تعليق مختلف). اضبط يدويًا بمشاهدة نافذة المقارنة والموجتين</string>
+    <string name="ui_fusion_calib_hint_offset_too_large">الإزاحة كبيرة جدًا: لا يتسع التخزين المؤقت للطرف المتوقف لهذه المدة، وقد يُعاد التشغيل</string>
     <string name="ui_fusion_calib_unavailable_video_core">مشغل طرف الصورة لا يوفر الصوت، لذا لا تتوفر المحاذاة التلقائية: اضبط باستخدام نافذة المقارنة</string>
     <string name="ui_fusion_calib_unavailable_video_silent">مصدر الصورة بلا صوت، لذا لا تتوفر المحاذاة التلقائية: اضبط باستخدام نافذة المقارنة</string>
     <string name="ui_fusion_calib_unavailable_audio_core">مشغل طرف الصوت لا يوفر بيانات الصوت، لذا لا تتوفر المحاذاة التلقائية: اضبط باستخدام نافذة المقارنة</string>

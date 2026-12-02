@@ -16,8 +16,10 @@ import com.github.mytv.android.ui.screensold.videoplayer.player.FsVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.IjkVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.Media3VideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.MpvVideoPlayer
+import com.github.mytv.android.ui.screensold.videoplayer.player.VLCVideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.FusionListOps
 import com.github.mytv.core.data.entities.channel.ChannelFusion
 import com.github.mytv.core.data.entities.channel.ChannelFusionSource
 import com.github.mytv.core.data.entities.channel.ChannelLine
@@ -33,11 +35,16 @@ import kotlinx.coroutines.launch
 /**
  * 一个融合频道的声音一路，连同两路的协调：画面一路就是播放页现有的 [VideoPlayerState]
  * （静音、内核关音频直通），声音一路是这里另开的播放器（默认 Media3，关视频轨、不挂 Surface）。
+ * 声音一路的 Media3 从 [FusionAudioPlayerPool] 借、用完交还，不销毁；退回的内核起播就只放声音，按会话释放。
  *
- * 声音一路从钉住的线路开始；Media3 播不出时用这条线路按解码配置原本的内核再试一次，再不行换下一条
- * （跳过画面在用的地址）；全部失败退回画面源原声（画面一路取消静音，不用重开）。
+ * 声音一路从钉住的线路开始；Media3 播不出时用这条线路原本的内核（解码配置 / 它那一组的分组参数 DE / 全局）
+ * 再试一次，再不行换下一条（跳过画面在用的地址）；全部失败退回画面源原声（画面一路取消静音，不用重开）。
+ * 起播的线路套上它自己那一组的线路级分组参数（不是画面一路的）。
  * 换台、换线、退出播放页时由 MainContentState 释放；后台播放（息屏听、画中画）两路都留着，
  * 画面一路被暂停或生命周期停住时声音一路跟着停（见 [FusionPlaybackCoordinator]）。
+ *
+ * 实时字幕跟着听到的声音走：声音一路照设置跑识别，识别出的字幕（按它自己的播放位置出）交给画面一路显示；
+ * 画面一路自己不识别，自带的字幕轨照旧由它出。退回原声后画面一路放开识别（内核能不重开流就当场起）。
  */
 class FusionAudioSession(
     private val context: Context,
@@ -47,11 +54,18 @@ class FusionAudioSession(
     videoState: VideoPlayerState,
     /** 画面一路在用的线路地址，声音一路跳过它 */
     private val videoLineUrl: String,
-    /** 解析声音一路（在它自己的订阅源里找台、钉线路，跳过给定地址），见 FusionListOps.resolveSide */
-    private val resolveAudioSide: suspend (avoidUrl: String) -> ChannelFusionSource,
-    /** 线路按解码配置原本用的内核：声音一路 Media3 播不出时退回它 */
-    private val configuredCoreOf: (url: String) -> Configs.VideoPlayerCore,
+    /**
+     * 解析声音一路（在它自己的订阅源里找台、钉线路，跳过给定地址），连同台所在分组的分组级参数
+     * （总开关关着时为空），见 FusionListOps.resolveSideWithGroup
+     */
+    private val resolveAudioSide: suspend (avoidUrl: String) -> FusionListOps.ResolvedSide,
+    /** 把声音一路那一组的线路级分组参数（SCRIPT / HEADERS / HOST / IJKAD / EXOBM）套到要起播的线路上 */
+    private val configureLine: (line: ChannelLine, groupConfig: Map<String, String>) -> ChannelLine,
+    /** 线路不走融合时本该用的内核（解码配置 / 分组参数 DE / 全局）：声音一路 Media3 播不出时退回它 */
+    private val configuredCoreOf: (url: String, groupConfig: Map<String, String>) -> Configs.VideoPlayerCore,
     private val disabledUrlsProvider: () -> Set<String>,
+    /** 声音一路的 Media3 从这里借、交还（换台不销毁，见 [FusionAudioPlayerPool]） */
+    private val audioPlayerPool: FusionAudioPlayerPool,
     /** 自动对齐的互相关在这上面算 */
     alignDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : Loggable("FusionAudioSession") {
@@ -74,13 +88,26 @@ class FusionAudioSession(
     var originalAudio by mutableStateOf(false)
         private set
 
+    /** 偏移要让某一路停的时长超出它的缓冲能力：偏移过大，可能会重新起播。改偏移时清掉，校准页提示行看它 */
+    var offsetTooLarge by mutableStateOf(false)
+        private set
+
+    /** 这次播放已经弹过「偏移过大」 */
+    private var offsetTooLargeNotified = false
+
+    /** 校准页开着（取着波形）：偏移过大在页面提示行里说，不另弹 Snackbar */
+    private var calibrating = false
+
     private var candidates: List<ChannelLine> = emptyList()
     private var candidateIdx = 0
 
-    /** 当前线路改用解码配置原本的内核在试 */
+    /** 声音一路那一组的分组级参数：起播线路、退回的内核都按它算 */
+    private var groupConfig: Map<String, String> = emptyMap()
+
+    /** 当前线路改用它原本的内核在试 */
     private var useConfiguredCore = false
 
-    /** 非 Media3 内核本轮加载已关过视频轨 */
+    /** 非 Media3 内核本轮加载已兜底关过视频轨 */
     private var audioVideoTrackDropped = false
     private var resolveJob: Job? = null
     private var released = false
@@ -109,6 +136,15 @@ class FusionAudioSession(
                     if (failed) switchAudioCandidate() else restartAudio()
                 }
             }
+
+            override fun onHoldExceedsBuffer(side: Side, holdMs: Long, budgetMs: Long) {
+                val sideName = if (side == Side.VIDEO) "画面" else "声音"
+                log.w("偏移过大：要让${sideName}一路停 ${holdMs}ms，它的缓冲只能再装约 ${budgetMs}ms，可能会重新起播")
+                offsetTooLarge = true
+                if (calibrating || offsetTooLargeNotified) return
+                offsetTooLargeNotified = true
+                Snackbar.show(context.getString(R.string.ui_fusion_offset_too_large))
+            }
         },
     )
 
@@ -119,7 +155,8 @@ class FusionAudioSession(
 
     private val audioListener: (SyncEvent) -> Unit = { event ->
         if (event == SyncEvent.RESTARTED) audioVideoTrackDropped = false
-        // 退回的内核没有建播放器时关视频的入口，就绪后关掉视频轨（不挂 Surface，只放声音）
+        // 退回的内核起播前已经只要音频（VideoPlayer.audioOnly），平时这一步是空操作；兜底：
+        // mijkplayer / FS 遇到多路视频流时「优先 h264」的分支会绕过 vn 打开视频轨，就绪后再关一次
         if (event == SyncEvent.READY && audioCore != Configs.VideoPlayerCore.MEDIA3 && !audioVideoTrackDropped) {
             audioVideoTrackDropped = true
             audioState?.instance?.selectVideoTrack(null)
@@ -140,29 +177,37 @@ class FusionAudioSession(
     fun start() {
         videoState.fusionMuted = true
         videoState.seekLocked = true
+        // 字幕跟着声音一路：画面一路这次加载不识别，显示声音一路交来的
+        videoState.instance.asrSuppressed = true
         videoState.onSyncEvent(videoListener)
         coordinator.onSuspendChanged(videoState.isPlaybackSuspended)
         coordinator.start()
         // 自动对齐成功过的组合：播放中每 10 秒复测，应对某一路重连后延迟变了
         alignment.setRecheckEnabled(fusion.autoAligned)
         resolveJob = coroutineScope.launch {
-            val side = try {
+            val resolved = try {
                 resolveAudioSide(videoLineUrl)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 log.w("解析声音一路失败，用快照：${fusion.audio.channel.name}", e)
-                fusion.audio
+                // 快照不知道在哪个分组，没有分组参数
+                FusionListOps.ResolvedSide(fusion.audio, emptyMap())
             }
             if (released) return@launch
+            val side = resolved.side
+            groupConfig = resolved.groupConfig
             candidates = audioCandidates(side)
-            log.i("融合频道 ${fusion.name.ifBlank { fusion.video.channel.name }}：声音一路 ${side.channel.name}，可用线路 ${candidates.size} 条")
+            val configNote = if (groupConfig.isEmpty()) "" else "，分组参数 ${groupConfig.keys.joinToString()}"
+            log.i("融合频道 ${fusion.name.ifBlank { fusion.video.channel.name }}：声音一路 ${side.channel.name}，可用线路 ${candidates.size} 条$configNote")
             playCandidate()
         }
     }
 
     /** 改声音偏移，立即生效（只改这次播放；保存由校准页写回融合频道） */
     fun setAudioOffset(ms: Int) {
+        // 新偏移重新判断缓冲放不放得下（纠正时协调器会再报）
+        if (ms != coordinator.offsetMs) offsetTooLarge = false
         coordinator.setOffset(ms)
     }
 
@@ -170,10 +215,16 @@ class FusionAudioSession(
     fun currentLagMs(): Long? = coordinator.currentLagMs()
 
     /** 校准页进来时调用：开始订阅两路 PCM（波形、自动对齐）；换线路、换内核后自动改挂 */
-    fun startCapture() = alignment.startCapture()
+    fun startCapture() {
+        calibrating = true
+        alignment.startCapture()
+    }
 
     /** 校准页退出时调用 */
-    fun stopCapture() = alignment.stopCapture()
+    fun stopCapture() {
+        calibrating = false
+        alignment.stopCapture()
+    }
 
     /**
      * 自动对齐一次（两路各攒够 8 秒声音后比，30 秒找不到算没找到），主线程回调建议偏移或原因。
@@ -199,9 +250,11 @@ class FusionAudioSession(
     fun rebindVideo(state: VideoPlayerState) {
         if (released || state === videoState) return
         videoState.removeOnSyncEventListener(videoListener)
+        releaseVideoAsr()
         videoState = state
         state.fusionMuted = !originalAudio
         state.seekLocked = true
+        state.instance.asrSuppressed = !originalAudio
         state.onSyncEvent(videoListener)
         coordinator.onSuspendChanged(state.isPlaybackSuspended)
         coordinator.onVideoReplaced()
@@ -210,7 +263,7 @@ class FusionAudioSession(
 
     /**
      * 校准页对照窗：让声音一路临时出画面。只有 Media3 能切轨道不重开，其他内核返回 false
-     * （校准页只给波形）。出过画面的实例释放时会带走解码缓冲，校准页关窗后照样释放即可。
+     * （校准页只给波形）。出过画面的 Media3 实例不销毁（销毁会漏掉视频解码缓冲），会话结束时交还复用池。
      */
     fun showAudioVideo(surfaceView: SurfaceView): Boolean {
         val state = audioState ?: return false
@@ -245,10 +298,18 @@ class FusionAudioSession(
         coordinator.release()
         videoState.removeOnSyncEventListener(videoListener)
         videoState.seekLocked = false
+        releaseVideoAsr()
         releaseAudioState()
         if (FusionPlaybackStatus.originalAudioFusionId == fusion.id) {
             FusionPlaybackStatus.originalAudioFusionId = null
         }
+    }
+
+    /** 画面一路不再从声音一路拿字幕：放开识别（下一次加载起按设置跑），清掉交来的字幕 */
+    private fun releaseVideoAsr() {
+        val player = videoState.instance
+        player.asrSuppressed = false
+        player.setFusionAsrText(null)
     }
 
     private fun dispatch(side: Side, event: SyncEvent) {
@@ -284,17 +345,28 @@ class FusionAudioSession(
 
     private fun playCandidate() {
         val line = candidates.getOrNull(candidateIdx) ?: return useOriginalAudio()
-        val core = if (useConfiguredCore) configuredCoreOf(line.url) else Configs.VideoPlayerCore.MEDIA3
+        val playback = playbackLine(line)
+        val core = if (useConfiguredCore) {
+            configuredCoreOf(playback.playableUrl, groupConfig)
+        } else {
+            Configs.VideoPlayerCore.MEDIA3
+        }
         val state = ensureAudioState(core)
         audioLine = line
         log.i("声音一路起播（${candidateIdx + 1}/${candidates.size}，$core）：${line.name ?: line.url}")
-        state.prepare(line)
+        state.prepare(playback)
     }
+
+    /**
+     * 交给内核的线路：套上声音一路那一组的线路级分组参数。先拷一份清掉 proceedUrl：目录里的线路对象
+     * 当画面放过时会留着上次处理过的地址（比如回看），内核优先用它。[audioLine]、候选比对仍用原始线路。
+     */
+    private fun playbackLine(line: ChannelLine): ChannelLine = configureLine(line.copy(proceedUrl = null), groupConfig)
 
     /** 这条线路播不出：Media3 失败先换线路原本的内核再试，再失败换下一条 */
     private fun switchAudioCandidate() {
         val line = audioLine
-        val configuredCore = line?.let { configuredCoreOf(it.url) }
+        val configuredCore = line?.let { configuredCoreOf(playbackLine(it).playableUrl, groupConfig) }
         if (!useConfiguredCore && configuredCore != null && configuredCore in AUDIO_FALLBACK_CORES) {
             useConfiguredCore = true
             log.w("声音一路 Media3 播不出，改用线路原本的内核 $configuredCore 再试")
@@ -308,23 +380,28 @@ class FusionAudioSession(
     /** 画面一路重新起播：声音一路同一条线路重开，两路重新对齐 */
     private fun restartAudio() {
         val line = audioLine ?: return
-        audioState?.prepare(line)
+        audioState?.prepare(playbackLine(line))
     }
 
     private fun ensureAudioState(core: Configs.VideoPlayerCore): VideoPlayerState {
         audioState?.takeIf { audioCore == core }?.let { return it }
         releaseAudioState()
-        val player = when (core) {
-            Configs.VideoPlayerCore.IJK -> IjkVideoPlayer(context, coroutineScope)
-            Configs.VideoPlayerCore.FS -> FsVideoPlayer(context, coroutineScope)
-            Configs.VideoPlayerCore.MPV -> MpvVideoPlayer(context, coroutineScope)
-            else -> Media3VideoPlayer(context, coroutineScope, fusionAudio = true)
+        val state = when (core) {
+            // 复用池里的已经 initialize 过，建播放器时就关了视频轨
+            Configs.VideoPlayerCore.MEDIA3 -> audioPlayerPool.acquire()
+            Configs.VideoPlayerCore.IJK -> VideoPlayerState(IjkVideoPlayer(context, coroutineScope), coroutineScope)
+            Configs.VideoPlayerCore.FS -> VideoPlayerState(FsVideoPlayer(context, coroutineScope), coroutineScope)
+            Configs.VideoPlayerCore.MPV -> VideoPlayerState(MpvVideoPlayer(context, coroutineScope), coroutineScope)
+            Configs.VideoPlayerCore.VLC -> VideoPlayerState(VLCVideoPlayer(context, coroutineScope), coroutineScope)
         }
-        player.asrSuppressed = true
+        val player = state.instance
+        // 实时字幕在这一路照设置跑，识别出的字幕交给画面一路显示（画面一路自己不识别）
+        player.asrTextSink = { text -> if (!released) videoState.instance.setFusionAsrText(text) }
         // IJK 的原生 PCM 回调只能起播前打开：校准页随时可能要波形、自动对齐
         player.pcmTapArmed = true
-        val state = VideoPlayerState(player, coroutineScope)
-        state.initialize()
+        // 起播前就告诉内核只要音频：不解视频帧、不挂 Surface
+        player.audioOnly = true
+        if (!state.isInitialized) state.initialize()
         state.applyConfiguredVolume()
         state.onSyncEvent(audioListener)
         audioState = state
@@ -336,9 +413,12 @@ class FusionAudioSession(
     private fun releaseAudioState() {
         val state = audioState ?: return
         state.removeOnSyncEventListener(audioListener)
-        state.release()
+        state.instance.asrTextSink = null
+        videoState.instance.setFusionAsrText(null)
         audioState = null
         audioCore = null
+        // Media3 交还复用池（停播、摘订阅，不销毁）；退回的内核没解过视频，直接释放
+        if (state.instance is Media3VideoPlayer) audioPlayerPool.recycle(state) else state.release()
         alignment.onPlayersChanged()
     }
 
@@ -350,6 +430,12 @@ class FusionAudioSession(
         originalAudio = true
         alignment.onPlayersChanged()
         videoState.fusionMuted = false
+        // 字幕回到画面一路：放开识别，内核能不重开流就现在起，否则下一次加载时按设置起
+        val video = videoState.instance
+        video.asrSuppressed = false
+        if (Configs.videoPlayerRealTimeASR && !video.startAsrWithoutReload()) {
+            log.i("画面一路这次没起实时字幕（内核不能不重开流起识别，或源里有字幕轨），下一次加载时按设置起")
+        }
         FusionPlaybackStatus.originalAudioFusionId = fusion.id
         Snackbar.show(context.getString(R.string.ui_fusion_audio_fallback_original))
     }
@@ -360,7 +446,7 @@ class FusionAudioSession(
         override val originalAudio: Boolean get() = this@FusionAudioSession.originalAudio
         override val audioOffsetMs: Int get() = coordinator.offsetMs
         override fun currentLagMs(): Long? = coordinator.currentLagMs()
-        override fun setAudioOffset(ms: Int) = coordinator.setOffset(ms)
+        override fun setAudioOffset(ms: Int) = this@FusionAudioSession.setAudioOffset(ms)
     }
 
     private inner class VideoPort : FusionPlaybackCoordinator.Port {
@@ -374,6 +460,13 @@ class FusionAudioSession(
         override fun skipAheadInBuffer(ms: Long): Boolean = false
 
         override fun seekBackInLiveWindow(ms: Long): Boolean = false
+
+        override fun holdBudgetMs(): Long? = videoState.instance.fusionHoldBudgetMs()
+
+        override fun reportedPositionMs(): Long? = reportedPosition(videoState)
+
+        override val positionReportIntervalMs: Long
+            get() = positionReportIntervalOf(videoState.instance)
     }
 
     private inner class AudioPort : FusionPlaybackCoordinator.Port {
@@ -393,17 +486,42 @@ class FusionAudioSession(
         override fun skipAheadInBuffer(ms: Long): Boolean = media3?.fusionSkipAheadInBuffer(ms) == true
 
         override fun seekBackInLiveWindow(ms: Long): Boolean = media3?.fusionSeekBackInLiveWindow(ms) == true
+
+        override fun holdBudgetMs(): Long? = audioState?.instance?.fusionHoldBudgetMs()
+
+        override fun reportedPositionMs(): Long? = audioState?.let { reportedPosition(it) }
+
+        override val positionReportIntervalMs: Long
+            get() = audioState?.instance?.let { positionReportIntervalOf(it) } ?: 0L
+    }
+
+    /**
+     * 位置推进检测用的真实上报位置：内核的位置回调直接写进 [VideoPlayerState.currentPosition]（IJK 位置事件、
+     * FS / MPV 轮询、Media3 每 50 ms），不外推。VLC 的 TimeChanged 间隔不固定、它自己报缓冲，不做检测。
+     */
+    private fun reportedPosition(state: VideoPlayerState): Long? =
+        if (state.instance is VLCVideoPlayer) null else state.currentPosition
+
+    /** 各内核位置上报的间隔（毫秒）：判停门槛至少两个间隔 */
+    private fun positionReportIntervalOf(player: VideoPlayer): Long = when (player) {
+        is Media3VideoPlayer -> 50L
+        is IjkVideoPlayer -> 200L
+        // MPV 每 250 ms 轮询，但轮询在 IO 线程上抢 kernelMutex（换轨、GC 时会被拖住），按 400 算，门槛 800 ms 免得误判
+        is MpvVideoPlayer -> 400L
+        // FS 轮询 500 ms
+        else -> 500L
     }
 
     private companion object {
         /**
-         * 声音一路能退回的内核：不挂 Surface 也能放声音的。VLC 没挂视图不起播，网页内核放不了，
-         * 退回 Media3 自己没有意义。
+         * 声音一路能退回的内核：起播前能告诉它只要音频、不挂 Surface 也能放的（IJK / FS `vn`、MPV `vid=no`、
+         * VLC `:no-video` 且只放声音时不等视图）。网页内核放不了，退回 Media3 自己没有意义。
          */
         val AUDIO_FALLBACK_CORES = setOf(
             Configs.VideoPlayerCore.IJK,
             Configs.VideoPlayerCore.FS,
             Configs.VideoPlayerCore.MPV,
+            Configs.VideoPlayerCore.VLC,
         )
     }
 }

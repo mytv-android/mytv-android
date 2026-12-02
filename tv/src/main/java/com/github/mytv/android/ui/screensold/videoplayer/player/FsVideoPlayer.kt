@@ -2,6 +2,8 @@ package com.github.mytv.android.ui.screensold.videoplayer.player
 
 import android.content.Context
 import android.graphics.SurfaceTexture
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -450,15 +452,24 @@ class FsVideoPlayer(
             "probesize",
             if (betterDetection) 5_000_000L else 102_400L,
         )
+        if (audioOnly) {
+            // 融合频道的声音一路：只开音频流（ff_ffplay 的 video_disable），不建视频解码器，也不等 Surface
+            player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "vn", 1L)
+        }
         if (realtimeLive) {
             // 直播源：首路音视频参数齐就结束探测，不被迟到的副轨/图文流拖到探测上限
             player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "probe-early-exit", 1L)
-            // 视频参数一齐就开播，音频参数留到后台接着探：TS 里的 AAC 要解出首包才知道采样率和声道，
-            // 等它会把视频首帧一起拖住
-            player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "probe-streaming", 1L)
-            // 换台先出画：只开视频轨，音频等首帧上屏后再补开。音频那条要建
-            // AudioTrack、开音频解码器，排在视频前面时整段都算进换台时间。
-            player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "video-first", 1L)
+            // 下面两项都是「先出画、音频后补」，只放声音时不能开：probe-streaming 看到视频参数齐就停探测，
+            // 音频参数没齐的推迟补开，而视频被 vn 关了，开流时一路都没开成直接报打不开；
+            // video-first 让推迟的音频等首帧上屏才补开，没有视频只能等满内核的上限
+            if (!audioOnly) {
+                // 视频参数一齐就开播，音频参数留到后台接着探：TS 里的 AAC 要解出首包才知道采样率和声道，
+                // 等它会把视频首帧一起拖住
+                player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "probe-streaming", 1L)
+                // 换台先出画：只开视频轨，音频等首帧上屏后再补开。音频那条要建
+                // AudioTrack、开音频解码器，排在视频前面时整段都算进换台时间。
+                player.setOption(FSPlayer.OPT_CATEGORY_PLAYER, "video-first", 1L)
+            }
         }
         // 与 IJK 相同的探测/定位开关
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "seek2any", if (betterDetection) 1L else 0L)
@@ -1039,7 +1050,8 @@ class FsVideoPlayer(
      * 输出端 PCM 一份给识别（FsAudioTap），一份给领先旁路做直播对时；两边都没有时什么也不做。
      * 回调发生在音频输出阶段（sdl_audio_callback 把 PCM 交给 AudioTrack 时），不在解码阶段；
      * audioCachedDuration 是包队列 + 帧队列的深度，再加上去会把 PTS 整体推到未来一个缓冲深度。
-     * 直接用当前播放位置标注。
+     * 识别和对时直接用当前播放位置标注；融合频道的 PCM 订阅另按呈现时间标注（加回输出延迟，见
+     * [fsPcmTapPresentationUs]），和 [pcmTapPositionUs] 同一时间轴。
      *
      * 包级旁路（asr-packet-tap）也走这个回调，声道数是标记值 [FS_PACKET_TAP_CHANNELS]、自带 PTS，
      * 在原生旁路线程上回调：先分流出来只入队，不碰内核（读位置要拿内核锁，而销毁、换音轨时正持着这把锁等旁路线程退出）。
@@ -1068,8 +1080,59 @@ class FsVideoPlayer(
             val positionUs = estimatedPlaybackPositionMs() * 1000L
             tap?.onFrame(samples, sampleRate, channels, positionUs)
             sidecar?.pushVisiblePcm(samples, sampleRate, channels, positionUs)
-            pcmTap?.onPcm(samples, sampleRate, channels, positionUs)
+            pcmTap?.onPcm(
+                samples,
+                sampleRate,
+                channels,
+                fsPcmTapPresentationUs(
+                    positionUs = positionUs,
+                    latencyUs = pcmTapOutputLatencyUs(sampleRate, channels),
+                    sampleCount = samples.size,
+                    sampleRate = sampleRate,
+                    channels = channels,
+                ),
+            )
         }
+    }
+
+    /** 某个（采样率, 声道）下 FS 音频时钟扣掉的输出延迟；[latencyUs] 为 [PCM_TAP_LATENCY_PENDING] 表示还在算 */
+    private class PcmTapLatency(val format: Long, val latencyUs: Long)
+
+    @Volatile private var pcmTapLatency: PcmTapLatency? = null
+
+    /**
+     * 融合频道 PCM 订阅要加回的输出延迟（微秒），口径见 [fsAoutLatencyUs]。在音频线程上调用：换了格式先给 0，
+     * getMinBufferSize 可能要问一次音频服务，放到后台算，算好之后的样本才补偿。
+     */
+    private fun pcmTapOutputLatencyUs(sampleRate: Int, channels: Int): Long {
+        val format = (sampleRate.toLong() shl 16) or (channels.toLong() and 0xFFFF)
+        val cached = pcmTapLatency
+        if (cached != null && cached.format == format) return cached.latencyUs.coerceAtLeast(0L)
+        val pending = PcmTapLatency(format, PCM_TAP_LATENCY_PENDING)
+        pcmTapLatency = pending
+        coroutineScope.launch(Dispatchers.IO) {
+            val latencyUs = fsAudioTrackLatencyUs(sampleRate, channels)
+            logger.i("FSPlayer 输出延迟（音频时钟口径）: ${latencyUs / 1000}ms（${sampleRate}Hz/${channels}ch）")
+            if (pcmTapLatency === pending) pcmTapLatency = PcmTapLatency(format, latencyUs)
+        }
+        return 0L
+    }
+
+    /**
+     * 按 FS 建 AudioTrack 的参数复算最小缓冲（android_audiotrack.c：16 位，声道按它的映射表），换成它音频时钟的延迟。
+     * 多于 8 声道的布局要 API 32 的声道掩码，按立体声算最小帧数（最小帧数与声道数无关，延迟一样）。
+     */
+    private fun fsAudioTrackLatencyUs(sampleRate: Int, channels: Int): Long {
+        val (mask, maskChannels) = when (channels) {
+            1 -> AudioFormat.CHANNEL_OUT_MONO to 1
+            6 -> AudioFormat.CHANNEL_OUT_5POINT1 to 6
+            8 -> AudioFormat.CHANNEL_OUT_7POINT1_SURROUND to 8
+            else -> AudioFormat.CHANNEL_OUT_STEREO to 2
+        }
+        val minBufferBytes = runCatching {
+            AudioTrack.getMinBufferSize(sampleRate, mask, AudioFormat.ENCODING_PCM_16BIT)
+        }.getOrDefault(0)
+        return fsAoutLatencyUs(minBufferBytes, sampleRate, maskChannels)
     }
 
     /** [generation] 非空表示作为领先识别的兜底启动，结果回报给协调器 */
@@ -1305,14 +1368,33 @@ class FsVideoPlayer(
     }
 
     /**
-     * 输出端采样回调用当前播放位置标注（见 [installAudioSamplesListener]），这里给同一个估计值：
-     * 轮询值按流逝时间外推，不碰内核。
+     * 此刻听到的位置：FS 的播放位置已扣掉输出延迟，轮询值按流逝时间外推，不碰内核。
+     * PCM 订阅的样本按呈现时间标注（见 [installAudioSamplesListener]），和它同一时间轴。
      */
     override fun pcmTapPositionUs(): Long? {
         val target = preparedPlayer ?: return null
         if (target !== _player) return null
         return estimatedPlaybackPositionMs() * 1000L
     }
+
+    /**
+     * 融合频道退回原声：加载时识别被压着，没建领先识别。已就绪就装上输出端采样监听、起输出端识别（不领先），
+     * 不重开流；还没就绪的，onPrepared 会按开关装监听、起识别。
+     */
+    override fun startAsrWithoutReload(): Boolean {
+        if (!asrEnabledForCurrentSource) return false
+        val target = preparedPlayer?.takeIf { it === _player } ?: return true
+        installAudioSamplesListener(target)
+        startAsrIfNeeded(target)
+        return true
+    }
+
+    /**
+     * 融合频道：包队列字节上限（没设 max-buffer-size，内核按码率自动定，见 [fsAutoMaxBufferBytes]）按码率折成时长。
+     * 已缓冲的要读内核属性，主线程不读，不扣；读线程攒够 min-frames 就先停读，余下的留在连接里，所以这只是上限口径
+     */
+    override fun fusionHoldBudgetMs(): Long? =
+        streamBitrateEstimateBps?.let { fsAutoMaxBufferBytes(it) * 8_000L / it }
 
     private fun reinstallSamplesListenerForPcmTap() {
         if (pcmTap == null) return
@@ -1544,6 +1626,9 @@ class FsVideoPlayer(
 
     companion object {
         private const val POSITION_POLL_INTERVAL_MS = 500L
+
+        /** [PcmTapLatency.latencyUs] 还在后台算 */
+        private const val PCM_TAP_LATENCY_PENDING = -1L
 
         /** 原生字幕 cue 载荷里 beginMs/endMs/text 的分隔符。 */
         private const val TIMED_TEXT_SEPARATOR = '\u0001'

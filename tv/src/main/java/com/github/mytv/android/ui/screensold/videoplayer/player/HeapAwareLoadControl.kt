@@ -198,6 +198,17 @@ internal class HeapAwareLoadControl(
             return targetBytes + (targetBytes / 2).coerceAtMost(32 * MIB)
         }
 
+        /**
+         * 暂停时最多能缓冲多久（毫秒）：加载停在预载上限 [MAX_PREFETCH_MS] 或字节预算 [targetBufferBytes]
+         * 先到的那个，字节按码率折成时长。码率不知道时只看预载上限。融合频道判断「偏移过大」用。
+         */
+        internal fun holdCapacityMs(bitrateBps: Long?, maxHeapBytes: Long): Long {
+            val byBytesMs = bitrateBps?.takeIf { it > 0 }
+                ?.let { targetBufferBytes(maxHeapBytes).toLong() * 8_000L / it }
+                ?: Long.MAX_VALUE
+            return minOf(MAX_PREFETCH_MS.toLong(), byBytesMs)
+        }
+
         fun create(
             requestedStartBufferMs: Long,
             startGate: AheadStartBufferGate? = null,

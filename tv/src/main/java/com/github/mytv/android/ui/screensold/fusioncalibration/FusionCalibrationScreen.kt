@@ -162,7 +162,13 @@ fun FusionCalibrationScreen(
         session = session,
         isRadio = isRadio,
         unavailable = unavailable,
-        hint = calibHint(calibration, unavailable, isRadio, portrait = isPortrait),
+        hint = calibHint(
+            calibration,
+            unavailable,
+            isRadio,
+            portrait = isPortrait,
+            offsetTooLarge = session?.offsetTooLarge == true,
+        ),
         waveform = waveform,
     )
 
@@ -256,9 +262,12 @@ private fun calibHint(
     unavailable: FusionAlignUnavailableReason?,
     isRadio: Boolean,
     portrait: Boolean,
+    offsetTooLarge: Boolean,
 ): String {
     val result = calibration.autoResult
     return when {
+        // 这个偏移要停的那一路缓冲放不下：比对齐提示要紧，先说
+        offsetTooLarge -> stringResource(R.string.ui_fusion_calib_hint_offset_too_large)
         unavailable != null -> unavailableHint(unavailable)
         calibration.autoRunning -> stringResource(R.string.ui_fusion_calib_hint_running)
         result is FusionAlignStatus.Found -> stringResource(

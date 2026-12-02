@@ -128,20 +128,70 @@ abstract class VideoPlayer(
     private var subtitleTrackAvailable = false
 
     /**
-     * 不跑实时字幕：融合频道的声音一路。一期字幕管线不挪到声音一路，画面一路（线路带 fusionId）也不跑，
-     * 免得字幕跟着听不到的原声走。
+     * 不跑实时字幕：融合频道的画面一路、声音来自声音一路时（会话在画面一路 prepare 前设上，退回原声、
+     * 离开融合频道时放开）。字幕改由声音一路识别，交过来的见 [setFusionAsrText]，跟着听到的声音走。
      */
     internal var asrSuppressed = false
 
     protected val asrEnabledForCurrentSource: Boolean
-        get() = Configs.videoPlayerRealTimeASR && !subtitleTrackAvailable &&
-            !asrSuppressed && line?.fusionId == null
+        get() = Configs.videoPlayerRealTimeASR && !subtitleTrackAvailable && !asrSuppressed
+
+    /** 融合频道画面一路：声音一路交来的识别字幕，[asrSuppressed] 时代替自己的识别字幕显示 */
+    private var fusionAsrText: CharSequence? = null
+
+    /**
+     * 融合频道声音一路：每次刷新字幕都把识别字幕（已合好译文；没有为 null）交出去，会话转给画面一路显示。
+     * cue 按这一路自己的播放位置出，和听到的声音同步，不用再换算。在 [coroutineScope] 上回调。
+     */
+    internal var asrTextSink: ((CharSequence?) -> Unit)? = null
+
+    /** 融合频道画面一路：换上声音一路交来的识别字幕（null 清掉），刷新字幕 */
+    internal fun setFusionAsrText(text: CharSequence?) {
+        if (fusionAsrText == text) return
+        fusionAsrText = text
+        triggerCues(lastCues)
+    }
+
+    /**
+     * 不重开流把实时字幕起起来：融合频道退回原声后，画面一路（加载时识别被压着）接着跑识别。
+     * 只起不领先的兜底识别（领先要随加载建旁路）；内核做不到返回 false，下一次加载时按设置起。
+     */
+    internal open fun startAsrWithoutReload(): Boolean = false
+
+    /** 最近一次实测视频码率（bps），换源清零；估缓冲能装多久用 */
+    @Volatile
+    private var lastRealtimeBitrateBps = 0
+
+    /** 当前源的码率估计（bps）：实测视频码率（没有用声明的）+ 声明的音频码率；都不知道为 null */
+    protected val streamBitrateEstimateBps: Long?
+        get() {
+            val video = lastRealtimeBitrateBps.takeIf { it > 0 }
+                ?: metadata.video?.bitrate?.takeIf { it > 0 }
+                ?: 0
+            val audio = metadata.audio?.bitrate?.takeIf { it > 0 } ?: 0
+            return (video.toLong() + audio).takeIf { it > 0 }
+        }
+
+    /**
+     * 融合频道：这一路从现在起被协调器停住，自己的缓冲还能再装多久（毫秒）。超出的只能压在网络连接里，
+     * 可能断流重新起播（「偏移过大」）。按内核的缓冲上限折算，没有可用口径为 null（不判断）。
+     * 主线程调用，不碰内核。
+     */
+    internal open fun fusionHoldBudgetMs(): Long? = null
 
     /**
      * 融合频道的声音一路：起播前就把 PCM 准备好。IJK 的原生 PCM 回调只能在 prepare 前打开，
      * 之后 [setPcmTap] 才收得到；画面一路看线路的 fusionId，不用另设。其余内核随时订阅都行。
      */
     internal var pcmTapArmed = false
+
+    /**
+     * 只放声音：融合频道的声音一路。起播前就告诉内核不要视频（IJK / FS `vn`，MPV `vid=no`，VLC `:no-video`），
+     * 一帧视频都不解，也不用挂 Surface。建好实例后、prepare 之前设置。
+     * Media3 选轨不读它：构造参数 fusionAudio 在建播放器时就关了视频轨。
+     * 没有画面：自带字幕轨不显示、不翻译，也不压实时字幕（识别字幕交给画面一路显示，见 [asrTextSink]）。
+     */
+    internal var audioOnly = false
 
     /** 本次加载要不要预先打开原生 PCM 回调（IJK 用） */
     protected val pcmTapArmedForCurrentSource: Boolean
@@ -166,14 +216,16 @@ abstract class VideoPlayer(
 
     @OptIn(UnstableApi::class)
     protected fun triggerCues(cues: ImmutableList<Cue>) {
-        lastCues = cues
-        val translatedSubtitleText = translateSubtitleCues(cues)
-        val asrText: CharSequence? = if (subtitleTrackAvailable) {
-            null
-        } else if (asrUseGatedDisplay) {
-            queryGatedAsrText(currentAsrPosition)
-        } else {
-            lastASRText
+        // 只放声音：自带字幕轨不显示也不翻译，只出识别字幕
+        val subtitleCues = if (audioOnly) ImmutableList.of<Cue>() else cues
+        lastCues = subtitleCues
+        val translatedSubtitleText = translateSubtitleCues(subtitleCues)
+        val asrText: CharSequence? = when {
+            subtitleTrackAvailable -> null
+            // 融合频道画面一路：自己不识别，显示声音一路交来的
+            asrSuppressed -> fusionAsrText
+            asrUseGatedDisplay -> queryGatedAsrText(currentAsrPosition)
+            else -> lastASRText
         }
         val combinedBuilder = ImmutableList.builder<Cue>()
         // 关闭原文：有译文时只留译文，丢掉原文文本 cue；位图 cue 没有译文可替代，仍然保留
@@ -193,7 +245,7 @@ abstract class VideoPlayer(
         // 因此「译文在原文上方」先加原文、后加译文；「译文在原文下方」顺序相反。
         val translationAbove = isTranslationAboveOriginal()
         if (translationCue != null && !translationAbove) combinedBuilder.add(translationCue)
-        cues.forEach {
+        subtitleCues.forEach {
             if (rendersTextSubtitlesNatively && it.bitmap == null) return@forEach
             if (hideOriginalText && it.bitmap == null) return@forEach
             combinedBuilder.add(it.avoidingCollisionUpward())
@@ -205,6 +257,7 @@ abstract class VideoPlayer(
         val combined = combinedBuilder.build()
         coroutineScope.launch {
             onCuesListeners.forEach { it(combined) }
+            asrTextSink?.invoke(asrText)
         }
     }
 
@@ -635,6 +688,7 @@ abstract class VideoPlayer(
         translationStore.clear()
         resetSubtitleTranslationState()
         subtitleTrackAvailable = false
+        asrTextSink = null
         translationChannel.close()
         translationWorkerJob?.cancel()
         translationWorkerJob = null
@@ -1049,6 +1103,7 @@ abstract class VideoPlayer(
         // 新播放目标建立时由 VideoPlayerState.prepare 调用 resetSameLineRetryCount() 重置。
         cancelInterruptWatchdog()
         subtitleTrackAvailable = false
+        lastRealtimeBitrateBps = 0
         // 停止之前的动态m3u8刷新任务（不清除HttpServer数据，避免竞态条件下新数据尚未设置就被清除）
         cancelDynamicM3u8Refresh()
         // 换台清空兜底文本，避免上一频道字幕残留后被门控降级误显示
@@ -1452,7 +1507,8 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerMetadata(metadata: Metadata) {
-        if (!subtitleTrackAvailable && metadata.subtitleTracks.isNotEmpty()) {
+        // 只放声音（融合频道声音一路）：自带字幕轨不显示，不当原生字幕用，实时字幕照跑
+        if (!audioOnly && !subtitleTrackAvailable && metadata.subtitleTracks.isNotEmpty()) {
             subtitleTrackAvailable = true
             lastASRText = null
             ptsStore.clear()
@@ -1473,6 +1529,7 @@ abstract class VideoPlayer(
     }
 
     protected fun triggerRealtimeBitrate(bps: Int) {
+        lastRealtimeBitrateBps = bps
         coroutineScope.launch {
             onRealtimeBitrateListeners.forEach { it(bps) }
         }

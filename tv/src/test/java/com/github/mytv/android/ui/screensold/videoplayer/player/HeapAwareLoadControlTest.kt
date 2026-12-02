@@ -277,6 +277,18 @@ class HeapAwareLoadControlTest {
     }
 
     @Test
+    fun holdCapacityIsPrefetchCeilingOrByteBudgetAtStreamBitrate() {
+        // 64 MiB 堆：加载字节预算 16 MiB
+        val heap = 64L * 1024 * 1024
+        assertEquals(30_000L, HeapAwareLoadControl.holdCapacityMs(null, heap))
+        assertEquals(30_000L, HeapAwareLoadControl.holdCapacityMs(0L, heap))
+        // 2 Mbps 时 16 MiB 能装 67 秒，先到 30 秒预载上限
+        assertEquals(30_000L, HeapAwareLoadControl.holdCapacityMs(2_000_000L, heap))
+        // 8 Mbps 时字节先满：16 MiB × 8 ÷ 8 Mbps ≈ 16.8 秒
+        assertEquals(16_777L, HeapAwareLoadControl.holdCapacityMs(8_000_000L, heap))
+    }
+
+    @Test
     fun extremeBufferSettingsDoNotOverflowOrMakeMaxLessThanMin() {
         HeapAwareLoadControl.create(Long.MAX_VALUE)
         HeapAwareLoadControl.create(-1L)

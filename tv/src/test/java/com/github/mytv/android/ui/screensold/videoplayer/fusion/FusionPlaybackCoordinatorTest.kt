@@ -57,17 +57,53 @@ class FusionPlaybackCoordinatorTest {
         private var notPlayingMs = 0L
         private var pausedAt = 0L
 
+        /** 上报真实位置（在走时按 1 倍速推进），不开时不做位置推进检测 */
+        var trackPosition = false
+
+        /** 位置上报间隔 */
+        var reportIntervalMs = 0L
+
+        /** 内核没报的卡顿：下令播放了位置也不走 */
+        var frozen = false
+            set(value) {
+                syncPosition()
+                field = value
+            }
+
+        /** 停住时还能缓冲多久 */
+        var budget: Long? = null
+        private var position = 0L
+        private var positionAt = 0L
+
+        private fun syncPosition() {
+            if (playing && !frozen) position += scheduler.now - positionAt
+            positionAt = scheduler.now
+        }
+
         override fun play() {
+            syncPosition()
             if (!playing) notPlayingMs += scheduler.now - pausedAt
             playing = true
             commands += "play"
         }
 
         override fun pause() {
+            syncPosition()
             if (playing) pausedAt = scheduler.now
             playing = false
             commands += "pause"
         }
+
+        override fun holdBudgetMs(): Long? = budget
+
+        override fun reportedPositionMs(): Long? {
+            if (!trackPosition) return null
+            syncPosition()
+            return position
+        }
+
+        override val positionReportIntervalMs: Long
+            get() = reportIntervalMs
 
         /** 模拟外部（播放器状态自己）放开了内核，不经过协调器 */
         fun playExternally() = play()
@@ -93,8 +129,13 @@ class FusionPlaybackCoordinatorTest {
 
     private class FakeListener : FusionPlaybackCoordinator.Listener {
         val restarts = mutableListOf<Boolean>()
+        val holdsBeyondBuffer = mutableListOf<Triple<Side, Long, Long>>()
         override fun onAudioRestartNeeded(failed: Boolean) {
             restarts += failed
+        }
+
+        override fun onHoldExceedsBuffer(side: Side, holdMs: Long, budgetMs: Long) {
+            holdsBeyondBuffer += Triple(side, holdMs, budgetMs)
         }
     }
 
@@ -390,5 +431,153 @@ class FusionPlaybackCoordinatorTest {
         c.onReady(Side.AUDIO)
         scheduler.advance(20_000)
         assertEquals(audioCommands, audio.commands.size)
+    }
+
+    @Test
+    fun unreportedStallPausesTheOtherSideAndRealignsWhenPositionMovesAgain() {
+        video.trackPosition = true
+        audio.trackPosition = true
+        val c = coordinator()
+        c.startBoth()
+        scheduler.advance(1_000)
+        assertPlaying(videoPlaying = true, audioPlaying = true)
+
+        // 1800 起声音一路卡住、内核没报缓冲：满 500 ms（2300）当它在缓冲，画面一路停下等，声音一路接着放
+        audio.frozen = true
+        scheduler.advance(FusionPlaybackCoordinator.STALL_THRESHOLD_MS - 1)
+        assertPlaying(videoPlaying = true, audioPlaying = true)
+        scheduler.advance(1)
+        assertPlaying(videoPlaying = false, audioPlaying = true)
+
+        // 4000 恢复，4050 采到位置在走：画面判停前多走的 500 减去声音已走的 50，画面再停 450
+        scheduler.advance(1_700)
+        audio.frozen = false
+        scheduler.advance(50)
+        assertPlaying(videoPlaying = false, audioPlaying = true)
+        scheduler.advance(449)
+        assertPlaying(videoPlaying = false, audioPlaying = true)
+        scheduler.advance(1)
+        assertPlaying(videoPlaying = true, audioPlaying = true)
+        assertEquals(0L, c.currentLagMs())
+        assertEquals(video.reportedPositionMs(), audio.reportedPositionMs())
+
+        // 对齐后复查不再停
+        val videoCommands = video.commands.size
+        scheduler.advance(FusionPlaybackCoordinator.DRIFT_CHECK_INTERVAL_MS)
+        assertEquals(videoCommands, video.commands.size)
+        assertPlaying(videoPlaying = true, audioPlaying = true)
+    }
+
+    @Test
+    fun kernelBufferingTakesOverAStalledSideWithoutCountingTwice() {
+        video.trackPosition = true
+        audio.trackPosition = true
+        val c = coordinator()
+        c.startBoth()
+        scheduler.advance(1_000)
+        audio.frozen = true
+        scheduler.advance(FusionPlaybackCoordinator.STALL_THRESHOLD_MS)
+        assertPlaying(videoPlaying = false, audioPlaying = true)
+
+        // 判停后内核自己报了缓冲：照缓冲处理两路都停，判停时扣回的那段不再重复记
+        scheduler.advance(200)
+        c.onBuffering(Side.AUDIO, true)
+        assertPlaying(videoPlaying = false, audioPlaying = false)
+        scheduler.advance(1_500)
+        audio.frozen = false
+        c.onBuffering(Side.AUDIO, false)
+        // 画面比声音多走了判停前那 500 ms
+        assertPlaying(videoPlaying = false, audioPlaying = true)
+        scheduler.advance(500)
+        assertPlaying(videoPlaying = true, audioPlaying = true)
+        assertEquals(0L, c.currentLagMs())
+        assertEquals(video.reportedPositionMs(), audio.reportedPositionMs())
+    }
+
+    @Test
+    fun slowReportingKernelGetsAWiderStallThreshold() {
+        video.trackPosition = true
+        video.reportIntervalMs = 500L
+        audio.trackPosition = true
+        val c = coordinator()
+        c.startBoth()
+        scheduler.advance(1_000)
+
+        // 画面一路 500 ms 才报一次位置：两个间隔（1 秒）不走才判，判了停声音一路
+        video.frozen = true
+        scheduler.advance(999)
+        assertPlaying(videoPlaying = true, audioPlaying = true)
+        scheduler.advance(1)
+        assertPlaying(videoPlaying = true, audioPlaying = false)
+    }
+
+    @Test
+    fun sideHeldByTheCoordinatorIsNotJudgedStalled() {
+        video.trackPosition = true
+        audio.trackPosition = true
+        val c = coordinator(offsetMs = 800)
+        c.startBoth()
+        assertPlaying(videoPlaying = true, audioPlaying = false)
+        scheduler.advance(800)
+        assertPlaying(videoPlaying = true, audioPlaying = true)
+
+        val videoCommands = video.commands.size
+        val audioCommands = audio.commands.size
+        scheduler.advance(FusionPlaybackCoordinator.DRIFT_CHECK_INTERVAL_MS)
+        assertEquals(videoCommands, video.commands.size)
+        assertEquals(audioCommands, audio.commands.size)
+        assertEquals(800L, c.currentLagMs())
+    }
+
+    @Test
+    fun holdBeyondTheHeldSidesBufferIsReportedOncePerCorrection() {
+        video.budget = 1_000L
+        val c = coordinator(offsetMs = -3_000)
+        c.startBoth()
+        assertPlaying(videoPlaying = false, audioPlaying = true)
+        assertEquals(listOf(Triple(Side.VIDEO, 3_000L, 1_000L)), listener.holdsBeyondBuffer)
+
+        // 同一轮纠正里因缓冲重新算停顿，不重复报
+        scheduler.advance(1_000)
+        c.onBuffering(Side.AUDIO, true)
+        c.onBuffering(Side.AUDIO, false)
+        assertPlaying(videoPlaying = false, audioPlaying = true)
+        assertEquals(1, listener.holdsBeyondBuffer.size)
+        scheduler.advance(2_000)
+        assertPlaying(videoPlaying = true, audioPlaying = true)
+        assertEquals(-3_000L, c.currentLagMs())
+
+        // 改偏移是新一轮纠正，再判一次
+        c.setOffset(-6_000)
+        assertPlaying(videoPlaying = false, audioPlaying = true)
+        assertEquals(2, listener.holdsBeyondBuffer.size)
+        assertEquals(Triple(Side.VIDEO, 3_000L, 1_000L), listener.holdsBeyondBuffer.last())
+    }
+
+    @Test
+    fun holdWithinToleranceOrWithoutBudgetIsNotReported() {
+        video.budget = 1_000L
+        val c = coordinator(offsetMs = -1_400)
+        c.startBoth()
+        // 多出的 400 ms 在容差内
+        assertPlaying(videoPlaying = false, audioPlaying = true)
+        assertTrue(listener.holdsBeyondBuffer.isEmpty())
+        scheduler.advance(1_400)
+        assertPlaying(videoPlaying = true, audioPlaying = true)
+
+        // 改成让声音一路停：它报不出缓冲能力就不判，报得出才判
+        c.setOffset(1_000)
+        assertPlaying(videoPlaying = true, audioPlaying = false)
+        assertTrue(listener.holdsBeyondBuffer.isEmpty())
+        audio.budget = 500L
+        c.setOffset(1_100)
+        assertEquals(listOf(Triple(Side.AUDIO, 2_500L, 500L)), listener.holdsBeyondBuffer)
+    }
+
+    @Test
+    fun holdBudgetToleratesHalfASecond() {
+        assertFalse(FusionPlaybackCoordinator.exceedsHoldBudget(holdMs = 1_500L, budgetMs = 1_000L))
+        assertTrue(FusionPlaybackCoordinator.exceedsHoldBudget(holdMs = 1_501L, budgetMs = 1_000L))
+        assertFalse(FusionPlaybackCoordinator.exceedsHoldBudget(holdMs = 400L, budgetMs = 0L))
     }
 }
