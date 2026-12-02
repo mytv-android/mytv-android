@@ -49,6 +49,9 @@ class MediaSession(
     /** 已通过首分片验证的候选（换候选后需重新验证） */
     @Volatile
     var validatedURL: String = ""
+
+    /** 直播清单 PDT 注入锚点（见 [injectProgramDateTimeIfLive]） */
+    internal val pdtAnchor = PdtAnchor()
 }
 
 /**
@@ -356,10 +359,13 @@ class JsMediaProxy(
 
     /** 把清单里的 URI 改写为 /media 代理地址（密钥/映射/备选流属性一并处理） */
     private fun rewriteManifest(text: String, baseURL: String, session: MediaSession): String {
+        // 直播清单补 PROGRAM-DATE-TIME，见 injectProgramDateTimeIfLive 的说明。
+        // 必须在行处理前注入：PDT 是纯标签行，改写流程会原样保留。
+        val source = injectProgramDateTimeIfLive(text, session.pdtAnchor)
         val base = proxyBase.ifBlank { "http://127.0.0.1" }
         // 分片/密钥按 segmentBaseURL 解析（BK：清单票据与分片票据不是同一个）
         val mediaBase = session.segmentBaseURL.ifBlank { baseURL }
-        return text.lineSequence().joinToString("\n") { line ->
+        return source.lineSequence().joinToString("\n") { line ->
             val trimmed = line.trimEnd()
             when {
                 trimmed.isEmpty() -> trimmed
