@@ -575,7 +575,8 @@ class MpvVideoPlayer(
         // MPV 没有原生 PCM tap：普通 ASR 与领先 ASR 都靠这条旁路。
         // 不套 VLC 的 HLS 门槛——TS/FLV 也交给 Media3 解析；同步精度可能不如原生 tap，属于已知取舍。
         if (!playData.url.startsWith("http", ignoreCase = true)) return
-        if (!Configs.videoPlayerRealTimeASR) return
+        // 融合频道两路都不跑字幕（见 VideoPlayer.asrSuppressed）
+        if (!Configs.videoPlayerRealTimeASR || asrSuppressed || currentLine.fusionId != null) return
         if (currentLine.licenseKey != null) {
             logger.i("ASR 旁路跳过：源受 DRM/许可保护")
             return

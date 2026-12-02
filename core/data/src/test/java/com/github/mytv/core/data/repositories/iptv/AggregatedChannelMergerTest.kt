@@ -97,6 +97,32 @@ class AggregatedChannelMergerTest {
     }
 
     @Test
+    fun merge_recordsSubSourceNameOnEachLine_withoutAffectingUrlDedup() {
+        val sourceA = groupList("央视" to listOf(channel("CCTV1", urls = listOf("https://same/cctv1.m3u8"))))
+        val sourceB = groupList(
+            "央视" to listOf(channel("CCTV1", urls = listOf("https://same/cctv1.m3u8", "https://b/cctv1.m3u8"))),
+            "卫视" to listOf(channel("湖南卫视", urls = listOf("https://b/hunan.m3u8"))),
+        )
+
+        val merged = AggregatedChannelMerger.merge(listOf(sourceA, sourceB), listOf("家庭订阅", "备用线路"))
+
+        val cctv1Lines = merged.first().channelList.single().lineList
+        // 同地址只留先出现的子源那条，来源记的也是它
+        assertEquals(listOf("https://same/cctv1.m3u8", "https://b/cctv1.m3u8"), cctv1Lines.map { it.url })
+        assertEquals(listOf("家庭订阅", "备用线路"), cctv1Lines.map { it.subSourceName })
+        assertEquals(listOf("备用线路"), merged[1].channelList.single().lineList.map { it.subSourceName })
+    }
+
+    @Test
+    fun merge_singleLoadedSubSource_stillRecordsItsName() {
+        val sourceB = groupList("央视" to listOf(channel("CCTV1", urls = listOf("https://b/cctv1.m3u8"))))
+
+        val merged = AggregatedChannelMerger.merge(listOf(ChannelGroupList(), sourceB), listOf("家庭订阅", "备用线路"))
+
+        assertEquals(listOf("备用线路"), merged.single().channelList.single().lineList.map { it.subSourceName })
+    }
+
+    @Test
     fun merge_emptyLists_returnsEmptyGroupList() {
         val merged = AggregatedChannelMerger.merge(listOf(ChannelGroupList(), ChannelGroupList()))
 

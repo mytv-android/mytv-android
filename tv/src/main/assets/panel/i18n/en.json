@@ -370,6 +370,10 @@
     "DRAG_HINT": "Drag the handle to reorder. Changes are saved to the TV right away.",
     "LINE_COUNT": "Lines: {{count}}"
   },
+  "FUSION": {
+    "HINT": "Drag the handle to reorder. Changes are saved to the TV right away. Adjust the audio offset on the calibration page on the TV or phone.",
+    "EMPTY": "No fusion channels. To create one, open All Channels on the TV or phone and select “New fusion channel” in the top bar."
+  },
   "SETTINGS_UI": {
     "SURFACE_TV": "Remote control",
     "SURFACE_TOUCH": "Touch devices"
@@ -665,6 +669,22 @@
     "ui_favorites_tidy_remove": "Remove the ones not found ({{p1}})",
     "ui_favorites_tidy_replace": "Use the current source's lines ({{p1}})",
     "ui_favorites_tidy_replaced": "Switched to lines from “{{p1}}”: {{p2}} channels",
+    "ui_fusion_group": "Fusion channels",
+    "ui_fusion_pick_video_subtitle": "Video: {{p1}} · {{p2}}",
+    "ui_fusion_quickop_audio": "Audio: {{p1}}",
+    "ui_fusion_stale_video": "Video source is no longer in “{{p1}}”",
+    "ui_fusion_stale_audio": "Audio source is no longer in “{{p1}}”",
+    "ui_fusion_calib_offset_value": "{{p1}} s",
+    "ui_fusion_calib_offset_later": "Audio delayed",
+    "ui_fusion_calib_offset_earlier": "Audio advanced",
+    "ui_fusion_calib_offset_none": "No offset",
+    "ui_fusion_action_rename": "Rename",
+    "ui_fusion_rename_label": "Name",
+    "ui_fusion_rename_hint": "Leave empty to use the video source's channel name",
+    "ui_fusion_delete_title": "Delete this fusion channel?",
+    "ui_fusion_delete_text": "“{{p1}}” will be removed from Fusion channels. The two original channels are not affected.",
+    "ui_fusion_deleted": "Deleted “{{p1}}”",
+    "ui_channel_view_delete": "Delete",
     "ui_focus_optimize": "Return to the previous position on back",
     "ui_focus_optimize_desc": "Turn off if a touch device crashes",
     "ui_font_scale_ratio": "Text size",

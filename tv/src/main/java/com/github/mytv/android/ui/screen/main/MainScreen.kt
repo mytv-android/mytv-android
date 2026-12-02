@@ -65,6 +65,7 @@ import com.github.mytv.android.ui.screen.update.UpdateViewModel
 import com.github.mytv.android.ui.screen.update.updateVM
 import com.github.mytv.android.ui.utils.AppRefreshCoordinator
 import com.github.mytv.android.ui.utils.FavoriteListOps
+import com.github.mytv.android.ui.utils.FusionListOps
 import com.github.mytv.android.ui.utils.FavoritePlaybackResolver
 import com.github.mytv.android.ui.utils.handleAppRemoteKeys
 import com.github.mytv.android.ui.utils.navigateSingleTop
@@ -149,6 +150,11 @@ fun MainScreen(
     fun onChannelFavoriteToggle(channel: Channel) {
 
         if (!Configs.iptvChannelFavoriteEnable) return
+        // 融合频道一期不能收藏：频道页的「融合频道」分组本身就是挑出来的列表
+        if (FusionListOps.fusionIdOf(channel) != null) {
+            Snackbar.show(context.getString(R.string.ui_fusion_favorite_unsupported))
+            return
+        }
         if (settingsViewModel.iptvChannelFavoriteList.any { it.channel.name == channel.name }) {
             settingsViewModel.iptvChannelFavoriteList =
                 ChannelFavoriteList(settingsViewModel.iptvChannelFavoriteList.filter {
@@ -415,6 +421,7 @@ fun MainScreen(
                         onChannelFavoriteToggle = onChannelFavoriteToggleCb,
                         epgListProvider = epgListProvider,
                         onBackPressed = { navController.navigateUp() },
+                        fusionEnabled = true,
                     )
                 }
 

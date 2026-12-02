@@ -27,6 +27,7 @@ import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.screensold.main.components.MainContent
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.FavoriteListOps
+import com.github.mytv.android.ui.utils.FusionListOps
 import com.github.mytv.android.ui.utils.IptvSourcePreview
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
@@ -111,13 +112,18 @@ fun PlayerScreen(
     ) {
         { channel ->
             if (Configs.iptvChannelFavoriteEnable) {
-                togglePlayerFavorite(
-                    channel = channel,
-                    settingsViewModel = settingsViewModel,
-                    filteredChannelGroupListProvider = filteredChannelGroupListProvider,
-                    favoriteAddText = context.getString(R.string.ui_channel_info_favorite_add),
-                    favoriteCancelText = context.getString(R.string.ui_channel_info_favorite_cancel),
-                )
+                if (FusionListOps.fusionIdOf(channel) != null) {
+                    // 融合频道一期不能收藏：频道页的「融合频道」分组本身就是挑出来的列表
+                    Snackbar.show(context.getString(R.string.ui_fusion_favorite_unsupported))
+                } else {
+                    togglePlayerFavorite(
+                        channel = channel,
+                        settingsViewModel = settingsViewModel,
+                        filteredChannelGroupListProvider = filteredChannelGroupListProvider,
+                        favoriteAddText = context.getString(R.string.ui_channel_info_favorite_add),
+                        favoriteCancelText = context.getString(R.string.ui_channel_info_favorite_cancel),
+                    )
+                }
             }
         }
     }
@@ -163,6 +169,7 @@ fun PlayerScreen(
         },
         onRequestFullscreen = onRequestFullscreen,
         onIptvSourceChangedInPlace = onIptvSourceChangedInPlaceCb,
+        onFusionNavigate = { onExitToHome(PlayerExitTarget.Fusion(it)) },
     )
 
     LoadingBar(

@@ -72,6 +72,23 @@ class FavoritePlaybackResolverTest {
     }
 
     @Test
+    fun fusionChannelIsNotSwappedForSameNameCatalogChannel() {
+        val fusion = Channel(
+            name = "CCTV-1 综合",
+            standardName = "CCTV1",
+            lineList = ChannelLineList(listOf(ChannelLine("http://a/1.m3u8", fusionId = "f1"))),
+        )
+
+        val resolved = FavoritePlaybackResolver.resolve(
+            channel = fusion,
+            channelGroupList = catalog,
+            favoriteChannels = emptyList(),
+        )
+
+        assertEquals(fusion, resolved)
+    }
+
+    @Test
     fun unknownChannelWithoutFavoriteReturnsNull() {
         assertNull(
             FavoritePlaybackResolver.resolve(

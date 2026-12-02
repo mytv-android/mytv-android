@@ -332,6 +332,9 @@ fun PortraitMoreTab(
     val videoTrackTitle = stringResource(R.string.ui_channel_view_video_track)
     val audioTrackTitle = stringResource(R.string.ui_channel_view_audio_track)
     val subtitleTitle = stringResource(R.string.ui_channel_view_subtitle)
+    val fusionAudioTitle = stringResource(R.string.ui_portrait_tile_fusion_audio)
+    val fusionAudioValue = mainContentState.fusionSession?.fusion?.audio?.channel?.name
+        ?: stringResource(R.string.ui_fusion_audio_this_channel)
     val guideTitle = stringResource(R.string.ui_dashboard_module_epg_guide)
     val fullscreenTitle = stringResource(R.string.ui_portrait_fullscreen)
     val castTitle = stringResource(R.string.ui_channel_view_cast)
@@ -390,6 +393,12 @@ fun PortraitMoreTab(
             if (metadata.audioTracks.isNotEmpty()) {
                 add(PortraitTile(Filled.MusicNote, audioTrackTitle, metadata.audio?.shortLabel) {
                     mainContentState.isAudioTracksScreenVisible = true
+                })
+            }
+            // 与横屏快捷面板的「声音」同一入口：融合频道进校准页，普通频道去频道页挑声音
+            if (!mainContentState.isExternalPlayback) {
+                add(PortraitTile(Filled.VolumeUp, fusionAudioTitle, fusionAudioValue) {
+                    mainContentState.openFusionAudioShortcut()
                 })
             }
             if (metadata.subtitleTracks.isNotEmpty()) {

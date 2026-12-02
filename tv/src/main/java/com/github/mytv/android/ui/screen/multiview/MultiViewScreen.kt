@@ -41,6 +41,7 @@ import com.github.mytv.android.ui.screen.search.components.SearchKeyboard
 import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.ForceLandscapeEffect
+import com.github.mytv.android.ui.utils.FusionListOps
 import com.github.mytv.android.ui.utils.focusOnLaunched
 import com.github.mytv.android.ui.utils.gridColumns
 import com.github.mytv.android.ui.utils.handleKeyEvents
@@ -157,7 +158,10 @@ fun MultiViewScreen(
     val settings = settingsVM
 
     fun applyRecentFourChannels() {
-        val recent = settings.iptvChannelHistoryList.take(4)
+        // 融合频道一期不进多屏同看（要两个播放器才出得来）
+        val recent = settings.iptvChannelHistoryList
+            .filter { FusionListOps.fusionIdOf(it) == null }
+            .take(4)
         if (recent.isEmpty()) {
             Snackbar.show(context.getString(R.string.ui_multiview_recent_four_empty))
             return

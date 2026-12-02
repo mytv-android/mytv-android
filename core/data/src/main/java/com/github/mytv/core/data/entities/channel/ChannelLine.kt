@@ -58,14 +58,29 @@ data class ChannelLine(
      * 播放永远用新解析出来的线路，重启后由下次刷新重新带上。
      */
     val tvbusCore: String? = null,
+
+    /**
+     * 融合频道 id：只有融合频道展示用的 Channel 的线路才带，播放端看到它就启动声音一路。
+     * 同 [tvbusCore] 只随 JSON 走、不落库。
+     */
+    val fusionId: String? = null,
+
+    /**
+     * 聚合配置合并线路时记下这条线路来自哪个子源（线路面板显示「来自 xxx」）。
+     * 同 [tvbusCore] 只随 JSON 走、不落库。
+     */
+    val subSourceName: String? = null,
     var proceedUrl: String? = null,
 ) {
     val playableUrl:String
         get() = (proceedUrl ?: url).getPlayableUrl()
 
-    /** 线路是否支持回看：显式 playbackType，或 URL 本身可被识别为回放源 */
+    /**
+     * 线路是否支持回看：显式 playbackType，或 URL 本身可被识别为回放源。
+     * 融合频道一期不做回看 / 时移（两路时移流对齐要另做），按地址推断的也不算。
+     */
     val supportPlayback: Boolean
-        get() = playbackType != null || ChannelUtil.urlSupportPlayback(url)
+        get() = fusionId == null && (playbackType != null || ChannelUtil.urlSupportPlayback(url))
 
     override fun equals(other: Any?): Boolean {
         if (other !is ChannelLine) return false
@@ -78,6 +93,7 @@ data class ChannelLine(
             && playbackType == other.playbackType && playbackFormat == other.playbackFormat
             && hosts == other.hosts && stalkerNeedsCreateLink == other.stalkerNeedsCreateLink
             && stalkerStreamId == other.stalkerStreamId && tvbusCore == other.tvbusCore
+            && fusionId == other.fusionId && subSourceName == other.subSourceName
     }
 
     override fun hashCode(): Int {
@@ -98,6 +114,9 @@ data class ChannelLine(
         result = 31 * result + (stalkerNeedsCreateLink?.hashCode() ?: 0)
         result = 31 * result + (stalkerStreamId?.hashCode() ?: 0)
         result = 31 * result + (tvbusCore?.hashCode() ?: 0)
+        // 为空时不参与：频道 hash 含线路 hash，已存的上次播放 / 历史快照要和升级后新解析的频道对得上
+        fusionId?.let { result = 31 * result + it.hashCode() }
+        subSourceName?.let { result = 31 * result + it.hashCode() }
         return result
     }
 

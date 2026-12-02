@@ -107,6 +107,56 @@ class VideoPlayerState(
             prepareOnResume = latestPlaybackRequest != null
             instance.stop()
         }
+        notifySync(SyncEvent.SUSPEND_CHANGED)
+    }
+
+    /** 融合频道两路同步要的播放事件，见 [onSyncEvent] */
+    enum class SyncEvent {
+        /** 开始从新的位置加载：换源起播（含同线路重试、重连），或生命周期暂停过久后追回直播边缘 */
+        RESTARTED,
+
+        /** 内核就绪（不论前台闸门是否放行） */
+        READY,
+
+        /** 缓冲开始 / 结束，不去抖（界面指示走 [onIsBuffering]，有 200ms 去抖） */
+        BUFFERING_START,
+        BUFFERING_END,
+
+        /** 播放出错（同线路重试已用完） */
+        ERROR,
+
+        /** [isPlaybackSuspended] 可能变了：用户暂停 / 继续、生命周期暂停 / 恢复、回前台重新起播 */
+        SUSPEND_CHANGED,
+    }
+
+    private val onSyncEventListeners = mutableListOf<(SyncEvent) -> Unit>()
+
+    /** 融合频道两路同步：订阅播放事件（不去抖、不过滤）。监听方可能在回调里注销，分发时用副本 */
+    fun onSyncEvent(listener: (SyncEvent) -> Unit) {
+        onSyncEventListeners.add(listener)
+    }
+
+    fun removeOnSyncEventListener(listener: (SyncEvent) -> Unit) {
+        onSyncEventListeners.remove(listener)
+    }
+
+    private fun notifySync(event: SyncEvent) {
+        if (onSyncEventListeners.isEmpty()) return
+        onSyncEventListeners.toList().forEach { it(event) }
+    }
+
+    /** 融合频道两路同步：被用户暂停、生命周期停住或等着回前台再起播（声音一路跟着停） */
+    internal val isPlaybackSuspended: Boolean
+        get() = userPaused || !foregroundPlaybackAllowed || prepareOnResume
+
+    /** 融合频道两路同步：协调器的停走只动内核，不改用户暂停与生命周期状态；被停住时不放行 */
+    internal fun syncPlay() {
+        if (isPlaybackSuspended) return
+        instance.play()
+    }
+
+    internal fun syncPause() {
+        instance.pause()
     }
 
     /** 总时长 */
@@ -136,9 +186,23 @@ class VideoPlayerState(
             applyConfiguredVolume()
         }
 
-    /** 按设置里的播放器音量重新下发；多视图静音期间保持 0 */
+    /**
+     * 融合频道的画面一路：压成 0，设置里改音量也不打开（声音来自声音一路）；声音一路彻底播不出时
+     * 置回 false，改用画面源原声。画面一路的内核同时关掉音频直通（直通不受音量控制，见各内核 prepare）。
+     */
+    var fusionMuted: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            applyConfiguredVolume()
+        }
+
+    /** 不接受 seek：融合频道一期不做时移，画面一路自己跳会和声音一路错开 */
+    internal var seekLocked: Boolean = false
+
+    /** 按设置里的播放器音量重新下发；多视图静音、融合频道画面一路期间保持 0 */
     fun applyConfiguredVolume() {
-        volume = if (muted) 0f else configuredVolumeFraction()
+        volume = if (muted || fusionMuted) 0f else configuredVolumeFraction()
     }
     
     var currentSpeed by mutableFloatStateOf(1f)
@@ -171,6 +235,7 @@ class VideoPlayerState(
 
     fun prepare(line: ChannelLine, isReplay: Boolean = false, replayWindowMs: Long = 0L) {
         latestPlaybackRequest = PlaybackRequest(line, isReplay, replayWindowMs)
+        val wasSuspended = isPlaybackSuspended
         userPaused = false
         if (!foregroundPlaybackAllowed) {
             prepareOnResume = true
@@ -195,6 +260,9 @@ class VideoPlayerState(
         // 新的播放目标（换台/换线/换回看）：重置同线路重试计数
         instance.resetSameLineRetryCount()
         instance.prepare(line)
+        // 融合频道：用户暂停、等回前台起播在这里解除。放在开始加载之后，协调器先看到新加载，
+        // 不会把还停在旧线路（或已停掉）的内核放开
+        if (wasSuspended) notifySync(SyncEvent.SUSPEND_CHANGED)
     }
 
     fun play() {
@@ -205,11 +273,13 @@ class VideoPlayerState(
         } else {
             instance.play()
         }
+        notifySync(SyncEvent.SUSPEND_CHANGED)
     }
 
     fun pause() {
         userPaused = true
         instance.pause()
+        notifySync(SyncEvent.SUSPEND_CHANGED)
     }
 
     internal fun pauseForLifecycle() {
@@ -220,6 +290,7 @@ class VideoPlayerState(
         // onIsPlayingChanged 在就绪时补一次暂停；回到前台由 syncForegroundPolicy 重新打开。
         foregroundPlaybackAllowed = false
         instance.pause()
+        notifySync(SyncEvent.SUSPEND_CHANGED)
     }
 
     /**
@@ -238,12 +309,17 @@ class VideoPlayerState(
         val pausedMs = pausedAt?.let { SystemClock.elapsedRealtime() - it } ?: 0L
         if (pausedMs >= LIVE_RESUME_BEHIND_THRESHOLD_MS && !replayPlayback && networkStreamPlayback) {
             instance.resumeLive()
+            // 追回直播边缘等于从新位置起播（Media3 直播窗口是 seek，不走 prepare，不报开始加载）
+            notifySync(SyncEvent.RESTARTED)
         } else {
             instance.play()
+            // 融合频道：上面直接放开了内核，协调器可能正让这一路停着等另一路，要重新下发
+            notifySync(SyncEvent.SUSPEND_CHANGED)
         }
     }
 
     fun seekTo(position: Long) {
+        if (seekLocked) return
         instance.seekTo(position)
     }
 
@@ -320,6 +396,18 @@ class VideoPlayerState(
         cachedTextureView = textureView
         surfaceHolderCallback = null
         instance.setVideoTextureView(textureView)
+    }
+
+    /** 摘掉视频输出（融合频道声音一路关掉校准页对照窗时用） */
+    internal fun clearVideoView() {
+        clearVideoEnhancementView()
+        surfaceHolderCallback?.let { cb ->
+            cachedSurfaceView?.holder?.removeCallback(cb)
+        }
+        cachedSurfaceView = null
+        cachedTextureView = null
+        surfaceHolderCallback = null
+        instance.setVideoSurface(null)
     }
 
     fun setVideoEnhancementView(view: VideoEnhancementSurfaceView) {
@@ -521,8 +609,10 @@ class VideoPlayerState(
                     ?.apply { onErrorListeners.forEach { it.invoke() } }
                 componentNotReady = null
             }
+            if (ex != null) notifySync(SyncEvent.ERROR)
         }
         instance.onReady {
+            notifySync(SyncEvent.READY)
             if (!foregroundPlaybackAllowed) {
                 instance.pause()
                 return@onReady
@@ -534,11 +624,13 @@ class VideoPlayerState(
         }
         instance.onBuffering {
             if (it) clearError()
+            notifySync(if (it) SyncEvent.BUFFERING_START else SyncEvent.BUFFERING_END)
             publishBuffering(it)
         }
         instance.onPrepared {
             if (!foregroundPlaybackAllowed) instance.pause()
         }
+        instance.onLoadStarted { notifySync(SyncEvent.RESTARTED) }
         instance.onIsPlayingChanged {
             if (it && !foregroundPlaybackAllowed) {
                 instance.pause()
@@ -622,6 +714,7 @@ class VideoPlayerState(
         onPlaybackEndedListeners.clear()
         onIsBufferingListeners.clear()
         onFallbackToWebViewListeners.clear()
+        onSyncEventListeners.clear()
         instance.release()
     }
 

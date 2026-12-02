@@ -74,6 +74,7 @@ import com.github.mytv.android.ui.screensold.videoplayer.player.RealtimeVulkanRu
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.FixedPane
+import com.github.mytv.android.ui.utils.FusionListOps
 import com.github.mytv.android.ui.utils.IptvSourceLoader
 import com.github.mytv.android.ui.utils.PaneLayoutState
 import com.github.mytv.android.ui.utils.PaneSplit
@@ -406,9 +407,15 @@ fun SettingsScreen(
                             settingsViewModel.iptvChannelLastPlayLineIdx = 0
                             onReload()
                         },
-                        onDelete = {
+                        onDelete = { deleted ->
                             settingsViewModel.iptvSourceList =
-                                IptvSourceList(settingsViewModel.iptvSourceList - it)
+                                IptvSourceList(settingsViewModel.iptvSourceList - deleted)
+                            // 融合频道里引用这个源的路标失效；同名同址的源还在就不算删
+                            if (settingsViewModel.iptvSourceList.none { it.name == deleted.name && it.url == deleted.url }) {
+                                val fusionList = Configs.iptvChannelFusionList
+                                val marked = FusionListOps.markSourceDeleted(fusionList, deleted.name, deleted.url)
+                                if (marked !== fusionList) Configs.iptvChannelFusionList = marked
+                            }
                         },
                         onClearCache = {
                             coroutineScope.launch {
@@ -431,6 +438,12 @@ fun SettingsScreen(
                             settingsViewModel.iptvSourceList = IptvSourceList(
                                 settingsViewModel.iptvSourceList.map { if (it == original) updated else it }
                             )
+                            // 融合频道按「名 + 地址」引用订阅源，改名 / 改地址时把引用迁到新的
+                            val fusionList = Configs.iptvChannelFusionList
+                            val migrated = FusionListOps.migrateSourceRef(
+                                fusionList, original.name, original.url, updated.name, updated.url,
+                            )
+                            if (migrated !== fusionList) Configs.iptvChannelFusionList = migrated
                             if (isCurrent) {
                                 settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
                                 settingsViewModel.iptvChannelLastPlayLineIdx = 0

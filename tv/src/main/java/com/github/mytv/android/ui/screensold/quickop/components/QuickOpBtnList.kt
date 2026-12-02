@@ -68,6 +68,9 @@ fun QuickOpBtnList(
     onShowAudioTracks: () -> Unit = {},
     onShowSubtitleTracks: () -> Unit = {},
     onShowCast: () -> Unit = {},
+    /** 「声音」按钮文案（声音来自哪个频道）；null 不显示 */
+    fusionAudioLabelProvider: () -> String? = { null },
+    onShowFusionAudio: () -> Unit = {},
     onShowMoreSettings: () -> Unit = {},
     onShowDashboardScreen: () -> Unit = {},
     onClearCache: () -> Unit = {},
@@ -76,6 +79,7 @@ fun QuickOpBtnList(
     val childPadding = rememberChildPadding()
     val listState = rememberLazyListState()
     val playerMetadata = playerMetadataProvider()
+    val fusionAudioLabel = fusionAudioLabelProvider()
     val settingsViewModel = settingsVM
     var currentVideoTrack = ""
     var currentAudioTrack = ""
@@ -200,7 +204,8 @@ fun QuickOpBtnList(
 
             if (playerMetadata.videoTracks.isNotEmpty() ||
                 playerMetadata.audioTracks.isNotEmpty() ||
-                playerMetadata.subtitleTracks.isNotEmpty()
+                playerMetadata.subtitleTracks.isNotEmpty() ||
+                fusionAudioLabel != null
             ) {
                 item(key = "divider-tracks") { QuickOpBtnDivider() }
             }
@@ -221,6 +226,17 @@ fun QuickOpBtnList(
                         title = playerMetadataProvider().audio?.shortLabel ?: stringResource(R.string.ui_channel_view_audio_track),
                         imageVector = Filled.MusicNote,
                         onSelect = onShowAudioTracks,
+                    )
+                }
+            }
+
+            // 声音来源：融合频道进校准页，普通频道去频道页挑声音（画面就是当前这路）
+            if (fusionAudioLabel != null) {
+                item(key = "fusion-audio") {
+                    QuickOpBtn(
+                        title = fusionAudioLabel,
+                        imageVector = Filled.VolumeUp,
+                        onSelect = onShowFusionAudio,
                     )
                 }
             }

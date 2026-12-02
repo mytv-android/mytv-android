@@ -64,6 +64,8 @@ fun ChannelsChannelGrid(
     itemFocusRequesterProvider: ((Channel) -> FocusRequester)? = null,
     heldChannelNameProvider: () -> String? = { null },
     staleChannelNamesProvider: () -> Set<String> = { emptySet() },
+    // 频道页频道融合：每张卡片的附加显示（置灰、第二行、「融合」角标、失效、正在播放）
+    cardDecorProvider: ((Channel) -> ChannelsCardDecor?)? = null,
 ) {
     val channelList = channelListProvider()
 
@@ -131,6 +133,7 @@ fun ChannelsChannelGrid(
             val recentEpgProgrammeProvider by rememberUpdatedState(
                 newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
             )
+            val decor = cardDecorProvider?.invoke(channel)
             ChannelsChannelItem(
                 modifier = Modifier
                     .ifElse(
@@ -157,10 +160,13 @@ fun ChannelsChannelGrid(
                     }
                 },
                 recentEpgProgrammeProvider = recentEpgProgrammeProvider,
-                isCurrentPlaying = currentPlayingChannelProvider()?.name == channel.name,
+                isCurrentPlaying = currentPlayingChannelProvider()?.name == channel.name || decor?.playing == true,
                 isFavorite = channel.name in favoriteChannelNameListProvider(),
-                isStale = channel.name in staleChannelNamesProvider(),
+                isStale = channel.name in staleChannelNamesProvider() || decor?.stale == true,
                 isHeld = channel.name == heldChannelNameProvider(),
+                subtitle = decor?.subtitle,
+                isDisabled = decor?.disabled == true,
+                isFusion = decor?.fusionTag == true,
             )
         }
     }

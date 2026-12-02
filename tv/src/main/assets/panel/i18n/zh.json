@@ -370,6 +370,10 @@
     "DRAG_HINT": "拖动把手调整顺序，改动即时保存到电视",
     "LINE_COUNT": "{{count}} 条线路"
   },
+  "FUSION": {
+    "HINT": "拖动把手调整顺序，改动即时保存到电视；声音偏移请到电视或手机的校准页里调",
+    "EMPTY": "没有融合频道：到电视或手机的「全部频道」页，点顶栏的「新建融合频道」"
+  },
   "SETTINGS_UI": {
     "SURFACE_TV": "遥控器",
     "SURFACE_TOUCH": "触屏设备"
@@ -665,6 +669,22 @@
     "ui_favorites_tidy_remove": "取消收藏找不到的（{{p1}}）",
     "ui_favorites_tidy_replace": "换成当前源的线路（{{p1}}）",
     "ui_favorites_tidy_replaced": "已换成「{{p1}}」的线路：{{p2}} 个频道",
+    "ui_fusion_group": "融合频道",
+    "ui_fusion_pick_video_subtitle": "画面：{{p1}} · {{p2}}",
+    "ui_fusion_quickop_audio": "声音：{{p1}}",
+    "ui_fusion_stale_video": "画面来源已不在「{{p1}}」",
+    "ui_fusion_stale_audio": "声音来源已不在「{{p1}}」",
+    "ui_fusion_calib_offset_value": "{{p1}} 秒",
+    "ui_fusion_calib_offset_later": "声音延后",
+    "ui_fusion_calib_offset_earlier": "声音提前",
+    "ui_fusion_calib_offset_none": "不偏移",
+    "ui_fusion_action_rename": "改名",
+    "ui_fusion_rename_label": "名称",
+    "ui_fusion_rename_hint": "留空 = 用画面源的台名",
+    "ui_fusion_delete_title": "删除这个融合频道？",
+    "ui_fusion_delete_text": "「{{p1}}」从融合频道分组移除，两个原频道不受影响。",
+    "ui_fusion_deleted": "已删除「{{p1}}」",
+    "ui_channel_view_delete": "删除",
     "ui_focus_optimize": "返回时回到原来的位置",
     "ui_focus_optimize_desc": "触屏设备遇到闪退时关闭",
     "ui_font_scale_ratio": "文字大小",

@@ -32,6 +32,8 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.rtmp.RtmpDataSource
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.DecoderReuseEvaluation
+import androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl
+import androidx.media3.exoplayer.LivePlaybackSpeedControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -39,6 +41,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
@@ -138,11 +141,17 @@ import okhttp3.Response
 class Media3VideoPlayer(
     private val context: Context,
     private val coroutineScope: CoroutineScope,
+    /** 融合频道的声音一路：只放声音（建播放器时就关视频轨），关掉直播追帧变速 */
+    private val fusionAudio: Boolean = false,
 ) : VideoPlayer(coroutineScope) {
 
     private val logger = Logger.create("Media3VideoPlayer")
     private var loudnessBalanceAudioProcessor: LoudnessBalanceAudioProcessor? = null
     private var realTimeASRProcessor: RealTimeASRProcessor? = null
+
+    /** 解码后 PCM 的订阅（融合频道对齐）；软解回退重建播放器时带到新的处理器上 */
+    @Volatile private var pcmTap: PcmTap? = null
+    private var pcmTapProcessor: PcmTapAudioProcessor? = null
     private var av3aMaxOutputChannels = -1
     private var fallbackPipeline: AsrPipeline? = null
     private var fallbackPipelineInitJob: Job? = null
@@ -237,6 +246,17 @@ class Media3VideoPlayer(
      */
     private var lineStartBufferMs: Int? = null
     private var loadControl: HeapAwareLoadControl? = null
+
+    /**
+     * 当前线路是融合频道的画面一路：音频只出 PCM（直通不受音量控制，静音不了），关掉直播追帧变速
+     * （协调器靠停顿对齐两路，变速会把停顿慢慢追回去）。音频输出端和变速控制都在播放线程上实时读这个值，
+     * 换线路时改它就行，不重建播放器（销毁放过视频的实例会漏解码缓冲）。
+     */
+    @Volatile
+    private var fusionVideo = false
+
+    /** 只放声音：建播放器时就关视频轨，软解回退重建后也保持；校准页对照窗临时打开。须在 [videoPlayer] 之前初始化 */
+    private var audioOnlyOutput = fusionAudio
     private var videoPlayer = getPlayer()
     private var surfaceView: SurfaceView? = null
     private var textureView: TextureView? = null
@@ -332,6 +352,11 @@ class Media3VideoPlayer(
                     enableAudioOutputPlaybackParams: Boolean,
                 ): AudioSink {
                     val audioProcessors = buildList {
+                        // 排最前：取的是解码后、响度均衡前的原样 PCM
+                        add(PcmTapAudioProcessor().also {
+                            it.tap = pcmTap
+                            pcmTapProcessor = it
+                        })
                         if (Configs.videoPlayerRealTimeASR) {
                             val processor = RealTimeASRProcessor(
                                 coroutineScope,
@@ -350,6 +375,7 @@ class Media3VideoPlayer(
                         .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
                         .setAudioProcessors(audioProcessors)
                         .build()
+                        .let { FusionPcmOnlyAudioSink(it) }
                 }
             }
                 .setExtensionRendererMode(
@@ -382,7 +408,7 @@ class Media3VideoPlayer(
 
         val trackSelector = DefaultTrackSelector(context).apply {
             parameters = buildUponParameters()
-                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, audioOnlyOutput)
                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                 .setMaxVideoSize(Integer.MAX_VALUE, Integer.MAX_VALUE)
@@ -412,6 +438,7 @@ class Media3VideoPlayer(
             // 加载已停（到字节上限或堆余量不足）、解码却不消费（如 4K 解码跟不上）时会一直停在 BUFFERING，
             // 停滞重试看门狗在缓冲态不生效；30 秒无加载进展即报 ERROR_CODE_TIMEOUT，走同线路重试/换线
             .setStuckBufferingDetectionTimeoutMs(30_000)
+            .setLivePlaybackSpeedControl(FusionAwareLiveSpeedControl())
             .build()
             .apply { playWhenReady = true }
     }
@@ -799,6 +826,8 @@ class Media3VideoPlayer(
 
     private fun rebuildPlayer() {
         cancelPreparation()
+        // 新播放器默认音量 1：多视图静音、融合频道画面一路静音都靠这个值，要带过去
+        val volume = videoPlayer.volume
         videoPlayer.removeListener(playerListener)
         videoPlayer.removeAnalyticsListener(metadataListener)
         videoPlayer.removeAnalyticsListener(eventLogger)
@@ -806,6 +835,7 @@ class Media3VideoPlayer(
         videoPlayer.release()
 
         videoPlayer = getPlayer()
+        videoPlayer.volume = volume
 
         videoPlayer.addListener(playerListener)
         videoPlayer.addAnalyticsListener(metadataListener)
@@ -1629,6 +1659,7 @@ class Media3VideoPlayer(
 
     override fun release() {
         released = true
+        setPcmTap(null)
         cancelPreparation()
         updatePositionJob?.cancel()
         updatePositionJob = null
@@ -1659,6 +1690,8 @@ class Media3VideoPlayer(
     override fun prepare(line: ChannelLine) {
         cancelPreparation()
         if (released || !playbackAllowed()) return
+        // 新线路的轨道选择与解码 / 直通判断都在下面重设媒体源之后发生，这里先定好
+        fusionVideo = line.fusionId != null && !fusionAudio
         playRequested = true
         aheadCoordinator.stop()
         hlsAheadEnabled = false
@@ -1892,6 +1925,81 @@ class Media3VideoPlayer(
         return videoPlayer.playbackParameters.speed
     }
 
+    /**
+     * 融合频道对齐用：当前直播偏移（正在放的比直播边缘晚多少）减去目标直播偏移。流里带真实时间
+     * （HLS 的 PDT、DASH 的可用起点）才有；两路都有时协调器直接拿差值算错位，卡顿、重连都量得出来，
+     * 重开也能复现。减掉目标偏移是为了和「同时起播」的估算同一个零点（两路都停在各自的默认起播点）。
+     */
+    fun fusionLiveOffsetMs(): Long? {
+        if (released) return null
+        val offset = videoPlayer.currentLiveOffset.takeIf { it != C.TIME_UNSET } ?: return null
+        val timeline = videoPlayer.currentTimeline
+        val index = videoPlayer.currentMediaItemIndex
+        if (timeline.isEmpty || index !in 0 until timeline.windowCount) return null
+        val target = timeline.getWindow(index, Timeline.Window()).liveConfiguration
+            ?.targetOffsetMs?.takeIf { it != C.TIME_UNSET } ?: 0L
+        return offset - target
+    }
+
+    /** 融合频道对齐用：在已缓冲的范围里往前跳 [ms]，留点余量免得一跳就卡缓冲；缓冲不够返回 false */
+    fun fusionSkipAheadInBuffer(ms: Long): Boolean {
+        if (released || ms <= 0) return false
+        val position = videoPlayer.currentPosition
+        if (videoPlayer.bufferedPosition - position < ms + FUSION_SKIP_MARGIN_MS) return false
+        seekTo(position + ms)
+        return true
+    }
+
+    /**
+     * 融合频道对齐用：在直播回看窗口里往回退 [ms]。离窗口起点要留至少两个分片，
+     * 否则老分片滑出窗口就会掉出直播窗口报错；没有窗口（渐进式直播）或不够退返回 false。
+     */
+    fun fusionSeekBackInLiveWindow(ms: Long): Boolean {
+        if (released || ms <= 0) return false
+        if (!videoPlayer.isCurrentMediaItemLive || !videoPlayer.isCurrentMediaItemSeekable) return false
+        val segmentMs = (videoPlayer.currentManifest as? HlsManifest)
+            ?.mediaPlaylist?.targetDurationUs?.div(1000L) ?: 0L
+        val target = videoPlayer.currentPosition - ms
+        if (target < maxOf(FUSION_WINDOW_START_MARGIN_MS, segmentMs * 2)) return false
+        seekTo(target)
+        return true
+    }
+
+    override val pcmTapSupported: Boolean get() = true
+
+    override fun setPcmTap(tap: PcmTap?) {
+        pcmTap = tap
+        pcmTapProcessor?.tap = tap
+    }
+
+    /**
+     * 和 [PcmTapAudioProcessor] 的时间戳同口径：直播是周期坐标（窗口位置 + 窗口在首个周期里的偏移），
+     * 点播是窗口位置。ExoPlayer 的位置已扣掉音频输出的延迟，就是此刻听到的那一点。
+     */
+    override fun pcmTapPositionUs(): Long? {
+        if (released) return null
+        val timeline = videoPlayer.currentTimeline
+        val index = videoPlayer.currentMediaItemIndex
+        if (timeline.isEmpty || index !in 0 until timeline.windowCount) return null
+        val window = timeline.getWindow(index, Timeline.Window())
+        val periodOffsetMs = if (window.isLive) {
+            window.positionInFirstPeriodMs.takeIf { it != C.TIME_UNSET } ?: 0L
+        } else {
+            0L
+        }
+        return (videoPlayer.currentPosition + periodOffsetMs) * 1_000L
+    }
+
+    /** 融合频道声音一路只放声音；校准页对照窗要看它的画面时临时打开视频轨 */
+    fun setAudioOnlyOutput(audioOnly: Boolean) {
+        audioOnlyOutput = audioOnly
+        if (released) return
+        videoPlayer.trackSelectionParameters = videoPlayer.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, audioOnly)
+            .build()
+    }
+
     override fun stop() {
         cancelPreparation()
         playRequested = false
@@ -2013,8 +2121,30 @@ class Media3VideoPlayer(
             ?: textureView?.let { videoPlayer.setVideoTextureView(it) }
     }
 
+    /** 融合频道画面一路只认 PCM：直通的编码音频不受音量控制，静音不了，改成先解码 */
+    private inner class FusionPcmOnlyAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
+        override fun supportsFormat(format: Format): Boolean =
+            if (fusionVideo && format.sampleMimeType != MimeTypes.AUDIO_RAW) false
+            else super.supportsFormat(format)
+
+        override fun getFormatSupport(format: Format): Int =
+            if (fusionVideo && format.sampleMimeType != MimeTypes.AUDIO_RAW) AudioSink.SINK_FORMAT_UNSUPPORTED
+            else super.getFormatSupport(format)
+    }
+
+    /** 融合频道两路固定 1 倍速：协调器靠停顿对齐，直播追帧变速会把停顿出来的差慢慢追回去 */
+    private inner class FusionAwareLiveSpeedControl(
+        private val delegate: LivePlaybackSpeedControl = DefaultLivePlaybackSpeedControl.Builder().build(),
+    ) : LivePlaybackSpeedControl by delegate {
+        override fun getAdjustedPlaybackSpeed(liveOffsetUs: Long, bufferedDurationUs: Long): Float =
+            if (fusionAudio || fusionVideo) 1f
+            else delegate.getAdjustedPlaybackSpeed(liveOffsetUs, bufferedDurationUs)
+    }
+
     private companion object {
         const val VIDEO_BITRATE_SAMPLE_INTERVAL_MS = 1_000L
+        const val FUSION_SKIP_MARGIN_MS = 300L
+        const val FUSION_WINDOW_START_MARGIN_MS = 3_000L
     }
 }
 

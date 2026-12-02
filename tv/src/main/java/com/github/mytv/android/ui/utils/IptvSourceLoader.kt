@@ -8,6 +8,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelGroupList
 import com.github.mytv.core.data.entities.channel.ChannelLineList
 import com.github.mytv.core.data.entities.channel.ChannelList
@@ -104,12 +105,15 @@ object IptvSourceLoader {
             }
         }.awaitAll()
         currentCoroutineContext().ensureActive()
-        val loaded = results.mapNotNull { it.getOrNull() }
+        val loaded = subSources.zip(results).mapNotNull { (subSource, result) ->
+            result.getOrNull()?.let { subSource.name to it }
+        }
         if (loaded.isEmpty()) {
             throw results.firstNotNullOfOrNull { it.exceptionOrNull() }
                 ?: IllegalStateException("聚合配置加载失败")
         }
-        AggregatedChannelMerger.merge(loaded).also { currentCoroutineContext().ensureActive() }
+        AggregatedChannelMerger.merge(loaded.map { it.second }, loaded.map { it.first })
+            .also { currentCoroutineContext().ensureActive() }
     }
 
     suspend fun loadCachedChannelGroupList(source: IptvSource): ChannelGroupList? =
@@ -118,8 +122,10 @@ object IptvSourceLoader {
             val cached = resolveAggregateSubSources(source).mapNotNull { subSource ->
                 currentCoroutineContext().ensureActive()
                 readChannelGroupListCache(subSource)?.withInheritedProxy(subSource.httpProxy)
+                    ?.let { subSource.name to it }
             }
-            cached.takeIf { it.isNotEmpty() }?.let { AggregatedChannelMerger.merge(it) }
+            cached.takeIf { it.isNotEmpty() }
+                ?.let { AggregatedChannelMerger.merge(it.map { pair -> pair.second }, it.map { pair -> pair.first }) }
         }
 
     suspend fun loadEpgSources(source: IptvSource): List<EpgSource> {
@@ -161,11 +167,18 @@ object IptvSourceLoader {
     private fun ChannelGroupList.withInheritedProxy(proxy: String?): ChannelGroupList {
         if (proxy.isNullOrBlank()) return this
         return ChannelGroupList(map { group ->
-            group.copy(channelList = ChannelList(group.channelList.map { channel ->
-                channel.copy(lineList = ChannelLineList(channel.lineList.map { line ->
-                    if (line.httpProxy.isNullOrBlank()) line.copy(httpProxy = proxy) else line
-                }))
-            }))
+            group.copy(channelList = ChannelList(group.channelList.map { it.withInheritedProxy(proxy) }))
         })
     }
+}
+
+/**
+ * 没写代理的线路补上来源订阅源的代理。播放端只会回落到当前源的代理，
+ * 跨源取来的线路（聚合子源、融合频道非当前源的一路）要先写进线路里。
+ */
+internal fun Channel.withInheritedProxy(proxy: String?): Channel {
+    if (proxy.isNullOrBlank()) return this
+    return copy(lineList = ChannelLineList(lineList.map { line ->
+        if (line.httpProxy.isNullOrBlank()) line.copy(httpProxy = proxy) else line
+    }))
 }

@@ -46,6 +46,7 @@ import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import com.github.mytv.core.designsystem.Icon.Outlined
+import com.github.mytv.android.ui.screen.channels.components.ChannelsCardDecor
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.LocalListScrolling
 import kotlinx.coroutines.CoroutineScope
@@ -82,6 +83,10 @@ fun PortraitChannelBrowser(
     onMoveChannel: ((channelName: String, toIndex: Int) -> Unit)? = null,
     // 值变化时滚回顶部（收藏置顶后用），0 不滚
     scrollToTopSignal: Int = 0,
+    // 分组筛选条上方的内容（全部频道页选画面 / 选声音时的订阅源筛选条）
+    topContent: (@Composable () -> Unit)? = null,
+    // 全部频道页频道融合：每一行的附加显示（置灰、第二行、「融合」标签、失效、正在播放）
+    decorProvider: ((Channel) -> ChannelsCardDecor?)? = null,
 ) {
     val listState = rememberLazyListState()
     val isScrollingProvider = remember(listState) { { listState.isScrollInProgress } }
@@ -120,6 +125,7 @@ fun PortraitChannelBrowser(
     val reorderChannels = if (reorderEnabled) reorderState.order ?: channels else channels
 
     Column(modifier) {
+        topContent?.invoke()
         PortraitChipRow(
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
             labels = groupLabels,
@@ -215,17 +221,21 @@ fun PortraitChannelBrowser(
                     }
                 } else {
                     itemsIndexed(channels) { index, channel ->
+                        val decor = decorProvider?.invoke(channel)
                         PortraitChannelListItem(
                             channelProvider = { channel },
                             corners = segmentedCorners(index, channels.size),
                             recentEpgProgrammeProvider = {
                                 epgListProvider().recentProgramme(channel, Configs.epgSourceFollowIptv)
                             },
-                            isSelectedProvider = { isSelected(channel) },
+                            isSelectedProvider = { isSelected(channel) || decor?.playing == true },
                             isFavoriteProvider = { isFavorite(channel) },
                             onClick = { onChannelClick(channel) },
                             onLongClick = onChannelLongClick?.let { callback -> { callback(channel) } },
-                            isStale = isStale(channel),
+                            isStale = isStale(channel) || decor?.stale == true,
+                            subtitle = decor?.subtitle,
+                            disabled = decor?.disabled == true,
+                            isFusion = decor?.fusionTag == true,
                         )
                     }
                 }

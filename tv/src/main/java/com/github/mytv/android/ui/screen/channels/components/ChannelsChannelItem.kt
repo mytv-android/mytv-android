@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
@@ -109,6 +111,12 @@ fun ChannelsChannelItem(
     isStale: Boolean = false,
     // 收藏页「移动位置」中被拿起的卡片
     isHeld: Boolean = false,
+    // 频道页频道融合：第二行改写（不能选的原因、线路数、失效原因），为空显示节目单
+    subtitle: String? = null,
+    // 频道页选择模式里不能选的台：整张卡半透明，仍可聚焦（确认时提示原因）
+    isDisabled: Boolean = false,
+    // 融合频道：角标「融合」
+    isFusion: Boolean = false,
 ) {
     val dynamicCinema = LocalDynamicCinemaTokens.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -125,7 +133,8 @@ fun ChannelsChannelItem(
                 if (focusState.isFocused) {
                     onChannelFocused()
                 }
-            },
+            }
+            .ifElse(isDisabled, Modifier.alpha(DisabledCardAlpha)),
         // 卡片：静止 card 72%，聚焦反色 + 1.04 缩放，圆角固定 12；正在播放只在台名后加三竖条
         color = dynamicCinema.pageCard,
         focusedColor = dynamicCinema.focus.container,
@@ -166,6 +175,7 @@ fun ChannelsChannelItem(
                     isFocusedProvider = { isFocused && !isHeld },
                     isCurrentPlaying = isCurrentPlaying,
                     showProgress = true,
+                    subtitle = subtitle,
                 )
             }
         }
@@ -177,9 +187,30 @@ fun ChannelsChannelItem(
             isFavorite = isFavorite,
             isStale = isStale,
             isHeld = isHeld,
+            isFusion = isFusion,
         )
     }
 }
+
+// 选择模式里不能选的卡片（同设计稿 .tcard.dis）
+private const val DisabledCardAlpha = 0.4f
+
+/**
+ * 频道页频道融合给频道卡片（电视网格）/ 频道行（竖屏列表）的附加显示；不开融合时不传，卡片照旧。
+ */
+@Immutable
+data class ChannelsCardDecor(
+    /** 第二行改写：选择模式里不能选的原因、线路数；融合频道的失效原因（竖屏还写声音来自哪个台）。为空显示节目单 */
+    val subtitle: String? = null,
+    /** 选择模式里不能选：半透明，仍可聚焦，确认时提示原因 */
+    val disabled: Boolean = false,
+    /** 融合频道：角标「融合」 */
+    val fusionTag: Boolean = false,
+    /** 融合频道有一路失效：现有「失效」角标 */
+    val stale: Boolean = false,
+    /** 正在播的融合频道（按融合频道 id 比，不按台名）：现有的正在播放指示 */
+    val playing: Boolean = false,
+)
 
 /**
  * 卡片顶部的 16:9 台标底板：深色固定（深色主题 surfaceContainerLowest，浅色主题 inverseSurface），
@@ -472,6 +503,8 @@ fun ChannelsChannelItemContent(
     isFocusedProvider: () -> Boolean = { false },
     isCurrentPlaying: Boolean = false,
     showProgress: Boolean = false,
+    // 不为空时代替节目单那一行（频道融合的选择模式、失效原因），进度条也不画
+    subtitle: String? = null,
 ) {
     val isFocused = isFocusedProvider()
     val dynamicCinema = LocalDynamicCinemaTokens.current
@@ -501,7 +534,7 @@ fun ChannelsChannelItemContent(
             }
         }
         Text(
-            nowProgramme?.title ?: stringResource(R.string.ui_dashboard_featured_no_program),
+            subtitle ?: nowProgramme?.title ?: stringResource(R.string.ui_dashboard_featured_no_program),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyMedium.copy(lineHeightStyle = FixedLineHeight),
@@ -517,7 +550,7 @@ fun ChannelsChannelItemContent(
                     .fillMaxWidth()
                     .height(3.dp),
             ) {
-                if (nowProgramme != null && Configs.uiShowEpgProgrammeProgress) {
+                if (nowProgramme != null && subtitle == null && Configs.uiShowEpgProgrammeProgress) {
                     ProgressBar(
                         progress = nowProgramme.progress(),
                         modifier = Modifier.fillMaxSize(),
@@ -657,6 +690,8 @@ fun ChannelsChannelItemTagList(
     isFavorite: Boolean = false,
     isStale: Boolean = false,
     isHeld: Boolean = false,
+    // 融合频道：「融合」角标，失效时让给「失效」
+    isFusion: Boolean = false,
 ) {
     val channel = channelProvider()
 
@@ -671,6 +706,10 @@ fun ChannelsChannelItemTagList(
                 text = stringResource(R.string.ui_favorites_tag_moving),
             )
         } else {
+            if (isFusion && !isStale) {
+                ChannelsChannelItemTag(text = stringResource(R.string.ui_player_view_tag_fusion))
+            }
+
             if (isStale) {
                 ChannelsChannelItemTag(
                     icon = Outlined.Warning,

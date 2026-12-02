@@ -18,9 +18,12 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavHostController
 import com.github.mytv.android.ui.App
 import com.github.mytv.android.ui.screen.Screens
+import com.github.mytv.android.ui.screen.channels.ChannelsFusionBridge
 import com.github.mytv.android.ui.screen.main.MainViewModel
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.FusionIntents
+import com.github.mytv.android.ui.utils.FusionListOps
 import com.github.mytv.android.ui.utils.OrientationPolicy
 import com.github.mytv.android.ui.utils.hasLocalNetworkPermission
 import com.github.mytv.android.ui.utils.isLocalNetworkPermissionRequired
@@ -81,6 +84,7 @@ class MainActivity : AppCompatActivity() {
 
         handleDeepLink(intent, triggerReloadOnAdd = false)
 
+        applyFusionNavigation(intent)
         applyNavIntent(intent)
 
         SharJeckOpenUtils.startAISpeech(this)
@@ -166,6 +170,7 @@ class MainActivity : AppCompatActivity() {
         }
         val navTarget = intent.getStringExtra(EXTRA_NAV_TARGET)
         if (navTarget != null) startupPlayerLaunched = false
+        applyFusionNavigation(intent)
         applyNavIntent(intent)
         if (shouldStartLivePlayer(
                 startupScreen = Screens.resolveStartupScreen(
@@ -234,11 +239,28 @@ class MainActivity : AppCompatActivity() {
                     else list + source
                 )
                 Configs.iptvSourceList = newList
+                // 同地址的源被覆盖时可能改了名：融合频道按「名 + 地址」引用，迁到新名字
+                val replaced = list.getOrNull(existingIdx)
+                if (replaced != null) {
+                    val fusionList = Configs.iptvChannelFusionList
+                    val migrated = FusionListOps.migrateSourceRef(
+                        fusionList, replaced.name, replaced.url, source.name, source.url,
+                    )
+                    if (migrated !== fusionList) Configs.iptvChannelFusionList = migrated
+                }
                 Configs.iptvSourceCurrentIdx = newList.indexOf(source)
                 Toast.makeText(this, "已添加订阅源：${source.name}", Toast.LENGTH_SHORT).show()
                 if (triggerReloadOnAdd) toReloadState.value = true
             }
         }
+    }
+
+    /**
+     * 播放器校准页 / 「声音」捷径要频道页接着做的事（选声音、选画面、回「融合频道」分组），交给频道页。
+     * 要在导航到频道页之前放好：导航会重建频道页，新页面组合时取走。
+     */
+    private fun applyFusionNavigation(intent: Intent?) {
+        FusionIntents.parseNavigation(intent)?.let { ChannelsFusionBridge.request(it) }
     }
 
     private fun applyNavIntent(intent: Intent?) {

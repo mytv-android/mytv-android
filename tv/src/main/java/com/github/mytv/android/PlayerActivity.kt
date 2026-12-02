@@ -36,11 +36,14 @@ import com.github.mytv.android.ui.screen.settings.SettingsViewModel
 import com.github.mytv.android.ui.screen.settings.categories.applyThemeAppColor
 import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.screensold.videoplayer.background.BackgroundPlayBridge
+import com.github.mytv.android.ui.screensold.videoplayer.fusion.FusionCalibrationBridge
 import com.github.mytv.android.ui.screensold.videoplayer.player.NativeComponent
 import com.github.mytv.android.ui.screensold.videoplayer.player.NativeLibraryManager
 import com.github.mytv.android.ui.theme.MyTvTheme
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.FusionIntents
+import com.github.mytv.android.ui.utils.FusionNavigation
 import com.github.mytv.android.ui.utils.OrientationPolicy
 import com.github.mytv.android.ui.utils.PlayerMediaKeyBridge
 import com.github.mytv.android.ui.utils.PlayerCommandBridge
@@ -124,6 +127,8 @@ class PlayerActivity : AppCompatActivity() {
         // 投屏推送（DLNA/CastV2/AirPlay 视频）的播放地址，随 Intent 传入
         applyCastPlay(intent)
         applyRemoteCommand(intent)
+        // 频道页要校准的融合频道：在 setContent 之前放好，播放页初始化时直接播它
+        applyFusionCalibration(intent)
 
         setContent {
             MyTvTheme {
@@ -169,6 +174,7 @@ class PlayerActivity : AppCompatActivity() {
         applyVoiceKeyword(intent)
         applyCastPlay(intent)
         applyRemoteCommand(intent)
+        applyFusionCalibration(intent)
         // AirPlay 视频推送控制命令（scrub/rate）：主进程 CastReceiverService 经同一条
         // Activity Intent 信道下发（与回看节目 EXTRA_PENDING_PLAYBACK_PROGRAMME 同信道），
         // 转给播放页注册的处理器执行（PlayerCommandBridge）
@@ -228,10 +234,24 @@ class PlayerActivity : AppCompatActivity() {
         RemoteControlBridge.setPendingCommand(raw)
     }
 
+    /**
+     * 频道页（主进程）要校准的融合频道（[FusionIntents.calibrateNewIntent] / [FusionIntents.calibrateSavedIntent]），
+     * 转给播放页（[FusionCalibrationBridge]）。取出后移除，配置变更重建时不会再触发。
+     */
+    private fun applyFusionCalibration(intent: Intent?) {
+        FusionIntents.parseCalibration(intent)?.let { FusionCalibrationBridge.request(it) }
+    }
+
     private fun handleExit(target: PlayerExitTarget, exitOnBack: Boolean) {
         when (target) {
             PlayerExitTarget.Back -> {
                 if (exitOnBack) exitAppWithConfirm() else finish()
+            }
+
+            // 融合频道：回频道页选声音 / 回「融合频道」分组。频道页在主进程，播放器关掉，下次从频道页再拉起
+            is PlayerExitTarget.Fusion -> {
+                startActivity(FusionIntents.channelsIntent(this, target.navigation))
+                finish()
             }
 
             PlayerExitTarget.Dashboard -> launchMain(MainActivity.NAV_DASHBOARD, null)
@@ -384,4 +404,7 @@ sealed interface PlayerExitTarget {
         val playbackStartAt: Long?,
     ) : PlayerExitTarget
     data class Settings(val sub: String?) : PlayerExitTarget
+
+    /** 融合频道校准页、「声音」捷径要主进程频道页接着做的事 */
+    data class Fusion(val navigation: FusionNavigation) : PlayerExitTarget
 }

@@ -1,6 +1,8 @@
 package com.github.mytv.android.ui.screensold.main.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -15,6 +17,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.decodeFromString
 import com.github.mytv.core.data.entities.channel.Channel
+import com.github.mytv.core.data.entities.channel.ChannelFusion
+import com.github.mytv.core.data.entities.channel.ChannelFusionSource
 import com.github.mytv.core.data.entities.channel.ChannelGroupList
 import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelFirstOrNull
 import com.github.mytv.core.data.entities.channel.ChannelGroupList.Companion.channelGroup
@@ -42,12 +46,20 @@ import com.github.mytv.core.data.utils.Loggable
 import com.github.mytv.core.util.utils.urlHost
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.utils.Configs
+import com.github.mytv.android.ui.utils.FusionCalibrationRequest
+import com.github.mytv.android.ui.utils.FusionListOps
+import com.github.mytv.android.ui.utils.FusionNavigation
+import com.github.mytv.android.ui.utils.IptvSourceLoader
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.screen.settings.SettingsViewModel
 import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerState
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerDisplayMode
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerSeekToMode
+import com.github.mytv.android.ui.screensold.videoplayer.fusion.FusionAudioSession
+import com.github.mytv.android.ui.screensold.videoplayer.fusion.FusionCalibrationBridge
+import com.github.mytv.android.ui.screensold.videoplayer.fusion.FusionCalibrationState
+import com.github.mytv.android.ui.screensold.videoplayer.fusion.FusionPlaybackStatus
 import com.github.mytv.android.ui.screensold.videoplayer.player.VideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.player.Media3VideoPlayer
 import com.github.mytv.android.ui.screensold.videoplayer.rememberVideoPlayerState
@@ -105,6 +117,7 @@ class MainContentState(
         internal set(value) {
             if (field !== value) {
                 field = value
+                fusionSession?.rebindVideo(value)
                 registerPlayerListeners()
             }
         }
@@ -134,6 +147,30 @@ class MainContentState(
 
     /** 当前播放目标若是投屏推送的地址（不在订阅源频道目录里），记下来；换到别的频道即清空 */
     private var _externalChannel by mutableStateOf<Channel?>(null)
+
+    /**
+     * 当前融合频道的声音一路与两路协调；不是融合频道（或融合频道已删除）时为 null。
+     * 校准页等要拿两路播放器、改偏移都从这里拿（见 [FusionAudioSession]）。
+     */
+    var fusionSession by mutableStateOf<FusionAudioSession?>(null)
+        private set
+
+    /** 校准页开着时的状态（偏移、自动对齐）；没开为 null。预览窗、页面都按它显示 */
+    var fusionCalibration by mutableStateOf<FusionCalibrationState?>(null)
+        private set
+
+    /**
+     * 正在播、还没写进存储的融合频道（新建的草稿、换了来源待保存的）：起声音一路时先认它，
+     * 免得被当成「已删除」只放画面源。保存或离开校准页时清掉。
+     */
+    private var fusionDraft: ChannelFusion? = null
+
+    /** 校准页、「声音」捷径要回主进程频道页：由 MainContent 接到 PlayerActivity（发 Intent 并关掉播放器） */
+    var fusionNavigator: (FusionNavigation) -> Unit = {}
+
+    /** 音轨面板作用的那一路：融合频道放的是声音一路的声音，退回原声后回到画面一路 */
+    val audioTrackPlayerState: VideoPlayerState
+        get() = fusionSession?.audioState ?: videoPlayerState
 
     /** 当前是否在播放投屏推流：频道目录就绪后不要用内置频道覆盖它 */
     val isExternalPlayback: Boolean get() = _externalChannel != null
@@ -385,6 +422,11 @@ class MainContentState(
     var isCastScreenVisible
         get() = _isCastScreenVisible
         set(value) {
+            // 融合频道是两路地址，投屏只能发一个
+            if (value && currentChannelLine.fusionId != null) {
+                Snackbar.show(Globals.context.getString(R.string.ui_fusion_cast_unsupported))
+                return
+            }
             _isCastScreenVisible = value
         }
 
@@ -403,6 +445,8 @@ class MainContentState(
             }
         }
         videoPlayerState.onReady {
+            // 离开融合频道（或融合频道已删除）：新线路就绪才取消画面一路的静音，免得旧台原声先冒出来
+            if (fusionSession == null) videoPlayerState.fusionMuted = false
             settingsViewModel.iptvChannelLinePlayableUrlList += currentChannelLine.url
             settingsViewModel.iptvChannelLinePlayableHostList += currentChannelLine.url.urlHost()
             // IJK 关掉了 packet-buffering、不上报缓冲起止（RTSP 直播/回看走 IJK），
@@ -417,11 +461,14 @@ class MainContentState(
             settingsViewModel.iptvChannelLinePlayableHostList -= currentChannelLine.url.urlHost()
 
             val lineList = _currentChannel.lineList
+            // 融合频道：跳过声音一路在用的地址；自动换的线路不写回融合频道
+            val audioLineUrl = fusionSession?.audioLine?.url
             val nextLineIdx = (_currentChannelLineIdx + 1 until lineList.size).firstOrNull { idx ->
-                lineList[idx].url !in settingsViewModel.iptvChannelLineDisabledUrlList
+                lineList[idx].url !in settingsViewModel.iptvChannelLineDisabledUrlList &&
+                    lineList[idx].url != audioLineUrl
             }
             if (nextLineIdx != null) {
-                changeCurrentChannel(_currentChannel, nextLineIdx)
+                changeCurrentChannel(_currentChannel, nextLineIdx, persistFusionLine = false)
             } else if (lineList.isNotEmpty() &&
                 lineList.all { it.url in settingsViewModel.iptvChannelLineDisabledUrlList }
             ) {
@@ -446,7 +493,8 @@ class MainContentState(
             changeCurrentChannel(
                 _currentChannel,
                 _currentChannelLineIdx,
-                _currentPlaybackEpgProgramme
+                _currentPlaybackEpgProgramme,
+                persistFusionLine = false,
             )
         }
 
@@ -502,23 +550,29 @@ class MainContentState(
     }
 
     init {
-        val lastChannel = settingsViewModel.iptvChannelLastPlay
-        val hasLastChannel = lastChannel != Channel.EMPTY && lastChannel != Channel.EXAMPLE
-        val initialChannel = if (hasLastChannel) {
-            lastChannel
+        // 频道页为校准拉起的播放器：直接播要校准的融合频道，不先起播上次的台
+        val calibrationRequest = FusionCalibrationBridge.consume()
+        if (calibrationRequest != null) {
+            openFusionCalibration(calibrationRequest)
         } else {
-            channelGroupListProvider().channelFirstOrNull() ?: Channel.EXAMPLE
-        }
-        val initialLineIdx = resolveInitialLineIdx(
-            lineList = initialChannel.lineList,
-            preferredIdx = settingsViewModel.iptvChannelLastPlayLineIdx.takeIf { hasLastChannel },
-            playableUrlList = settingsViewModel.iptvChannelLinePlayableUrlList,
-            playableHostList = settingsViewModel.iptvChannelLinePlayableHostList,
-            disabledUrlList = settingsViewModel.iptvChannelLineDisabledUrlList,
-        )
+            val lastChannel = settingsViewModel.iptvChannelLastPlay
+            val hasLastChannel = lastChannel != Channel.EMPTY && lastChannel != Channel.EXAMPLE
+            val initialChannel = if (hasLastChannel) {
+                lastChannel
+            } else {
+                channelGroupListProvider().channelFirstOrNull() ?: Channel.EXAMPLE
+            }
+            val initialLineIdx = resolveInitialLineIdx(
+                lineList = initialChannel.lineList,
+                preferredIdx = settingsViewModel.iptvChannelLastPlayLineIdx.takeIf { hasLastChannel },
+                playableUrlList = settingsViewModel.iptvChannelLinePlayableUrlList,
+                playableHostList = settingsViewModel.iptvChannelLinePlayableHostList,
+                disabledUrlList = settingsViewModel.iptvChannelLineDisabledUrlList,
+            )
 
-        if (initialChannel != Channel.EMPTY && initialChannel != Channel.EXAMPLE && initialChannel.lineList.isNotEmpty()) {
-            changeCurrentChannel(initialChannel, initialLineIdx.takeIf { it >= 0 })
+            if (initialChannel != Channel.EMPTY && initialChannel != Channel.EXAMPLE && initialChannel.lineList.isNotEmpty()) {
+                changeCurrentChannel(initialChannel, initialLineIdx.takeIf { it >= 0 }, persistFusionLine = false)
+            }
         }
 
         registerPlayerListeners()
@@ -562,6 +616,27 @@ class MainContentState(
     private fun resolveCatalogChannel(channel: Channel): Channel =
         channelGroupListProvider().channelList.firstOrNull { it.name == channel.name } ?: channel
 
+    private fun getPrevFusionChannel(): Channel? = getAdjacentFusionChannel(-1)
+
+    private fun getNextFusionChannel(): Channel? = getAdjacentFusionChannel(1)
+
+    /** 融合频道之间换台：写法同收藏列表换台（含循环设置），顺序同存储顺序 */
+    private fun getAdjacentFusionChannel(step: Int): Channel? {
+        val fusionId = FusionListOps.fusionIdOf(_currentChannel) ?: return null
+        val fusionList = Configs.iptvChannelFusionList
+        val currentIdx = fusionList.indexOfFirst { it.id == fusionId }
+        if (currentIdx < 0) return null
+
+        val target = fusionList.getOrNull(currentIdx + step) ?: run {
+            if (!Configs.iptvChannelChangeListLoop) {
+                val channelGroupList = channelGroupListProvider()
+                return if (step < 0) channelGroupList.channelLastOrNull() else channelGroupList.channelFirstOrNull()
+            }
+            if (step < 0) fusionList.last() else fusionList.first()
+        }
+        return FusionListOps.toDisplayChannel(target)
+    }
+
     private fun getPrevHistoryChannel(): Channel? {
         if (!Configs.iptvChannelHistoryListVisible) return null
 
@@ -595,8 +670,9 @@ class MainContentState(
     }
 
     private fun getPrevChannel(): Channel {
-        // 正在播收藏的频道优先在收藏里换台，其次才是最近观看 / 分组
-        return getPrevFavoriteChannel() ?: getPrevHistoryChannel() ?: run {
+        // 正在播融合频道就在融合频道里换台（展示名默认同画面源台名，收藏按台名匹配会误认）；
+        // 其次正在播收藏的频道在收藏里换台，再其次最近观看 / 分组
+        return getPrevFusionChannel() ?: getPrevFavoriteChannel() ?: getPrevHistoryChannel() ?: run {
             val channelGroupList = channelGroupListProvider()
             
             if (Configs.iptvChannelChangeCrossGroup) {
@@ -638,8 +714,9 @@ class MainContentState(
     }
 
     private fun getNextChannel(): Channel {
-        // 正在播收藏的频道优先在收藏里换台，其次才是最近观看 / 分组
-        return getNextFavoriteChannel() ?: getNextHistoryChannel() ?: run {
+        // 正在播融合频道就在融合频道里换台（展示名默认同画面源台名，收藏按台名匹配会误认）；
+        // 其次正在播收藏的频道在收藏里换台，再其次最近观看 / 分组
+        return getNextFusionChannel() ?: getNextFavoriteChannel() ?: getNextHistoryChannel() ?: run {
             val channelGroupList = channelGroupListProvider()
             
             if (Configs.iptvChannelChangeCrossGroup) {
@@ -716,8 +793,20 @@ class MainContentState(
         lineIdx: Int? = null,
         playbackEpgProgramme: EpgProgramme? = null,
         isReplacePlaybackEpgProgramme: Boolean = true,
+        /** 融合频道：把这次指定的线路写回融合频道的画面一路（自动换线、重载、恢复上次播放时不写） */
+        persistFusionLine: Boolean = true,
     ) {
-        val realLineIdx = getLineIdx(channel.lineList, lineIdx)
+        val isFusion = FusionListOps.fusionIdOf(channel) != null
+        if (isFusion && playbackEpgProgramme != null) {
+            // 融合频道一期不做回看 / 时移，一律按直播放
+            changeCurrentChannel(channel, lineIdx, persistFusionLine = persistFusionLine)
+            return
+        }
+        // 融合频道没指定线路时从钉住的那条（排第一）开始，不按可播放记录挑
+        val defaultLineIdx = lineIdx ?: channel.lineList
+            .indexOfFirst { it.url !in settingsViewModel.iptvChannelLineDisabledUrlList }
+            .takeIf { isFusion && it >= 0 }
+        val realLineIdx = getLineIdx(channel.lineList, defaultLineIdx)
         if (realLineIdx !in channel.lineList.indices) {
             if (channel.lineList.isNotEmpty() &&
                 channel.lineList.all { it.url in settingsViewModel.iptvChannelLineDisabledUrlList }
@@ -726,10 +815,16 @@ class MainContentState(
             }
             return
         }
+        // 校准页开着时换到了别的台（预约到点、语音换台等）：这次校准作废
+        fusionCalibration?.let { calibration ->
+            if (FusionListOps.fusionIdOf(channel) != calibration.fusion.id) closeFusionCalibration()
+        }
+        // 从频道页进来校准：播的是还没定下来的融合频道，不算看过，不写上次播放与历史
+        val transientPlayback = fusionCalibration?.fromPage == true
         if (channel != _externalChannel) _externalChannel = null
         _isPlaybackEndedOptionScreenVisible = false
         _webViewVideoFallbackActive = false
-        settingsViewModel.iptvChannelLastPlay = channel
+        if (!transientPlayback) settingsViewModel.iptvChannelLastPlay = channel
         // 换台/换线/更换回看节目视为新的播放目标，重置停滞自动重载计数
         if (channel != _currentChannel ||
             realLineIdx != _currentChannelLineIdx ||
@@ -751,7 +846,7 @@ class MainContentState(
             videoPlayerState.setSpeed(1f)
         }
 
-        settingsViewModel.iptvChannelLastPlayLineIdx = realLineIdx
+        if (!transientPlayback) settingsViewModel.iptvChannelLastPlayLineIdx = realLineIdx
         if (channel == _currentChannel && realLineIdx != _currentChannelLineIdx) {
             settingsViewModel.iptvChannelLinePlayableUrlList -= currentChannelLine.url
             settingsViewModel.iptvChannelLinePlayableHostList -= currentChannelLine.url.urlHost()
@@ -886,6 +981,8 @@ class MainContentState(
         line.proceedUrl = url
         lastProcessedLine = line
         log.d("播放${_currentChannel.name}（${_currentChannelLineIdx + 1}/${_currentChannel.lineList.size}）: $line")
+        // 声音一路要在画面一路 prepare 之前挂上，两路同时开始加载
+        updateFusionPlayback(persistLine = persistFusionLine && lineIdx != null)
 
         if (line.hybridType == ChannelLine.HybridType.WebView) {
             log.i("检测到WebView类型URL: ${line.playableUrl}")
@@ -996,6 +1093,200 @@ class MainContentState(
                 EpgProgrammeReserveList(settingsViewModel.epgChannelReserveList + newReserve)
             Snackbar.show("已预约：${channel.name} - ${programme.title}")
         }
+    }
+
+    /**
+     * 当前线路带 fusionId 时起声音一路（画面一路静音、关直通），否则释放。
+     * 融合频道已被删除时只放画面源，画面一路的静音等它就绪再取消（见 [registerPlayerListeners]）。
+     */
+    private fun updateFusionPlayback(persistLine: Boolean) {
+        releaseFusion()
+        val videoLine = currentChannelLine
+        val fusionId = videoLine.fusionId ?: return
+        // 校准页播的草稿（新建、换了来源）不在存储里，先认它
+        val draft = fusionDraft?.takeIf { it.id == fusionId }
+        var fusion = draft ?: FusionListOps.find(Configs.iptvChannelFusionList, fusionId)
+        if (fusion == null) {
+            log.w("融合频道已删除，只放画面源：${_currentChannel.name}")
+            // 放的是画面源自己的声音，信息条标「原声」
+            FusionPlaybackStatus.originalAudioFusionId = fusionId
+            return
+        }
+        // 线路面板里换的线路写回融合频道（偏移是针对这一对线路校准的）；草稿保存时才写
+        if (persistLine && draft == null && fusion.video.lineUrl != videoLine.url) {
+            fusion = fusion.copy(video = fusion.video.copy(lineUrl = videoLine.url))
+            val fusionList = Configs.iptvChannelFusionList
+            val updated = FusionListOps.update(fusionList, fusion)
+            if (updated !== fusionList) Configs.iptvChannelFusionList = updated
+        }
+        val audioSide = fusion.audio
+        fusionSession = FusionAudioSession(
+            context = Globals.context,
+            coroutineScope = coroutineScope,
+            fusion = fusion,
+            videoState = videoPlayerState,
+            videoLineUrl = videoLine.url,
+            resolveAudioSide = { avoidUrl ->
+                FusionListOps.resolveSide(
+                    side = audioSide,
+                    avoidUrl = avoidUrl,
+                    currentSource = Configs.iptvSourceCurrent,
+                    currentCatalog = channelGroupListProvider(),
+                    sources = Configs.iptvSourceList,
+                    loadCached = IptvSourceLoader::loadCachedChannelGroupList,
+                )
+            },
+            configuredCoreOf = { url -> matchDecoderConfig(url)?.core ?: Configs.globalVideoPlayerCore },
+            disabledUrlsProvider = { settingsViewModel.iptvChannelLineDisabledUrlList },
+        ).also { it.start() }
+    }
+
+    /** 换台或退出播放页：释放声音一路 */
+    fun releaseFusion() {
+        fusionSession?.release()
+        fusionSession = null
+        FusionPlaybackStatus.originalAudioFusionId = null
+    }
+
+    /**
+     * 频道页拉起播放器校准：播要校准的融合频道并打开校准页。新建的、换了来源的不在存储里，
+     * 记成草稿（起声音一路时先认它）；保存前不写上次播放。
+     */
+    fun openFusionCalibration(request: FusionCalibrationRequest) {
+        val fusion = request.fusion ?: FusionListOps.find(Configs.iptvChannelFusionList, request.fusionId)
+        if (fusion == null) {
+            log.w("要校准的融合频道已不存在：${request.fusionId}")
+            Snackbar.show(Globals.context.getString(R.string.ui_fusion_calib_missing))
+            return
+        }
+        fusionCalibration?.close()
+        fusionDraft = fusion.takeIf { request.fusion != null }
+        fusionCalibration = FusionCalibrationState(
+            fusion = fusion,
+            isNew = request.isNew,
+            isDraft = request.fusion != null,
+            fromPage = true,
+            entryOffsetMs = fusion.audioOffsetMs,
+        )
+        log.i("打开校准页（${if (request.isNew) "新建" else "已保存"}）：${fusion.video.channel.name} + ${fusion.audio.channel.name}")
+        changeCurrentChannel(FusionListOps.toDisplayChannel(fusion), persistFusionLine = false)
+    }
+
+    /**
+     * 快捷操作「声音」、竖屏「更多」的「声音来源」：正在播融合频道就打开校准页（已保存模式，关页后接着全屏播）；
+     * 普通频道以当前台 + 线路为画面，回频道页选声音（省掉选画面那一步）。
+     */
+    fun openFusionAudioShortcut() {
+        if (_externalChannel != null) return
+        val session = fusionSession
+        val fusionId = FusionListOps.fusionIdOf(_currentChannel)
+        val stored = fusionId?.let { FusionListOps.find(Configs.iptvChannelFusionList, it) }
+        if (session != null && stored != null) {
+            fusionCalibration?.close()
+            fusionCalibration = FusionCalibrationState(
+                fusion = stored,
+                isNew = false,
+                isDraft = false,
+                fromPage = false,
+                entryOffsetMs = session.audioOffsetMs,
+            )
+            return
+        }
+        // 融合频道已删除时画面就是画面源：去掉线路上的 fusionId 当普通频道用
+        val channel = if (fusionId == null) _currentChannel else _currentChannel.copy(
+            lineList = ChannelLineList(_currentChannel.lineList.map { it.copy(fusionId = null) }),
+        )
+        val source = Configs.iptvSourceCurrent
+        val video = ChannelFusionSource(
+            iptvSourceName = source.name,
+            iptvSourceUrl = source.url,
+            groupName = runCatching { channelGroupListProvider().channelGroup(channel).name }.getOrDefault(""),
+            channel = channel,
+            lineUrl = currentChannelLine.url,
+        )
+        fusionNavigator(FusionNavigation.PickAudio(video))
+    }
+
+    /**
+     * 校准页「保存为融合频道」/「保存偏移」：写回存储（偏移、这一轮自动对齐过则 autoAligned）。
+     * 新建的保存后预览窗放大回全屏接着播（不重新起播）；从频道页进来的已保存模式回频道页；播放中进来的只关页。
+     */
+    fun saveFusionCalibration() {
+        val calibration = fusionCalibration ?: return
+        val list = Configs.iptvChannelFusionList
+        val stored = FusionListOps.find(list, calibration.fusion.id)
+        val base = if (calibration.isDraft) calibration.fusion else stored ?: calibration.fusion
+        val saved = base.copy(
+            audioOffsetMs = calibration.offsetMs,
+            autoAligned = base.autoAligned || calibration.alignedThisRound,
+        )
+        Configs.iptvChannelFusionList =
+            if (stored == null) FusionListOps.add(list, saved) else FusionListOps.update(list, saved)
+        fusionSession?.setRecheckEnabled(saved.autoAligned)
+        log.i("融合频道已保存：${saved.video.channel.name} + ${saved.audio.channel.name}，偏移 ${saved.audioOffsetMs}ms")
+        when {
+            calibration.isNew -> {
+                closeFusionCalibration()
+                // 从这里起算看过：之前为校准播放时没写
+                settingsViewModel.iptvChannelLastPlay = _currentChannel
+                settingsViewModel.iptvChannelLastPlayLineIdx = _currentChannelLineIdx
+                Snackbar.show(Globals.context.getString(R.string.ui_fusion_calib_saved_new))
+            }
+
+            calibration.fromPage -> {
+                // 页面留到播放器关掉，免得预览窗先闪一下全屏
+                calibration.close()
+                fusionNavigator(FusionNavigation.FusionGroup(saved.id, saved = true))
+            }
+
+            else -> {
+                closeFusionCalibration()
+                Snackbar.show(Globals.context.getString(R.string.ui_fusion_calib_saved_offset))
+            }
+        }
+    }
+
+    /**
+     * 校准页「返回」，不保存：新建的回频道页选声音；从频道页进来的已保存模式回「融合频道」分组；
+     * 播放中进来的恢复进页时的偏移、关页接着全屏播。
+     */
+    fun backFromFusionCalibration() {
+        val calibration = fusionCalibration ?: return
+        when {
+            calibration.isNew -> {
+                calibration.close()
+                fusionNavigator(FusionNavigation.PickAudio(calibration.fusion.video))
+            }
+
+            calibration.fromPage -> {
+                calibration.close()
+                fusionNavigator(FusionNavigation.FusionGroup(calibration.fusion.id))
+            }
+
+            else -> {
+                calibration.restoreEntryOffset()
+                closeFusionCalibration()
+            }
+        }
+    }
+
+    /** 校准页「换一个声音」/「换声音来源」：回频道页选声音，画面不变；已保存的选完替换它的声音 */
+    fun swapFusionCalibrationAudio() {
+        val calibration = fusionCalibration ?: return
+        calibration.close()
+        fusionNavigator(
+            FusionNavigation.PickAudio(
+                video = calibration.fusion.video,
+                replaceId = calibration.fusion.id.takeIf { !calibration.isNew },
+            ),
+        )
+    }
+
+    /** 关掉校准页：预览窗回到全屏；没保存的草稿丢掉 */
+    private fun closeFusionCalibration() {
+        fusionCalibration?.close()
+        fusionCalibration = null
+        fusionDraft = null
     }
 
     fun isSupportPlayback(
@@ -1131,11 +1422,8 @@ class MainContentState(
         return calendar.timeInMillis
     }
 
-    fun applyVideoPlayConfig(
-        settingsViewModel: SettingsViewModel,
-        url: String,
-    ) {
-        val groupConfig = currentChannelGroupConfig()
+    /** 按地址匹配播放器解码配置：设备列表优先，再按正则；没匹配到为 null */
+    private fun matchDecoderConfig(url: String): Configs.VideoPlayerDecoderConfig? {
         val regexList = Configs.videoPlayerDecoderConfigRegexList
         val deviceList = Configs.videoPlayerDecoderConfigDeviceList
         val decoderConfig = Configs.videoPlayerDecoderConfig
@@ -1156,6 +1444,15 @@ class MainContentState(
                 }
             }
         }
+        return matchedConfig
+    }
+
+    fun applyVideoPlayConfig(
+        settingsViewModel: SettingsViewModel,
+        url: String,
+    ) {
+        val groupConfig = currentChannelGroupConfig()
+        val matchedConfig = matchDecoderConfig(url)
         if(matchedConfig != null){
             log.i("应用视频播放器解码配置: ${matchedConfig.pattern} -> 核心: ${matchedConfig.core}, 软解: ${matchedConfig.forceSoftDecode}")
             Configs.videoPlayerCore = matchedConfig.core
@@ -1212,7 +1509,7 @@ fun rememberMainContentState(
     val historyChannelListProviderUpdated by rememberUpdatedState(historyChannelListProvider)
     val epgListProviderUpdated by rememberUpdatedState(epgListProvider)
 
-    return remember {
+    val state = remember {
         MainContentState(
             coroutineScope = coroutineScope,
             videoPlayerState = videoPlayerState,
@@ -1223,4 +1520,13 @@ fun rememberMainContentState(
             settingsViewModel = settingsViewModel,
         )
     }
+
+    // 融合频道的声音一路不归 rememberVideoPlayerState 管：设置里改了音量另外下发，离开播放页时释放
+    val playerVolume = Configs.videoPlayerVolume
+    LaunchedEffect(state, playerVolume) { state.fusionSession?.applyConfiguredVolume() }
+    DisposableEffect(state) {
+        onDispose { state.releaseFusion() }
+    }
+
+    return state
 }

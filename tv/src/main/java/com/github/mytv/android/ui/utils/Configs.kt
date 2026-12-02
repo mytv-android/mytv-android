@@ -11,6 +11,7 @@ import com.github.mytv.core.data.entities.actions.KeyDownAction
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelList
 import com.github.mytv.core.data.entities.channel.ChannelFavoriteList
+import com.github.mytv.core.data.entities.channel.ChannelFusionList
 import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import com.github.mytv.core.data.entities.epgsource.EpgSource
@@ -163,6 +164,9 @@ object Configs {
 
         /** 订阅源频道收藏列表 */
         IPTV_CHANNEL_FAVORITE_LIST,
+
+        /** 融合频道列表 */
+        IPTV_CHANNEL_FUSION_LIST,
 
         /** 频道历史记录 */
         IPTV_CHANNEL_HISTORY_LIST,
@@ -930,6 +934,19 @@ object Configs {
         )
         set(value) = SP.putString(
             KEY.IPTV_CHANNEL_FAVORITE_LIST.name,
+            Globals.json.encodeToString(value)
+        )
+
+    /** 融合频道列表（单独存储，不写进任何订阅源） */
+    var iptvChannelFusionList: ChannelFusionList
+        get() = Globals.json.decodeFromString(
+            SP.getString(
+                KEY.IPTV_CHANNEL_FUSION_LIST.name,
+                Globals.json.encodeToString(ChannelFusionList())
+            )
+        )
+        set(value) = SP.putString(
+            KEY.IPTV_CHANNEL_FUSION_LIST.name,
             Globals.json.encodeToString(value)
         )
 
@@ -2403,6 +2420,7 @@ object Configs {
             iptvChannelFavoriteListVisible = iptvChannelFavoriteListVisible,
             iptvChannelHistoryListVisible = iptvChannelHistoryListVisible,
             iptvChannelFavoriteList = iptvChannelFavoriteList,
+            iptvChannelFusionList = iptvChannelFusionList,
             iptvChannelHistoryList = iptvChannelHistoryList,
             iptvChannelLastPlay = iptvChannelLastPlay,
             iptvChannelLastPlayLineIdx = iptvChannelLastPlayLineIdx,
@@ -2607,6 +2625,7 @@ object Configs {
         configs.iptvChannelFavoriteListVisible?.let { iptvChannelFavoriteListVisible = it }
         configs.iptvChannelHistoryListVisible?.let { iptvChannelHistoryListVisible = it }
         configs.iptvChannelFavoriteList?.let { iptvChannelFavoriteList = it }
+        configs.iptvChannelFusionList?.let { iptvChannelFusionList = it }
         configs.iptvChannelHistoryList?.let { iptvChannelHistoryList = it }
         configs.iptvChannelLastPlay?.let { iptvChannelLastPlay = it }
         configs.iptvChannelLastPlayLineIdx?.let { iptvChannelLastPlayLineIdx = it }
@@ -2829,6 +2848,7 @@ object Configs {
         val iptvChannelFavoriteListVisible: Boolean? = null,
         val iptvChannelHistoryListVisible: Boolean? = null,
         val iptvChannelFavoriteList: ChannelFavoriteList? = null,
+        val iptvChannelFusionList: ChannelFusionList? = null,
         val iptvChannelHistoryList: ChannelList? = null,
         val iptvChannelLastPlay: Channel? = null,
         val iptvChannelLastPlayLineIdx: Int? = null,

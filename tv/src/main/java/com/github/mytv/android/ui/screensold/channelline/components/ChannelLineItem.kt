@@ -37,13 +37,15 @@ fun ChannelLineItem(
     isSelectedProvider: () -> Boolean = { false },
     onSelected: () -> Unit = {},
     onLongSelected: () -> Unit = {},
+    // 不能选的原因（频道页选融合频道来源时）：置灰、不测延迟，原因写在第二行
+    blockedReason: String? = null,
 ) {
     val line = lineProvider()
     val lineIdx = lineIdxProvider()
     val isSelected = isSelectedProvider()
     val isDisabled = line.url in settingsVM.iptvChannelLineDisabledUrlList
 
-    val lineDelay = rememberLineDelay(line, disabled = isDisabled)
+    val lineDelay = rememberLineDelay(line, disabled = isDisabled || blockedReason != null)
 
     // 类型写成标题后的次要色文字，不用小标签
     val typeList = buildList {
@@ -71,10 +73,19 @@ fun ChannelLineItem(
             .ifElse(isSelected, Modifier.focusOnLaunchedSaveable())
             .handleKeyEvents(onSelect = onSelected, onLongSelect = onLongSelected),
         selected = isSelected,
-        disabled = isDisabled,
+        disabled = isDisabled || blockedReason != null,
         headline = line.name ?: "${stringResource(R.string.ui_channel_view_route)}${lineIdx + 1}",
         headlineMeta = typeList.takeIf { it.isNotEmpty() }?.joinToString(" · "),
-        supporting = line.url,
+        // 聚合配置合并来的线路：第二行写来自哪个子源；不能选时接着写原因（没有子源名时只写原因，免得被长地址挤掉）
+        supporting = when {
+            blockedReason == null ->
+                line.subSourceName?.let { stringResource(R.string.ui_channel_line_from_sub_source, it) } ?: line.url
+
+            line.subSourceName != null ->
+                "${stringResource(R.string.ui_channel_line_from_sub_source, line.subSourceName.orEmpty())} · $blockedReason"
+
+            else -> blockedReason
+        },
         supportingMaxLines = 1,
         trailingText = delayText,
         trailingColor = if (lineDelay < 0L) MaterialTheme.colorScheme.error else Color.Unspecified,

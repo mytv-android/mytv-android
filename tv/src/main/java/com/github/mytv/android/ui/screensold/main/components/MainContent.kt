@@ -4,10 +4,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,6 +100,10 @@ import com.github.mytv.android.ui.screen.settings.settingsVM
 import com.github.mytv.android.ui.screensold.audiotracks.AudioTracksScreen
 import com.github.mytv.android.ui.screensold.cast.CastScreen
 import com.github.mytv.android.ui.screensold.videoplayer.background.BackgroundPlayBridge
+import com.github.mytv.android.ui.screensold.videoplayer.fusion.FusionCalibrationBridge
+import com.github.mytv.android.ui.screensold.fusioncalibration.FusionCalibrationGeometry
+import com.github.mytv.android.ui.screensold.fusioncalibration.FusionCalibrationScreen
+import com.github.mytv.android.ui.screensold.fusioncalibration.fusionCalibrationPreview
 import com.github.mytv.android.ui.screensold.channel.ChannelNumberSelectScreen
 import com.github.mytv.android.ui.screensold.channel.ChannelScreen
 import com.github.mytv.android.ui.screensold.channel.ChannelTempScreen
@@ -134,6 +140,7 @@ import com.github.mytv.android.ui.utils.handleAppRemoteKeys
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.FavoritePlaybackResolver
+import com.github.mytv.android.ui.utils.FusionNavigation
 import com.github.mytv.android.ui.utils.IptvSourcePreview
 import com.github.mytv.android.ui.utils.PaneSplit
 import com.github.mytv.android.ui.utils.PlayerCommand
@@ -172,6 +179,8 @@ fun MainContent(
     channelCatalogReady: Boolean = true,
     onIptvSourceChangedInPlace: (IptvSource, IptvSourcePreview?) -> Unit = { _, _ -> },
     onRequestFullscreen: () -> Unit = {},
+    /** 融合频道校准页、「声音」捷径要回主进程频道页（PlayerActivity 发 Intent 并关掉播放器） */
+    onFusionNavigate: (FusionNavigation) -> Unit = {},
 ) {
     val isLoading = isLoadingProvider()
     val coroutineScope = rememberCoroutineScope()
@@ -219,6 +228,11 @@ fun MainContent(
     // hybridType 变化时 videoPlayerState 会重建，同步到 mainContentState 避免过期引用
     SideEffect {
         mainContentState.videoPlayerState = videoPlayerState
+    }
+
+    // 校准页、「声音」捷径回频道页的出口
+    SideEffect {
+        mainContentState.fusionNavigator = onFusionNavigate
     }
 
     // 设置页在另一个 Activity（另一个进程）里改全局播放器设置，回到播放页时 PlayerActivity.onResume 会刷新 SpState，
@@ -375,6 +389,15 @@ fun MainContent(
         mainContentState.playExternalChannel(request.url, request.title)
     }
 
+    // 频道页要求打开融合频道校准页：PlayerActivity 把 Intent 里的请求放进 [FusionCalibrationBridge]。
+    // 冷启动时 MainContentState 初始化已经取走，这里接播放器已在运行时的 onNewIntent
+    val fusionCalibrationRequest = FusionCalibrationBridge.request
+    LaunchedEffect(fusionCalibrationRequest) {
+        val request = fusionCalibrationRequest ?: return@LaunchedEffect
+        FusionCalibrationBridge.consume()
+        mainContentState.openFusionCalibration(request)
+    }
+
     val isReady = uiState is MainUiState.Ready
     val readyChannelCount = (uiState as? MainUiState.Ready)?.filteredChannelGroupList?.sumOf { it.channelList.size } ?: 0
     LaunchedEffect(isReady, readyChannelCount) {
@@ -400,6 +423,8 @@ fun MainContent(
         if (pendingPlayback != null) Configs.iptvChannelPendingPlaybackProgramme = null
         // 正在投屏推流（地址不在频道目录里）：保持推流，不要回到内置频道
         if (mainContentState.isExternalPlayback) return@LaunchedEffect
+        // 校准页开着（播的可能是还没保存的融合频道，上次播放也没写）：不要换回上次的台
+        if (mainContentState.fusionCalibration != null) return@LaunchedEffect
         if (initCurrentChannel != null) {
             val lineList = initCurrentChannel.lineList
             val targetLineIdx = resolveInitialLineIdx(
@@ -483,6 +508,10 @@ fun MainContent(
     // 大屏分栏（平板横持、书本 / 双屏左右分，桌面姿态上下分）：视频与面板按栏摆放，见 PortraitPlayerPanes
     val paneLayoutState = rememberPaneLayoutState()
     val isPortraitPanes = isPortrait && paneLayoutState.split != PaneSplit.NONE
+    // 融合频道校准页开着：视频挪进预览窗，播放页自己的浮层、竖屏面板让开（只在开关页时重组）
+    val isFusionCalibrating = mainContentState.fusionCalibration != null
+    // 校准页按安全区排版，预览窗的位置要和它一致
+    val calibrationInsets = WindowInsets.safeDrawing
     // 竖屏面板的当前 Tab 放在这里：全屏（横屏）时面板不在界面上，退回竖屏后仍回到原来的 Tab
     var portraitTab by rememberSaveable { mutableStateOf(PortraitPlayerTab.CHANNELS) }
     // 竖屏没有这些横屏浮层（由下方面板代替）。只要竖屏期间它们被按键打开，立刻关掉，
@@ -732,16 +761,35 @@ fun MainContent(
 
             // 视频容器：横竖屏、分栏都是同一个调用点，只换 modifier —— 旋转、折叠 / 展开、进出全屏时播放器不会被销毁重建
             Box(
-                modifier = if (isPortraitPanes) {
-                    Modifier.portraitPaneVideo(paneLayoutState)
-                } else if (isPortrait) {
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .onSizeChanged { portraitVideoHeightPx = it.height }
-                } else {
-                    Modifier.fillMaxSize()
-                },
+                modifier = Modifier
+                    // 融合频道校准页的预览窗：常驻最外层，校准时把视频摆进预览窗，平时原样透传（只读状态、只重新布局）
+                    .fusionCalibrationPreview { width, height ->
+                        if (mainContentState.fusionCalibration == null) {
+                            null
+                        } else {
+                            FusionCalibrationGeometry.previewRectPx(
+                                isPortrait = isPortrait,
+                                isPanes = isPortraitPanes,
+                                widthPx = width,
+                                heightPx = height,
+                                density = density,
+                                topInsetPx = calibrationInsets.getTop(this),
+                                bottomInsetPx = calibrationInsets.getBottom(this),
+                            )
+                        }
+                    }
+                    .then(
+                        if (isPortraitPanes) {
+                            Modifier.portraitPaneVideo(paneLayoutState)
+                        } else if (isPortrait) {
+                            Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(16f / 9f)
+                                .onSizeChanged { portraitVideoHeightPx = it.height }
+                        } else {
+                            Modifier.fillMaxSize()
+                        },
+                    ),
             ) {
                 VideoPlayerScreen(
                     state = videoPlayerState,
@@ -791,7 +839,7 @@ fun MainContent(
                     }
                 }
 
-                if (isPortrait) {
+                if (isPortrait && !isFusionCalibrating) {
                     PortraitVideoOverlay(
                         titleProvider = { mainContentState.currentChannel.name },
                         isPlayingProvider = { videoPlayerState.isPlaying },
@@ -817,7 +865,8 @@ fun MainContent(
                 )
             }
 
-            if (isPortraitPanes) {
+            // 校准页没有底色，竖屏面板要让开，否则会从页面底下透出来
+            if (isPortraitPanes && !isFusionCalibrating) {
                 PortraitPlayerPanes(
                     paneLayoutState = paneLayoutState,
                     modifier = Modifier.fillMaxSize(),
@@ -837,7 +886,7 @@ fun MainContent(
                     onClearCache = onClearCacheCb,
                     onForceSoftDecodeModified = onForceSoftDecodeModifiedCb,
                 )
-            } else if (isPortrait && portraitVideoHeightPx > 0) {
+            } else if (isPortrait && !isPortraitPanes && portraitVideoHeightPx > 0 && !isFusionCalibrating) {
                 PortraitPlayerPanel(
                     modifier = Modifier
                         .fillMaxSize()
@@ -861,7 +910,9 @@ fun MainContent(
             }
         }
 
-        Visibility({ !isPortrait && Configs.uiShowEpgProgrammePermanentProgress }) {
+        Visibility({
+            !isPortrait && Configs.uiShowEpgProgrammePermanentProgress && mainContentState.fusionCalibration == null
+        }) {
             EpgProgrammeProgressScreen(
                 currentEpgProgrammeProvider = {
                     mainContentState.currentPlaybackEpgProgramme ?: mainContentState.currentEpgProgramme
@@ -910,6 +961,8 @@ fun MainContent(
                     && !mainContentState.isSubtitleTracksScreenVisible
                     && !mainContentState.isVideoPlayerControllerScreenVisible
                     && channelNumberSelectState.channelNumber.isEmpty()
+                    // 校准页是整页，有自己的顶栏
+                    && mainContentState.fusionCalibration == null
         }) {
             DatetimeScreen(showModeProvider = { Configs.uiTimeShowMode })
         }
@@ -927,6 +980,7 @@ fun MainContent(
                     && !mainContentState.isChannelLineScreenVisible
                     && !mainContentState.isVideoPlayerControllerScreenVisible
                     && channelNumberSelectState.channelNumber.isEmpty()
+                    && mainContentState.fusionCalibration == null
         }) {
             ChannelTempScreen(
                 hazeStateProvider = { hazeState },
@@ -1307,9 +1361,10 @@ fun MainContent(
             onDismissRequest = { mainContentState.isAudioTracksScreenVisible = false },
         ) {
             AudioTracksScreen(
-                trackListProvider = { videoPlayerState.metadata.audioTracks },
+                // 融合频道放的是声音一路的声音，音轨也在那一路选
+                trackListProvider = { mainContentState.audioTrackPlayerState.metadata.audioTracks },
                 onTrackChanged = {
-                    videoPlayerState.selectAudioTrack(it)
+                    mainContentState.audioTrackPlayerState.selectAudioTrack(it)
                     mainContentState.isAudioTracksScreenVisible = false
                 },
                 hazeState = hazeState,
@@ -1363,6 +1418,8 @@ fun MainContent(
             visibleProvider = { !isPortrait && mainContentState.isQuickOpScreenVisible },
             onDismissRequest = { mainContentState.isQuickOpScreenVisible = false },
         ) {
+            val fusionAudioLabel = stringResource(R.string.ui_fusion_quickop_audio)
+            val fusionAudioSelf = stringResource(R.string.ui_fusion_audio_this_channel)
             QuickOpScreen(
                 hazeStateProvider = { hazeState },
                 currentChannelProvider = { mainContentState.currentChannel },
@@ -1425,6 +1482,20 @@ fun MainContent(
                 onShowCast = {
                     mainContentState.isQuickOpScreenVisible = false
                     mainContentState.isCastScreenVisible = true
+                },
+                // 「声音」：融合频道写声音源台名，普通频道写「本频道」；投屏推流没有订阅源，不显示
+                fusionAudioLabelProvider = {
+                    if (mainContentState.isExternalPlayback) {
+                        null
+                    } else {
+                        fusionAudioLabel.format(
+                            mainContentState.fusionSession?.fusion?.audio?.channel?.name ?: fusionAudioSelf,
+                        )
+                    }
+                },
+                onShowFusionAudio = {
+                    mainContentState.isQuickOpScreenVisible = false
+                    mainContentState.openFusionAudioShortcut()
                 },
                 toSettingsScreen = {
                     mainContentState.isQuickOpScreenVisible = false
@@ -1570,6 +1641,16 @@ fun MainContent(
             onBackToLive = { mainContentState.playbackEndBackToLive() },
             hazeState = hazeState,
         )
+
+        // 融合频道校准页：整页压在最上面，预览窗是上面的视频容器挪进来的
+        if (isFusionCalibrating) {
+            FusionCalibrationScreen(
+                mainContentState = mainContentState,
+                isPortrait = isPortrait,
+                isPortraitPanes = isPortraitPanes,
+                paneLayoutState = paneLayoutState,
+            )
+        }
     }
 }
 

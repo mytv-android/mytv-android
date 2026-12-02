@@ -122,6 +122,8 @@ class FsVideoPlayer(
     @Volatile private var packetTapReceiver: IjkPacketTapFrameBuffer? = null
     /** 内核播放状态（MEDIA_INFO_PLAYBACK_STATE_CHANGED）；包级旁路只按播放时间判断是否出声 */
     @Volatile private var playbackIsPlaying = false
+    /** 解码后 PCM 的订阅（融合频道对齐），和字幕共用输出端采样监听 */
+    @Volatile private var pcmTap: PcmTap? = null
 
     private val aheadCoordinator = HlsAheadCoordinator(
         scope = coroutineScope,
@@ -854,7 +856,7 @@ class FsVideoPlayer(
         startStreamStats(target)
         startSubtitleTick(target)
         preparedPlayer = target
-        if (asrEnabledForCurrentSource) installAudioSamplesListener(target)
+        if (asrEnabledForCurrentSource || pcmTap != null) installAudioSamplesListener(target)
         if (hlsAheadEnabled) {
             // 领先识别失败后才轮到兜底；兜底若已在等内核就绪，这里补上
             pendingFallbackGeneration?.let { startAsrIfNeeded(target, it) }
@@ -1059,12 +1061,14 @@ class FsVideoPlayer(
             }
             val tap = asrTap
             val sidecar = aheadSidecar
-            if (tap == null && sidecar == null) return@setOnAudioSamplesListener
+            val pcmTap = pcmTap
+            if (tap == null && sidecar == null && pcmTap == null) return@setOnAudioSamplesListener
             // 不在音频线程读 currentPosition：读位置要拿内核锁，换音轨、销毁时内核正持着锁等这条线程退出，
             // 会死锁。改用轮询到的位置按流逝时间外推（外推最多两个轮询间隔）
             val positionUs = estimatedPlaybackPositionMs() * 1000L
             tap?.onFrame(samples, sampleRate, channels, positionUs)
             sidecar?.pushVisiblePcm(samples, sampleRate, channels, positionUs)
+            pcmTap?.onPcm(samples, sampleRate, channels, positionUs)
         }
     }
 
@@ -1284,6 +1288,36 @@ class FsVideoPlayer(
     override fun onSubtitleTrackAvailable() {
         stopAhead()
         stopAsr()
+        // 字幕停了，PCM 订阅（融合频道对齐）还要：内核已就绪就把采样监听装回去
+        reinstallSamplesListenerForPcmTap()
+    }
+
+    override val pcmTapSupported: Boolean get() = true
+
+    override fun setPcmTap(tap: PcmTap?) {
+        pcmTap = tap
+        if (tap != null) {
+            reinstallSamplesListenerForPcmTap()
+        } else if (!asrEnabledForCurrentSource) {
+            // 字幕也不用：摘掉监听，内核不再每块都回调上来
+            _player?.let { target -> runCatching { target.setOnAudioSamplesListener(null) } }
+        }
+    }
+
+    /**
+     * 输出端采样回调用当前播放位置标注（见 [installAudioSamplesListener]），这里给同一个估计值：
+     * 轮询值按流逝时间外推，不碰内核。
+     */
+    override fun pcmTapPositionUs(): Long? {
+        val target = preparedPlayer ?: return null
+        if (target !== _player) return null
+        return estimatedPlaybackPositionMs() * 1000L
+    }
+
+    private fun reinstallSamplesListenerForPcmTap() {
+        if (pcmTap == null) return
+        val target = preparedPlayer ?: return
+        if (target === _player) installAudioSamplesListener(target)
     }
 
     /** 与 IJK 的适配器同一套约定；兜底是输出端采样识别（FsAudioTap） */
@@ -1481,6 +1515,7 @@ class FsVideoPlayer(
         clearPacketTap()
         playbackIsPlaying = false
         preparedPlayer = null
+        pcmTap = null
         stopAsr()
         initialized = false
         val releasedPlayer = _player

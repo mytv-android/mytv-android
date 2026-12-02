@@ -252,6 +252,9 @@ private const val FALLBACK_LIVENESS_TICK_MS = 100L
 /** 旧组件（无位置事件）的兜底位置轮询间隔；工作线程执行，事件一到即停止 */
 private const val FALLBACK_POSITION_POLL_INTERVAL_MS = 1_000L
 
+/** 位置事件约 200 ms 一次；卡住时内核不再报位置，外推最多这么多 */
+private const val PCM_TAP_POSITION_EXTRAPOLATE_MAX_MS = 500L
+
 @OptIn(UnstableApi::class)
 class IjkVideoPlayer(
     private val context: Context,
@@ -340,6 +343,12 @@ class IjkVideoPlayer(
     /** 原生包级旁路回调写入的缓冲：内核 reset 完（旧源的回调不会再来）才挂上，原生回调线程读取 */
     @Volatile private var packetTapReceiver: IjkPacketTapFrameBuffer? = null
     @Volatile private var lastPlaybackPositionMs = 0L
+    /** [lastPlaybackPositionMs] 的取样时刻（System.nanoTime），[pcmTapPositionUs] 据此外推当前位置 */
+    @Volatile private var lastPlaybackPositionAtNanos = 0L
+    /** 解码后 PCM 的订阅（融合频道对齐）；和字幕共用内核唯一的原生 PCM 监听位，见 [nativeAudioDispatcher] */
+    @Volatile private var pcmTap: PcmTap? = null
+    /** 原生 PCM 的字幕一路（领先旁路对时或兜底识别）；经 [setAsrNativeAudioListener] 设置 */
+    @Volatile private var asrNativeAudioListener: IjkMediaPlayer.OnNativeAudioFrameListener? = null
     /** 码流起始时间 ic->start_time（微秒），onPrepared 时读取；未知为 Long.MIN_VALUE，原生 PCM 回调线程读取 */
     @Volatile private var ijkStreamStartUs = Long.MIN_VALUE
     /** 内核上报的时长（MEDIA_INFO_DURATION_CHANGED），回看结束判定用 */
@@ -441,17 +450,42 @@ class IjkVideoPlayer(
         leadTimeUsProvider = { Configs.videoPlayerASRLeadTimeMs.coerceAtLeast(0) * 1_000L },
     )
 
+    /** 内核只有一个原生 PCM 监听位：字幕一路与 [pcmTap] 都从这里分发，各取各的 */
+    private val nativeAudioDispatcher = IjkMediaPlayer.OnNativeAudioFrameListener { pcm, ptsUs ->
+        asrNativeAudioListener?.onAudioFrame(pcm, ptsUs)
+        val tap = pcmTap
+        if (tap != null && ptsUs != Long.MIN_VALUE) {
+            tap.onPcm(pcm, 16_000, 1, ijkNativePcmPtsToPositionUs(ptsUs, ijkStreamStartUs))
+        }
+    }
+
+    /** 换字幕一路的原生 PCM 监听（null = 不要）；有 [pcmTap] 时监听位保留给它 */
+    private fun setAsrNativeAudioListener(
+        target: IjkMediaPlayer?,
+        listener: IjkMediaPlayer.OnNativeAudioFrameListener?,
+    ) {
+        asrNativeAudioListener = listener
+        refreshNativeAudioListener(target)
+    }
+
+    private fun refreshNativeAudioListener(target: IjkMediaPlayer?) {
+        target ?: return
+        target.setOnNativeAudioFrameListener(
+            if (asrNativeAudioListener == null && pcmTap == null) null else nativeAudioDispatcher,
+        )
+    }
+
     /**
      * 领先识别期间把原生 PCM 交给旁路做直播对时（只算包络，不送识别）。兜底启动时 stopNativeFallback
      * 会先清掉监听再换成兜底的，协调器拆旁路时也会经 stopFallback 清掉。
      */
     private fun attachAheadVisiblePcm(sidecar: Media3AudioSidecar) {
-        _player?.setOnNativeAudioFrameListener { pcm, ptsUs ->
+        setAsrNativeAudioListener(_player, IjkMediaPlayer.OnNativeAudioFrameListener { pcm, ptsUs ->
             val startUs = ijkStreamStartUs
             if (startUs != Long.MIN_VALUE && ptsUs != Long.MIN_VALUE) {
                 sidecar.pushVisiblePcm(pcm, 16_000, 1, ijkNativePcmPtsToPositionUs(ptsUs, startUs))
             }
-        }
+        })
     }
 
     private fun attachSurfaceHolder(holder: SurfaceHolder) {
@@ -574,7 +608,12 @@ class IjkVideoPlayer(
                 IjkMediaPlayer.SDL_FCC__GLES2.toLong(),
             )
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "soundtouch", 1)
-            setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "audio-passthrough", 1)
+            // 融合频道的画面一路要静音：直通不受音量控制，这一路只能出 PCM
+            setOption(
+                IjkMediaPlayer.OPT_CATEGORY_PLAYER,
+                "audio-passthrough",
+                if (line?.fusionId != null) 0L else 1L,
+            )
             if (Configs.videoPlayerForceSoftDecode)
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "mediacodec", 0)
             else{
@@ -635,7 +674,8 @@ class IjkVideoPlayer(
             setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "subtitle", 1)
 
             // ASR PCM hook (only meaningful when the patched libijkplayer.so is in place)
-            if (Configs.videoPlayerRealTimeASR) {
+            // 融合频道两路也打开：原生开关只能在 prepare 前设，之后才订阅的 PcmTap（校准页）也要收得到
+            if (Configs.videoPlayerRealTimeASR || pcmTapArmedForCurrentSource) {
                 setOption(IjkMediaPlayer.OPT_CATEGORY_PLAYER, "asr-pcm-callback", 1L)
             }
             // 包级旁路领先识别（只在该模式下）：覆盖上面的 min-frames，读线程要读在播放位置之前够提前量；
@@ -772,7 +812,7 @@ class IjkVideoPlayer(
         ijkAudioTap = null
         asrPipeline?.stop()
         asrPipeline = null
-        _player?.setOnNativeAudioFrameListener(null)
+        setAsrNativeAudioListener(_player, null)
         asrUseStreaming = false
         asrUseVad = false
     }
@@ -830,6 +870,29 @@ class IjkVideoPlayer(
 
     override fun currentAsrAheadLeadMs(): Long? =
         if (hlsAheadEnabled) aheadCoordinator.currentLeadUs()?.div(1000) else null
+
+    /** 原生 PCM 回调要在 prepare 前打开（融合频道两路会预先打开，见 [pcmTapArmedForCurrentSource]） */
+    override val pcmTapSupported: Boolean get() = true
+
+    override fun setPcmTap(tap: PcmTap?) {
+        pcmTap = tap
+        refreshNativeAudioListener(_player)
+    }
+
+    /**
+     * 原生 PCM 的时间戳在解码时打（16 kHz 单声道，约 50 ms 一块），已换到 getCurrentPosition 的时钟上。
+     * 当前位置不在主线程读内核（会卡），用约 200 ms 一次的位置事件按流逝时间外推。
+     */
+    override fun pcmTapPositionUs(): Long? {
+        if (_player == null || preparingPlayback) return null
+        val elapsedMs = if (playbackIsPlaying) {
+            ((System.nanoTime() - lastPlaybackPositionAtNanos) / 1_000_000L)
+                .coerceIn(0L, PCM_TAP_POSITION_EXTRAPOLATE_MAX_MS)
+        } else {
+            0L
+        }
+        return (lastPlaybackPositionMs + elapsedMs) * 1_000L
+    }
 
     private fun restartFallbackGeneration() {
         if (!sourceReadyForFallback || !asrEnabledForCurrentSource) return
@@ -918,11 +981,11 @@ class IjkVideoPlayer(
                     ijkAudioTap = tap
                     asrTapCollectJob = tapCollectJob
                     asrSubtitleCollectJob = subtitleCollectJob
-                    targetPlayer.setOnNativeAudioFrameListener { pcm, ptsUs ->
+                    setAsrNativeAudioListener(targetPlayer, IjkMediaPlayer.OnNativeAudioFrameListener { pcm, ptsUs ->
                         if (fallbackFrameGeneration.get() == generation.value) {
                             tap.onFrame(pcm, ijkNativePcmPtsToPositionUs(ptsUs, ijkStreamStartUs))
                         }
-                    }
+                    })
                     if (fallbackLivenessArbiter.isWaiting(generation.value)) {
                         startFallbackLivenessWatch(generation, targetPlayer)
                     }
@@ -948,7 +1011,7 @@ class IjkVideoPlayer(
                     fallbackLivenessArbiter.timeout(generation.value)
                 ) {
                     if (fallbackFrameGeneration.compareAndSet(generation.value, Long.MIN_VALUE)) {
-                        targetPlayer.setOnNativeAudioFrameListener(null)
+                        setAsrNativeAudioListener(targetPlayer, null)
                         stopNativeFallback()
                         aheadCoordinator.notifyFallbackUnavailable(generation)
                     }
@@ -1234,6 +1297,7 @@ class IjkVideoPlayer(
             if (sourceOwnershipToken.get() != prepareToken || _player !== playerInstance) return@launch
             // 旧源的原生旁路已随 reset 停掉，此后的包级旁路回调都属于新源
             packetTapReceiver = packetTap?.buffer
+            refreshNativeAudioListener(playerInstance)
             // Clear source labels synchronously before the next native snapshot arrives.
             acceptedNativeInstanceId = null
             acceptedSnapshotVersion = null
@@ -1280,6 +1344,7 @@ class IjkVideoPlayer(
             target.start()
         }
         playbackIsPlaying = true
+        lastPlaybackPositionAtNanos = System.nanoTime()
         triggerIsPlayingChanged(true)
         if (resumeAsrOnPlay) {
             sourceReadyForFallback = true
@@ -1627,6 +1692,7 @@ class IjkVideoPlayer(
         clearPacketTap()
         selectedAudioIdentity = null
         failedPlaybackStreamingFallbackModelId = null
+        pcmTap = null
         stopNativeFallback()
         stopFallbackPositionPoll()
         streamStatsMeter?.stop()
@@ -1684,6 +1750,7 @@ class IjkVideoPlayer(
         sourceReadyForFallback = true
         playbackIsPlaying = player.isPlaying
         lastPlaybackPositionMs = player.currentPosition
+        lastPlaybackPositionAtNanos = System.nanoTime()
         cacheSurfaceView?.let { player.setDisplay(it.holder) }
         rawVideoSurface?.let { player.setSurface(it) }
             ?: cacheSurfaceTexture?.let { player.setSurface(it) }
@@ -1752,6 +1819,7 @@ class IjkVideoPlayer(
      */
     private fun onKernelPositionChanged(positionMs: Long) {
         lastPlaybackPositionMs = positionMs
+        lastPlaybackPositionAtNanos = System.nanoTime()
         // 位置在推进即内核在播（prepare 后内核自动起播，App 未必走过 play()）
         if (!playbackIsPlaying) {
             playbackIsPlaying = true
@@ -2063,6 +2131,7 @@ class IjkVideoPlayer(
         }
         triggerDuration(player.duration)
         lastPlaybackPositionMs = player.currentPosition
+        lastPlaybackPositionAtNanos = System.nanoTime()
         triggerCurrentPosition(lastPlaybackPositionMs)
         if (resumeAsrOnPlay &&
             shouldRunIjkStandaloneFallback(

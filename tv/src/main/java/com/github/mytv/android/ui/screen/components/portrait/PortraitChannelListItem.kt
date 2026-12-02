@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -27,6 +28,8 @@ import com.github.mytv.core.designsystem.Icon.Filled
 import com.github.mytv.core.designsystem.Icon.Outlined
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.material.ProgressBar
+import com.github.mytv.android.ui.material.Tag
+import com.github.mytv.android.ui.material.TagSize
 import com.github.mytv.android.ui.screen.channels.components.rememberEpgProgrammeRecent
 import com.github.mytv.android.ui.screen.components.ChannelLogo
 import com.github.mytv.android.ui.screen.components.PlayingIndicator
@@ -54,6 +57,12 @@ fun PortraitChannelListItem(
     isDragging: Boolean = false,
     // 收藏页「调整顺序」的拖动把手
     dragHandle: (@Composable () -> Unit)? = null,
+    // 全部频道页频道融合：第二行改写（不能选的原因、线路数、声音来源、失效原因），为空显示节目单
+    subtitle: String? = null,
+    // 选择模式里不能选的台：整行半透明
+    disabled: Boolean = false,
+    // 融合频道：台名后的「融合」标签
+    isFusion: Boolean = false,
 ) {
     val channel = channelProvider()
     val isSelected = isSelectedProvider()
@@ -66,7 +75,8 @@ fun PortraitChannelListItem(
     PortraitPressable(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp),
+            .heightIn(min = 64.dp)
+            .then(if (disabled) Modifier.alpha(DisabledRowAlpha) else Modifier),
         corners = if (isHighlighted) SegmentedSelectedCorners else corners,
         pressedCorners = SegmentedSelectedCorners,
         color = if (isHighlighted) colors.secondaryContainer else portraitContainerColor(),
@@ -87,15 +97,40 @@ fun PortraitChannelListItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Text(
-                    text = channel.name,
-                    style = if (isSelected) MaterialTheme.typography.titleMediumEmphasized
-                    else MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (isFusion) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = channel.name,
+                            modifier = Modifier.weight(1f, fill = false),
+                            style = if (isSelected) MaterialTheme.typography.titleMediumEmphasized
+                            else MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Tag(stringResource(R.string.ui_player_view_tag_fusion), size = TagSize.Small)
+                    }
+                } else {
+                    Text(
+                        text = channel.name,
+                        style = if (isSelected) MaterialTheme.typography.titleMediumEmphasized
+                        else MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 val now = recent?.now
-                if (now != null) {
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = LocalContentColor.current.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else if (now != null) {
                     Text(
                         text = now.title,
                         style = MaterialTheme.typography.bodyMedium,
@@ -132,3 +167,6 @@ fun PortraitChannelListItem(
         }
     }
 }
+
+// 选择模式里不能选的行（同设计稿 .prow.dis）
+private const val DisabledRowAlpha = 0.45f

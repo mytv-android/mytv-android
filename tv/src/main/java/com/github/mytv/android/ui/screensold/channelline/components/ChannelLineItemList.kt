@@ -35,6 +35,7 @@ fun ChannelLineItemList(
     onSelected: (ChannelLine) -> Unit = {},
     onLineLongPressed: (ChannelLine) -> Unit = {},
     onUserAction: () -> Unit = {},
+    blockedReasonProvider: (ChannelLine) -> String? = { null },
 ) {
     val lineList = lineListProvider()
 
@@ -92,6 +93,7 @@ fun ChannelLineItemList(
                     onUserAction()
                     onLineLongPressed(line)
                 },
+                blockedReason = blockedReasonProvider(line),
             )
         }
     }

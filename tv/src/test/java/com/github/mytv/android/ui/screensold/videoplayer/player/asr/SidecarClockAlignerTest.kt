@@ -101,12 +101,12 @@ class SidecarClockAlignerTest {
         val sidecar = FloatArray(3_000) { if (it % 50 < 20) 0.5f else 0.05f }
         val visible = sidecar.copyOfRange(1_000, 1_800)
 
-        val peak = SidecarClockAligner.correlate(
-            visible = visible,
-            visibleStartBin = 1_000L,
-            sidecar = sidecar,
-            sidecarStartBin = 0L,
-            expectedSidecarStartBin = null,
+        val peak = AudioEnvelope.correlate(
+            window = visible,
+            windowStartBin = 1_000L,
+            history = sidecar,
+            historyStartBin = 0L,
+            expectedHistoryStartBin = null,
             maxDeviationBins = 0,
         )
 

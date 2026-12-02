@@ -19,6 +19,7 @@ import com.github.mytv.android.ui.material.Tag
 import com.github.mytv.android.ui.material.TagDefaults
 import com.github.mytv.android.ui.material.TagSize
 import com.github.mytv.android.ui.screen.live.channels.components.FavoriteStarIcon
+import com.github.mytv.android.ui.screensold.videoplayer.fusion.FusionPlaybackStatus
 import com.github.mytv.android.ui.screensold.videoplayer.player.ComponentState
 import com.github.mytv.android.ui.screensold.videoplayer.player.RealtimeVulkanEnhancementRuntimeManager
 import com.github.mytv.android.ui.screensold.videoplayer.player.RealtimeVulkanRuntimeKind
@@ -35,7 +36,7 @@ import com.github.mytv.core.util.utils.isIPv6
 import java.util.Locale
 
 /**
- * 播放状态 Tag 组：收藏/时移/回看/线路序号/线路类型、画质增强（超分、插帧、目标帧率）、
+ * 播放状态 Tag 组：收藏/时移/回看/融合/线路序号/线路类型、画质增强（超分、插帧、目标帧率）、
  * 画质与音轨（判定见 [playerQualityTags]）、帧率与码率。
  *
  * 横屏频道信息浮层与竖屏「正在播放」卡共用这一份，两边不再各写一套、也不会再出现一边有一边没有。
@@ -113,6 +114,19 @@ fun PlayerTags(
 
         if (showPlaybackStateTags && (line.supportPlayback || currentPlaybackEpgProgramme != null)) {
             Tag(stringResource(R.string.ui_channel_info_replay), size = TagSize.Large, colors = tagColors)
+        }
+
+        // 融合频道放在线路标签前面；声音一路全部播不出、改用画面源原声时换成「原声」
+        if (line.fusionId != null) {
+            val originalAudio = FusionPlaybackStatus.originalAudioFusionId == line.fusionId
+            Tag(
+                stringResource(
+                    if (originalAudio) R.string.ui_player_view_tag_fusion_original_audio
+                    else R.string.ui_player_view_tag_fusion,
+                ),
+                size = TagSize.Large,
+                colors = tagColors,
+            )
         }
 
         if (showLineIndexTag && channel.lineList.size > 1) {

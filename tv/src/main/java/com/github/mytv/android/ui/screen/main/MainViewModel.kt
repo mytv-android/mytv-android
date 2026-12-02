@@ -41,6 +41,7 @@ import com.github.mytv.android.ui.screen.shouldRefreshEpgForRollover
 import com.github.mytv.android.ui.utils.AppRefreshCoordinator
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.FavoriteListOps
+import com.github.mytv.android.ui.utils.FusionListOps
 import com.github.mytv.android.ui.utils.IptvChannelProcessor
 import com.github.mytv.android.ui.utils.IptvSourceLoader
 import com.github.mytv.android.widget.HomeWidgetUpdater
@@ -292,7 +293,10 @@ class MainViewModel : ViewModel() {
                         }
                     }
                 }
-                .map { refreshChannelFavoriteList(source, it) }
+                .map {
+                    refreshChannelFusionList(source, it)
+                    refreshChannelFavoriteList(source, it)
+                }
                 .collect()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -450,18 +454,41 @@ class MainViewModel : ViewModel() {
     private suspend fun refreshOtherIptvSource() {
         val needRefreshNames = Configs.iptvChannelFavoriteList.map { it.iptvSourceName }.distinct()
             .filter { it != Configs.iptvSourceCurrent.name }
+        // 融合频道按「名 + 地址」引用订阅源；引用到的非当前源也加载一次，用新目录对账
+        val currentSource = Configs.iptvSourceCurrent
+        val fusionSourceRefs = Configs.iptvChannelFusionList
+            .flatMap { listOf(it.video, it.audio) }
+            .mapTo(HashSet()) { it.iptvSourceName to it.iptvSourceUrl }
+            .apply { remove(currentSource.name to currentSource.url) }
 
         (Configs.iptvSourceList)
-            .filter { it.name in needRefreshNames }
+            .filter { it.name in needRefreshNames || (it.name to it.url) in fusionSourceRefs }
             .filter { it.url.isNotBlank() || it.isAggregate }
             .forEach { iptvSource ->
                 runCatching {
                     val channelGroupList =
                         IptvSourceLoader.loadChannelGroupList(iptvSource, Configs.iptvSourceCacheTime)
 
-                    refreshChannelFavoriteList(iptvSource, channelGroupList)
+                    refreshChannelFusionList(iptvSource, channelGroupList)
+                    if (iptvSource.name in needRefreshNames) {
+                        refreshChannelFavoriteList(iptvSource, channelGroupList)
+                    }
                 }
             }
+    }
+
+    private suspend fun refreshChannelFusionList(
+        iptvSource: IptvSource,
+        channelGroupList: ChannelGroupList,
+    ) = withContext(Dispatchers.Default) {
+        // 每一路只在自己的订阅源（名 + 地址）里找，不按标准名找回；找不到记 missing。没有变化时不写 SP
+        val fusionList = Configs.iptvChannelFusionList
+        val refreshed = FusionListOps.refreshFromSource(
+            fusionList, iptvSource.name, iptvSource.url, channelGroupList,
+        )
+        if (refreshed !== fusionList) {
+            Configs.iptvChannelFusionList = refreshed
+        }
     }
 
     private suspend fun refreshChannelFavoriteList(

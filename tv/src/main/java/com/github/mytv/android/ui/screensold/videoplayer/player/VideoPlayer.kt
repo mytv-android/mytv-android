@@ -127,8 +127,40 @@ abstract class VideoPlayer(
     @Volatile
     private var subtitleTrackAvailable = false
 
+    /**
+     * 不跑实时字幕：融合频道的声音一路。一期字幕管线不挪到声音一路，画面一路（线路带 fusionId）也不跑，
+     * 免得字幕跟着听不到的原声走。
+     */
+    internal var asrSuppressed = false
+
     protected val asrEnabledForCurrentSource: Boolean
-        get() = Configs.videoPlayerRealTimeASR && !subtitleTrackAvailable
+        get() = Configs.videoPlayerRealTimeASR && !subtitleTrackAvailable &&
+            !asrSuppressed && line?.fusionId == null
+
+    /**
+     * 融合频道的声音一路：起播前就把 PCM 准备好。IJK 的原生 PCM 回调只能在 prepare 前打开，
+     * 之后 [setPcmTap] 才收得到；画面一路看线路的 fusionId，不用另设。其余内核随时订阅都行。
+     */
+    internal var pcmTapArmed = false
+
+    /** 本次加载要不要预先打开原生 PCM 回调（IJK 用） */
+    protected val pcmTapArmedForCurrentSource: Boolean
+        get() = pcmTapArmed || line?.fusionId != null
+
+    /** 能不能 [setPcmTap]：Media3 / IJK / FS 为真；VLC、MPV、网页内核取不到解码后的 PCM */
+    open val pcmTapSupported: Boolean get() = false
+
+    /**
+     * 订阅解码后的 PCM（null 退订），和实时字幕互不影响；只有一个订阅者。换线路、重新加载后继续有效，
+     * [release] 后作废。没人订阅时不做额外的事。
+     */
+    open fun setPcmTap(tap: PcmTap?) = Unit
+
+    /**
+     * [PcmTap] 时间轴上此刻正在播出的位置（微秒）；还没起播或取不到为 null。主线程调用，
+     * 不做可能卡住的原生调用。
+     */
+    open fun pcmTapPositionUs(): Long? = null
 
     protected open fun onSubtitleTrackAvailable() = Unit
 
@@ -1022,6 +1054,7 @@ abstract class VideoPlayer(
         // 换台清空兜底文本，避免上一频道字幕残留后被门控降级误显示
         lastASRText = null
         resetSubtitleTranslationState()
+        onLoadStartedListeners.forEach { it() }
     }
 
     abstract fun play()
@@ -1119,6 +1152,7 @@ abstract class VideoPlayer(
     private val onReadyListeners = mutableListOf<() -> Unit>()
     private val onBufferingListeners = mutableListOf<(buffering: Boolean) -> Unit>()
     private val onPreparedListeners = mutableListOf<() -> Unit>()
+    private val onLoadStartedListeners = mutableListOf<() -> Unit>()
     private val onIsPlayingChanged = mutableListOf<(isPlaying: Boolean) -> Unit>()
     private val onDurationChanged = mutableListOf<(duration: Long) -> Unit>()
     private val onCurrentPositionChanged = mutableListOf<(position: Long) -> Unit>()
@@ -1140,6 +1174,7 @@ abstract class VideoPlayer(
         onReadyListeners.clear()
         onBufferingListeners.clear()
         onPreparedListeners.clear()
+        onLoadStartedListeners.clear()
         onIsPlayingChanged.clear()
         onDurationChanged.clear()
         onCurrentPositionChanged.clear()
@@ -1736,6 +1771,14 @@ abstract class VideoPlayer(
 
     fun onPrepared(listener: () -> Unit) {
         onPreparedListeners.add(listener)
+    }
+
+    /**
+     * 开始从新的位置加载：换源、同线路重试、重连追直播边缘都走 [prepare]，在这里同步回调。
+     * 和 [onPrepared] 不同：VLC 每次从暂停恢复都会报 prepared，这个只在真的重新加载时报（融合频道两路对时用）。
+     */
+    fun onLoadStarted(listener: () -> Unit) {
+        onLoadStartedListeners.add(listener)
     }
 
     fun onIsPlayingChanged(listener: (isPlaying: Boolean) -> Unit) {

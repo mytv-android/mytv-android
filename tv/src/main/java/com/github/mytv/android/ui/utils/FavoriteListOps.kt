@@ -226,7 +226,8 @@ object FavoriteListOps {
         missing = false,
     )
 
-    private inline fun findFirst(
+    /** 按目录顺序找第一个满足条件的台（融合频道的 [FusionListOps] 也用） */
+    internal inline fun findFirst(
         catalog: ChannelGroupList,
         predicate: (ChannelGroup, Channel) -> Boolean,
     ): Pair<ChannelGroup, Channel>? {

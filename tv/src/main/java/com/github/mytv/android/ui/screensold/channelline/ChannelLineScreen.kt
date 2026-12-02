@@ -31,6 +31,8 @@ fun ChannelLineScreen(
     onLineLongPressed: (ChannelLine) -> Unit = {},
     hazeState: HazeState? = null,
     onClose: () -> Unit = {},
+    // 不能选的线路及原因（频道页选融合频道来源：画面在用的那条、网页线路），置灰并写在第二行
+    blockedReasonProvider: (ChannelLine) -> String? = { null },
 ) {
     val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
 
@@ -61,6 +63,7 @@ fun ChannelLineScreen(
             onSelected = onLineSelected,
             onLineLongPressed = onLineLongPressed,
             onUserAction = { screenAutoCloseState.active() },
+            blockedReasonProvider = blockedReasonProvider,
         )
     }
 }

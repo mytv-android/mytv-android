@@ -12,6 +12,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelList
 import com.github.mytv.core.data.entities.channel.ChannelFavoriteList
+import com.github.mytv.core.data.entities.channel.ChannelFusionList
 import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import com.github.mytv.core.data.entities.epgsource.EpgSource
@@ -82,6 +83,14 @@ class SettingsViewModel : ViewModel() {
         set(value) {
             _iptvChannelFavoriteList = value
             Configs.iptvChannelFavoriteList = value
+        }
+
+    private var _iptvChannelFusionList by mutableStateOf(ChannelFusionList())
+    var iptvChannelFusionList: ChannelFusionList
+        get() = _iptvChannelFusionList
+        set(value) {
+            _iptvChannelFusionList = value
+            Configs.iptvChannelFusionList = value
         }
 
     private var _iptvChannelHistoryEnable by mutableStateOf(true)
@@ -291,6 +300,7 @@ class SettingsViewModel : ViewModel() {
         updateIfChanged(_iptvSourceList, Configs.iptvSourceList) { _iptvSourceList = it }
         updateIfChanged(_pythonServiceList, Configs.pythonServiceList) { _pythonServiceList = it }
         updateIfChanged(_iptvChannelFavoriteList, Configs.iptvChannelFavoriteList) { _iptvChannelFavoriteList = it }
+        updateIfChanged(_iptvChannelFusionList, Configs.iptvChannelFusionList) { _iptvChannelFusionList = it }
         updateIfChanged(_iptvChannelHistoryList, Configs.iptvChannelHistoryList) { _iptvChannelHistoryList = it }
         updateIfChanged(_iptvChannelLastPlay, Configs.iptvChannelLastPlay) { _iptvChannelLastPlay = it }
         updateIfChanged(_iptvChannelLastPlayLineIdx, Configs.iptvChannelLastPlayLineIdx) { _iptvChannelLastPlayLineIdx = it }
@@ -320,6 +330,8 @@ class SettingsViewModel : ViewModel() {
                 updateIfChanged(_pythonServiceList, Configs.pythonServiceList) { _pythonServiceList = it }
             Configs.KEY.IPTV_CHANNEL_FAVORITE_LIST.name ->
                 updateIfChanged(_iptvChannelFavoriteList, Configs.iptvChannelFavoriteList) { _iptvChannelFavoriteList = it }
+            Configs.KEY.IPTV_CHANNEL_FUSION_LIST.name ->
+                updateIfChanged(_iptvChannelFusionList, Configs.iptvChannelFusionList) { _iptvChannelFusionList = it }
             Configs.KEY.IPTV_CHANNEL_HISTORY_LIST.name ->
                 updateIfChanged(_iptvChannelHistoryList, Configs.iptvChannelHistoryList) { _iptvChannelHistoryList = it }
             Configs.KEY.IPTV_CHANNEL_LAST_PLAY.name ->

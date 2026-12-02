@@ -370,6 +370,10 @@
     "DRAG_HINT": "اسحب المقبض لإعادة الترتيب. تُحفظ التغييرات على التلفزيون فورًا.",
     "LINE_COUNT": "الخطوط: {{count}}"
   },
+  "FUSION": {
+    "HINT": "اسحب المقبض لإعادة الترتيب. تُحفظ التغييرات على التلفزيون فورًا. اضبط إزاحة الصوت من صفحة المعايرة على التلفزيون أو الهاتف.",
+    "EMPTY": "لا توجد قنوات دمج. لإنشاء قناة، افتح «جميع القنوات» على التلفزيون أو الهاتف واختر «قناة دمج جديدة» من الشريط العلوي."
+  },
   "SETTINGS_UI": {
     "SURFACE_TV": "جهاز التحكم عن بعد",
     "SURFACE_TOUCH": "أجهزة اللمس"
@@ -665,6 +669,22 @@
     "ui_favorites_tidy_remove": "إزالة غير الموجودة ({{p1}})",
     "ui_favorites_tidy_replace": "استخدام خطوط المصدر الحالي ({{p1}})",
     "ui_favorites_tidy_replaced": "تم التبديل إلى خطوط «{{p1}}»: {{p2}} قناة",
+    "ui_fusion_group": "قنوات الدمج",
+    "ui_fusion_pick_video_subtitle": "الصورة: {{p1}} · {{p2}}",
+    "ui_fusion_quickop_audio": "الصوت: {{p1}}",
+    "ui_fusion_stale_video": "مصدر الصورة لم يعد في «{{p1}}»",
+    "ui_fusion_stale_audio": "مصدر الصوت لم يعد في «{{p1}}»",
+    "ui_fusion_calib_offset_value": "{{p1}} ث",
+    "ui_fusion_calib_offset_later": "تأخير الصوت",
+    "ui_fusion_calib_offset_earlier": "تقديم الصوت",
+    "ui_fusion_calib_offset_none": "بدون إزاحة",
+    "ui_fusion_action_rename": "إعادة التسمية",
+    "ui_fusion_rename_label": "الاسم",
+    "ui_fusion_rename_hint": "اتركه فارغًا لاستخدام اسم قناة مصدر الصورة",
+    "ui_fusion_delete_title": "حذف قناة الدمج هذه؟",
+    "ui_fusion_delete_text": "ستتم إزالة «{{p1}}» من قنوات الدمج، ولن تتأثر القناتان الأصليتان.",
+    "ui_fusion_deleted": "تم حذف «{{p1}}»",
+    "ui_channel_view_delete": "حذف",
     "ui_focus_optimize": "العودة إلى الموضع السابق عند الرجوع",
     "ui_focus_optimize_desc": "أوقفه إذا تعطّل جهاز يعمل باللمس",
     "ui_font_scale_ratio": "حجم النص",
