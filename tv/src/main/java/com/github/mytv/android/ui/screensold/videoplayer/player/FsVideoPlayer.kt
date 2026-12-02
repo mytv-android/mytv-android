@@ -516,6 +516,11 @@ class FsVideoPlayer(
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "multiple_requests", 1L)
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "icy", 0L)
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "allowed_extensions", "ALL")
+        // FS 的 HLS 解复用器（ijkhls.c test_segment）对分片 URL 还有一道扩展名白名单，
+        // 由 extension_picky 门控且默认开着：没有扩展名的代理地址会被判成
+        // "not in allowed_segment_extensions" 直接 -1094995529。上面的 allowed_extensions
+        // 只作用于 file 协议，管不到这里。IJK 的 FFmpeg 里同一个开关默认是关的，所以 IJK 没事。
+        player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "extension_picky", 0L)
         // 组件内 OpenSSL 的默认 CA 目录被编译成构建机路径，设备上没有根证书；
         // 与 IJK 一样关掉校验，否则 HTTPS 源会 certificate verify failed
         player.setOption(FSPlayer.OPT_CATEGORY_FORMAT, "verify", 0L)
