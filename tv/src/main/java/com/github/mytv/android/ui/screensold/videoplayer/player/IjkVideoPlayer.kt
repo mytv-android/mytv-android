@@ -603,6 +603,11 @@ class IjkVideoPlayer(
             }
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "fflags", fflags)
             setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "allowed_extensions", "ALL")
+            // FFmpeg 8 的 HLS 解复用器（hls.c check_extension）对分片 URL 还有一道扩展名
+            // 白名单，由 extension_picky 门控且默认开启：宿主代理地址没有扩展名时会被判成
+            // "not in allowed_segment_extensions" 直接 -10000。上面的 allowed_extensions=ALL
+            // 只作用于 file 协议，管不到分片这道闸。
+            setOption(IjkMediaPlayer.OPT_CATEGORY_FORMAT, "extension_picky", 0L)
             // Preserve software-decoded 10-bit YUV for the PQ/HLG GLES tone-map path.
             // MediaCodec frames remain opaque SDL_FCC__AMC surfaces and bypass this choice.
             setOption(
