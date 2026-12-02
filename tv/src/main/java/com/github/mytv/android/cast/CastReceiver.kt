@@ -205,6 +205,14 @@ class CastReceiverService : Service() {
                 Log.w(TAG, "CastV2 接收端启动失败，已跳过（DLNA/AirPlay/Miracast 不受影响）")
             }
         }
+        // 小米米联接收端：mDNS _milink._tcp + TCP XML 控制，start 后走 WFD sink client
+        runCatching {
+            MilinkRenderer.start(applicationContext) {
+                mainHandler.post { CastMirrorActivity.launchIfNeeded(this@CastReceiverService) }
+            }
+        }.onFailure {
+            Log.w(TAG, "MiLink 接收端启动失败，已跳过（其它投屏协议不受影响）: ${it.message}")
+        }
         // 原生核心接管 AirPlay 时关闭 DlnaRenderer 的经典 AirPlay 路由与 mDNS。
         // DlnaRenderer.start 幂等（running 即返回），运行中从经典切到原生（组件刚装好）
         // 必须先停旧实例：否则经典 _airplay._tcp（同实例名、features=0x1、端口无配对握手）
@@ -425,6 +433,7 @@ class CastReceiverService : Service() {
 
     /** 拆除全部接收组件（改名重建与服务销毁共用；不动前台通知与运行标记） */
     private fun teardownComponents() {
+        MilinkRenderer.stop()
         miracastSink?.stop()
         miracastSink = null
         airplayResponder?.stop()

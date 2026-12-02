@@ -134,6 +134,19 @@ fun SettingsCastPanelScreen(
 
         item {
             StatusItem(
+                headlineContent = "MiLink",
+                running = snapshot.milinkRunning,
+                supportingText = if (snapshot.milinkRunning) {
+                    stringResource(R.string.settings_cast_port, snapshot.milinkPort)
+                } else {
+                    null
+                },
+                index = 5,
+            )
+        }
+
+        item {
+            StatusItem(
                 headlineContent = "Google Cast",
                 running = snapshot.castv2Running,
                 supportingText = if (snapshot.castv2Running) {
@@ -145,7 +158,7 @@ fun SettingsCastPanelScreen(
                 } else {
                     null
                 },
-                index = 5,
+                index = 6,
             )
         }
 

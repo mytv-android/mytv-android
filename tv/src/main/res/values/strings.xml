@@ -203,7 +203,7 @@
     <string name="settings_app_cast_receiver">接收投屏</string>
     <string name="settings_app_cast_receiver_desc">手机里的视频可以投到这台设备上播放</string>
     <string name="settings_cast_panel">投屏接收</string>
-    <string name="settings_cast_panel_link_desc">改名，查看 DLNA、AirPlay、Miracast 能否使用</string>
+    <string name="settings_cast_panel_link_desc">改名，查看 DLNA、AirPlay、Miracast、MiLink 能否使用</string>
     <string name="settings_cast_device_name">设备名称</string>
     <string name="settings_cast_device_name_desc">投屏设备列表中显示的名称，修改后立即重新通告（部分发送端有缓存延迟）</string>
     <string name="settings_cast_device_name_hint">留空使用默认机型名（%1$s）</string>

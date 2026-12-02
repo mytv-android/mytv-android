@@ -47,6 +47,9 @@ object Mdns {
     /** Google Cast 服务类型域名 */
     const val GOOGLE_CAST_SERVICE = "_googlecast._tcp.local."
 
+    /** 小米米联（MiLink）服务类型域名 */
+    const val MILINK_SERVICE = "_milink._tcp.local."
+
     /** 资源记录类型 */
     private const val TYPE_A = 1
     private const val TYPE_PTR = 12

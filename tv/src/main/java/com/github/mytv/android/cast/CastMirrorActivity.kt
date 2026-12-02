@@ -99,6 +99,8 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onDestroy() {
         alive = false
+        // 退出镜像页即结束米联会话，避免手机继续推流、后台一直收包
+        MilinkRenderer.stopActiveSession()
         CastMirrorBus.detach(pipeline)
         pipeline?.release()
         pipeline = null

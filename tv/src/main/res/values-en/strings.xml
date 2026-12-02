@@ -203,7 +203,7 @@
     <string name="settings_app_cast_receiver">Receive casts</string>
     <string name="settings_app_cast_receiver_desc">Videos on your phone can be cast to this device</string>
     <string name="settings_cast_panel">Cast Receiver</string>
-    <string name="settings_cast_panel_link_desc">Rename it and check whether DLNA, AirPlay and Miracast work</string>
+    <string name="settings_cast_panel_link_desc">Rename it and check whether DLNA, AirPlay, Miracast and MiLink work</string>
     <string name="settings_cast_device_name">Device name</string>
     <string name="settings_cast_device_name_desc">Name shown in cast device lists; re-advertised immediately after changing (some senders may cache the old name)</string>
     <string name="settings_cast_device_name_hint">Leave blank to use the default model name (%1$s)</string>

@@ -204,7 +204,7 @@
     <string name="settings_app_cast_receiver">استقبال البث</string>
     <string name="settings_app_cast_receiver_desc">يمكن بث مقاطع الفيديو من هاتفك إلى هذا الجهاز</string>
     <string name="settings_cast_panel">استقبال البث</string>
-    <string name="settings_cast_panel_link_desc">إعادة التسمية والتحقق من عمل DLNA وAirPlay وMiracast</string>
+    <string name="settings_cast_panel_link_desc">إعادة التسمية والتحقق من عمل DLNA وAirPlay وMiracast وMiLink</string>
     <string name="settings_cast_device_name">اسم الجهاز</string>
     <string name="settings_cast_device_name_desc">الاسم الذي يظهر في قوائم أجهزة البث؛ يُعاد الإعلان عنه فور التغيير (قد تخزّنه بعض التطبيقات المرسلة مؤقتًا)</string>
     <string name="settings_cast_device_name_hint">اتركه فارغًا لاستخدام اسم الطراز الافتراضي (%1$s)</string>

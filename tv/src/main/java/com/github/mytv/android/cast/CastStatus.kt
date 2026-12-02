@@ -38,6 +38,13 @@ object CastStatus {
     @Volatile var castv2Running = false
     @Volatile var castv2Port = 0
 
+    /** 小米米联(MiLink)接收端 */
+    @Volatile var milinkRunning = false
+    @Volatile var milinkPort = 0
+
+    /** 米联镜像会话进行中（start 已收到，WFD 收流中） */
+    @Volatile var milinkSessionActive = false
+
     /** 累计接受的发送端连接数（发送端例行扫描也计入，跨服务重启累计） */
     val castv2Connections = AtomicInteger(0)
 
@@ -53,6 +60,9 @@ object CastStatus {
         val castv2Running: Boolean,
         val castv2Port: Int,
         val castv2Connections: Int,
+        val milinkRunning: Boolean,
+        val milinkPort: Int,
+        val milinkSessionActive: Boolean,
     )
 
     fun snapshot(): Snapshot = Snapshot(
@@ -66,6 +76,9 @@ object CastStatus {
         castv2Running = castv2Running,
         castv2Port = castv2Port,
         castv2Connections = castv2Connections.get(),
+        milinkRunning = milinkRunning,
+        milinkPort = milinkPort,
+        milinkSessionActive = milinkSessionActive,
     )
 
     /** 服务整体销毁（onDestroy）时统一复位；连接计数保留累计值 */
@@ -79,5 +92,8 @@ object CastStatus {
         miracastReason = MiracastReason.NONE
         castv2Running = false
         castv2Port = 0
+        milinkRunning = false
+        milinkPort = 0
+        milinkSessionActive = false
     }
 }
