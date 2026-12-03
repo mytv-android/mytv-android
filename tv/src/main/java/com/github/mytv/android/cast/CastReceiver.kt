@@ -18,6 +18,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.github.mytv.android.PlayerActivity
 import com.github.mytv.android.R
+import com.github.mytv.android.cast.miplay.MiplayReceiver
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelLine
 import com.github.mytv.core.data.entities.channel.ChannelLineList
@@ -212,6 +213,15 @@ class CastReceiverService : Service() {
             }
         }.onFailure {
             Log.w(TAG, "MiLink 接收端启动失败，已跳过（其它投屏协议不受影响）: ${it.message}")
+        }
+        // 小米 MiPlay（妙播/米连）接收端：mDNS _mi-connect._udp + 8899 控制 + 反向 WFD，
+        // 不依赖 Wi-Fi Direct，是小米「投屏」在无 P2P 设备上的局域网通道
+        runCatching {
+            MiplayReceiver.start(applicationContext) {
+                mainHandler.post { CastMirrorActivity.launchIfNeeded(this@CastReceiverService) }
+            }
+        }.onFailure {
+            Log.w(TAG, "MiPlay 接收端启动失败，已跳过（其它投屏协议不受影响）: ${it.message}")
         }
         // 原生核心接管 AirPlay 时关闭 DlnaRenderer 的经典 AirPlay 路由与 mDNS。
         // DlnaRenderer.start 幂等（running 即返回），运行中从经典切到原生（组件刚装好）
@@ -433,6 +443,7 @@ class CastReceiverService : Service() {
 
     /** 拆除全部接收组件（改名重建与服务销毁共用；不动前台通知与运行标记） */
     private fun teardownComponents() {
+        MiplayReceiver.stop()
         MilinkRenderer.stop()
         miracastSink?.stop()
         miracastSink = null

@@ -45,6 +45,13 @@ object CastStatus {
     /** 米联镜像会话进行中（start 已收到，WFD 收流中） */
     @Volatile var milinkSessionActive = false
 
+    /** 小米 MiPlay（妙播/米连）接收端 */
+    @Volatile var miplayRunning = false
+    @Volatile var miplayPort = 0
+
+    /** MiPlay 投送会话进行中（OPEN 已收到，反向 WFD 收流中） */
+    @Volatile var miplaySessionActive = false
+
     /** 累计接受的发送端连接数（发送端例行扫描也计入，跨服务重启累计） */
     val castv2Connections = AtomicInteger(0)
 
@@ -63,6 +70,9 @@ object CastStatus {
         val milinkRunning: Boolean,
         val milinkPort: Int,
         val milinkSessionActive: Boolean,
+        val miplayRunning: Boolean,
+        val miplayPort: Int,
+        val miplaySessionActive: Boolean,
     )
 
     fun snapshot(): Snapshot = Snapshot(
@@ -79,6 +89,9 @@ object CastStatus {
         milinkRunning = milinkRunning,
         milinkPort = milinkPort,
         milinkSessionActive = milinkSessionActive,
+        miplayRunning = miplayRunning,
+        miplayPort = miplayPort,
+        miplaySessionActive = miplaySessionActive,
     )
 
     /** 服务整体销毁（onDestroy）时统一复位；连接计数保留累计值 */
@@ -95,5 +108,8 @@ object CastStatus {
         milinkRunning = false
         milinkPort = 0
         milinkSessionActive = false
+        miplayRunning = false
+        miplayPort = 0
+        miplaySessionActive = false
     }
 }

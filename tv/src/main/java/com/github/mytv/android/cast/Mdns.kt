@@ -122,18 +122,18 @@ object Mdns {
         log.i("mDNS 收到查询: $name type=$type")
     }
 
-    /** 绑定 5353 并加入组播组的 socket（无参构造会先绑随机端口，再 bind 必抛 already bound——必须用未绑定构造） */
-    private fun buildSocket(): MulticastSocket {
+    /** 绑定 [listenPort]（默认 5353）并加入组播组；无参构造会先绑随机端口，再 bind 必抛 already bound */
+    private fun buildSocket(listenPort: Int = PORT): MulticastSocket {
         val socket = MulticastSocket(null as java.net.SocketAddress?)
         socket.reuseAddress = true
-        socket.bind(InetSocketAddress(PORT))
+        socket.bind(InetSocketAddress(listenPort))
         val group = InetAddress.getByName(MULTICAST_ADDRESS)
         // 逐网卡加入组播组（与 Ssdp 同一套处理）：盒子多网卡时只按默认路由加入，
         // 手机/iPhone 的 mDNS 查询从另一块网卡进来就收不到，表现为投屏列表里搜不到设备
         val joined = mutableListOf<String>()
         for (intf in Ssdp.multicastInterfaces()) {
             val ok = runCatching {
-                socket.joinGroup(InetSocketAddress(group, PORT), intf)
+                socket.joinGroup(InetSocketAddress(group, listenPort), intf)
                 true
             }.getOrDefault(false)
             if (ok) joined.add(intf.name)
@@ -151,9 +151,9 @@ object Mdns {
         return socket
     }
 
-    /** 组播发送一帧 DNS 报文 */
-    private fun send(socket: MulticastSocket, data: ByteArray) {
-        socket.send(DatagramPacket(data, data.size, InetAddress.getByName(MULTICAST_ADDRESS), PORT))
+    /** 组播发送一帧 DNS 报文（端口默认 5353；MiPlay 的 5355 通道走同一份编解码） */
+    private fun send(socket: MulticastSocket, data: ByteArray, port: Int = PORT) {
+        socket.send(DatagramPacket(data, data.size, InetAddress.getByName(MULTICAST_ADDRESS), port))
     }
 
     // ------------------------------------------------------------------
@@ -176,6 +176,7 @@ object Mdns {
     )
 
     private class DnsMessage(
+        val txId: Int,
         val isResponse: Boolean,
         val questions: List<DnsQuestion>,
         /** 应答/权威/附加三段全部合并（mDNS 解析侧通常不区分） */
@@ -287,9 +288,9 @@ object Mdns {
             out.write(0)
         }
 
-        /** 写一条 TXT 键值段：1 字节长度 + "key=value"（ASCII，超 255 字节丢弃） */
+        /** 写一条 TXT 键值段：1 字节长度 + "key=value"（UTF-8，超 255 字节丢弃） */
         fun txtEntry(key: String, value: String) {
-            val bytes = (if (value.isEmpty()) key else "$key=$value").toByteArray(Charsets.US_ASCII)
+            val bytes = (if (value.isEmpty()) key else "$key=$value").toByteArray(Charsets.UTF_8)
             if (bytes.isEmpty() || bytes.size > 255) return
             out.write(bytes.size)
             out.write(bytes)
@@ -312,7 +313,7 @@ object Mdns {
     /** 解析一帧 DNS 报文，格式非法返回 null */
     private fun parse(data: ByteArray, length: Int): DnsMessage? = runCatching {
         val reader = Reader(data.copyOf(length))
-        reader.u16() // 事务 ID，mDNS 固定 0，丢弃
+        val txId = reader.u16() // 标准 mDNS 为 0；MiPlay 的 5355 解析器要求回显
         val flags = reader.u16()
         val questionCount = reader.u16()
         val answerCount = reader.u16()
@@ -328,7 +329,12 @@ object Mdns {
         val total = answerCount + authorityCount + additionalCount
         val records = ArrayList<DnsRecord>(total)
         repeat(total) { records.add(readRecord(reader)) }
-        DnsMessage(isResponse = flags and 0x8000 != 0, questions, records)
+        DnsMessage(
+            txId = txId,
+            isResponse = flags and 0x8000 != 0,
+            questions = questions,
+            records = records,
+        )
     }.onFailure {
         log.w("mDNS 报文解析失败: ${it.message}")
     }.getOrNull()
@@ -418,12 +424,14 @@ object Mdns {
         port: Int,
         txt: Map<String, String>,
         ip: String,
+        hostLabel: String = instance,
+        txId: Int = 0,
     ): ByteArray {
         val service = "$instance.$serviceType"
-        val host = "$instance.local."
+        val host = "$hostLabel.local."
         val ipBytes = ipv4Bytes(ip)
         val writer = Writer()
-        writer.u16(0)
+        writer.u16(txId)
         writer.u16(0x8400) // QR=1 应答 + AA=1 权威
         writer.u16(0)
         writer.u16(1)
@@ -679,6 +687,10 @@ object Mdns {
         private val port: Int,
         private val txt: Map<String, String>,
         private val ipProvider: () -> String,
+        /** 监听/发送端口；标准 mDNS 为 5353，MiPlay 的 _miplay_lan 通道为 5355 */
+        private val listenPort: Int = PORT,
+        /** SRV 目标主机标签；默认与实例名相同（MiPlay 5355 用 miplay-XXXXXX） */
+        private val hostLabel: String = instance,
     ) {
         private val log = Logger.create("MdnsResponder")
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -693,7 +705,7 @@ object Mdns {
                 val multicastLock = Ssdp.acquireMulticastLock(context, "mytv-mdns-responder")
                 lock = multicastLock
                 val s = try {
-                    buildSocket()
+                    buildSocket(listenPort)
                 } catch (e: Exception) {
                     log.e("mDNS socket 创建失败", e)
                     runCatching { multicastLock?.release() }
@@ -751,7 +763,7 @@ object Mdns {
             val message = parse(buf, packet.length) ?: return
             if (message.isResponse) return
             val service = "$instance.$serviceType"
-            val host = "$instance.local."
+            val host = "$hostLabel.local."
             val match = message.questions.any { question ->
                 question.name.equals(serviceType, ignoreCase = true) ||
                     question.name.equals(service, ignoreCase = true) ||
@@ -761,13 +773,15 @@ object Mdns {
                 for (question in message.questions) logQuerySeen(question.name, question.type)
                 return
             }
-            val response = buildServiceResponse(instance, serviceType, port, txt, ipProvider())
+            val response = buildServiceResponse(
+                instance, serviceType, port, txt, ipProvider(), hostLabel, message.txId,
+            )
             socket.send(DatagramPacket(response, response.size, packet.address, packet.port))
         }
 
         /** 主动通告：把完整响应发到组播地址 */
         private fun announce(socket: MulticastSocket) {
-            send(socket, buildServiceResponse(instance, serviceType, port, txt, ipProvider()))
+            send(socket, buildServiceResponse(instance, serviceType, port, txt, ipProvider(), hostLabel), listenPort)
         }
     }
 }

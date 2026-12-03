@@ -147,6 +147,19 @@ fun SettingsCastPanelScreen(
 
         item {
             StatusItem(
+                headlineContent = "MiPlay",
+                running = snapshot.miplayRunning,
+                supportingText = if (snapshot.miplayRunning) {
+                    stringResource(R.string.settings_cast_port, snapshot.miplayPort)
+                } else {
+                    null
+                },
+                index = 6,
+            )
+        }
+
+        item {
+            StatusItem(
                 headlineContent = "Google Cast",
                 running = snapshot.castv2Running,
                 supportingText = if (snapshot.castv2Running) {
@@ -158,7 +171,7 @@ fun SettingsCastPanelScreen(
                 } else {
                     null
                 },
-                index = 6,
+                index = 7,
             )
         }
 
