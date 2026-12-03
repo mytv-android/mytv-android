@@ -13,6 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import com.github.mytv.core.data.utils.Logger
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * Gemini Live Translate WebSocket 客户端。
@@ -48,6 +49,10 @@ internal class GeminiLiveTranslateClient(
     @Volatile
     private var intentionalClose = false
 
+    /** close() 幂等标记：失败收尾与 release 可能各调一次 */
+    @Volatile
+    private var closed = false
+
     private var setupDeferred = CompletableDeferred<Boolean>()
 
     /** 建立连接并等待 setupComplete；超时或失败返回 false */
@@ -77,15 +82,26 @@ internal class GeminiLiveTranslateClient(
         ws.send(payload)
     }
 
-    /** 主动关闭连接。幂等。 */
+    /**
+     * 主动关闭连接。幂等。
+     *
+     * 关闭 TLS WebSocket 会写 close_notify，清连接池会关底层 socket，都是网络写。
+     * close() 由播放器 release / 换台/停止触发，通常在主线程上；这些操作不能留在调用线程，
+     * 统一丢到后台线程（先置位关闭标记，调用返回后不会再有任何发送）。
+     */
     @Synchronized
     fun close() {
+        if (closed) return
+        closed = true
         intentionalClose = true
         setupDeferred.complete(false)
-        webSocket?.close(1000, "client closing")
+        val ws = webSocket
         webSocket = null
-        client.dispatcher.executorService.shutdown()
-        client.connectionPool.evictAll()
+        thread(name = "gemini-livetranslate-close", isDaemon = true) {
+            ws?.close(1000, "client closing")
+            client.dispatcher.executorService.shutdown()
+            client.connectionPool.evictAll()
+        }
     }
 
     private val listener = object : WebSocketListener() {

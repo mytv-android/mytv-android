@@ -13,6 +13,7 @@ import org.json.JSONObject
 import com.github.mytv.core.data.utils.Logger
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * Soniox 实时翻译 WebSocket 客户端。
@@ -104,6 +105,9 @@ internal class SonioxLiveTranslateClient(
      * 向服务端补发空文本帧（官方约定的结束流信号，空二进制帧只是空音频块不结束流），
      * 随即断开传输层；本客户端的使用场景（引擎 release / 连接失败收尾）没有后续消费者，
      * 不等服务端 finished 回包。
+     *
+     * 断 TLS 连接与清连接池是网络写，close() 由播放器 release / 换台（主线程）触发，
+     * 必须丢到后台线程：先置位关闭标记与停掉 keepalive，调用返回后不会再有任何发送。
      */
     @Synchronized
     fun close() {
@@ -114,12 +118,14 @@ internal class SonioxLiveTranslateClient(
         keepaliveExecutor.shutdownNow()
         val ws = webSocket
         webSocket = null
-        if (ws != null) {
-            ws.send("")
-            ws.close(1000, "client closing")
+        thread(name = "soniox-livetranslate-close", isDaemon = true) {
+            if (ws != null) {
+                ws.send("")
+                ws.close(1000, "client closing")
+            }
+            client.dispatcher.executorService.shutdown()
+            client.connectionPool.evictAll()
         }
-        client.dispatcher.executorService.shutdown()
-        client.connectionPool.evictAll()
     }
 
     private val listener = object : WebSocketListener() {

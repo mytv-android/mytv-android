@@ -168,7 +168,9 @@ class CastV2Client(
                 }.onFailure { log.w("STOP 下发失败: ${it.message}") }
             }
         }
-        close()
+        // 关闭 TLS socket 会写 close_notify（网络写）。stop() 由投屏面板在主线程调用，
+        // 关闭动作切到 IO，调用方等服务端 STOP 已经走的是上面那段 IO 上下文。
+        withContext(Dispatchers.IO) { close() }
     }
 
     /** 关闭连接并取消心跳/读循环，唤醒所有等待器（幂等） */

@@ -8,13 +8,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -22,34 +26,42 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.utils.HandlePredictiveBack
 import com.github.mytv.android.ui.utils.backKeyHandler
 import com.github.mytv.android.ui.utils.clickableNoIndication
 import com.github.mytv.android.ui.utils.predictiveBackLayer
 import com.github.mytv.android.ui.utils.rememberPredictiveBackVisuals
+import com.github.mytv.android.ui.utils.tryRequestFocus
 import java.util.UUID
+
+/** 浮层初始焦点请求的重试帧数（冷启动首帧很重，组合期那次请求可能还没生效） */
+private const val FOCUS_REQUEST_RETRY_FRAMES = 3
 
 class PopupManager {
     private val stack = mutableListOf<StackItem>()
 
-    fun push(focusRequester: FocusRequester, emitter: Boolean = false) {
-        stack.add(StackItem(focusRequester, emitter))
-    }
+    /** 登记一层浮层；返回值交给 [pop]，关闭时按项出栈，避免两层同时存在时弹错 */
+    fun push(focusRequester: FocusRequester, emitter: Boolean = false): StackItem =
+        StackItem(focusRequester, emitter).also { stack.add(it) }
 
-    fun pop() {
-        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
-        val last = stack.lastOrNull()
-        try {
-            last?.focusRequester?.requestFocus()
-            if (last?.emitter == true) stack.remove(last)
-        } catch (ex: Exception) {
-            ex.printStackTrace()
-            try {
-                stack.remove(last)
-                stack.lastOrNull()?.focusRequester?.requestFocus()
-            } catch (_: Exception) {
+    /**
+     * 关闭 [item] 这一层并让焦点回到仍在栈内的上一层。
+     * 关闭时该层的焦点节点随即卸载，对它请求焦点只会抛异常；所以先按项出栈，
+     * 再从栈顶往下找第一个还能接住焦点的层，一直失败就把失效的项摘掉。
+     * 不按「栈顶」出栈：两层叠加时先关下面那层会让栈错位，焦点交还给不可见的浮层。
+     */
+    fun pop(item: StackItem? = null) {
+        if (item != null) stack.remove(item) else if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+        var last = stack.lastOrNull()
+        while (last != null) {
+            if (last.focusRequester.tryRequestFocus()) {
+                if (last.emitter) stack.remove(last)
+                return
             }
+            stack.remove(last)
+            last = stack.lastOrNull()
         }
     }
 
@@ -64,19 +76,35 @@ val LocalPopupManager = compositionLocalOf { PopupManager() }
 fun Modifier.popupable(requestFocus: Boolean = true) = composed {
     val popupManager = LocalPopupManager.current
     val focusRequester = remember { FocusRequester() }
+    var hasFocus by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
-        if (requestFocus) focusRequester.requestFocus()
-        popupManager.push(focusRequester)
-        onDispose { popupManager.pop() }
+        val stackItem = popupManager.push(focusRequester)
+        onDispose { popupManager.pop(stackItem) }
+    }
+    if (requestFocus) {
+        // 浮层拿不到焦点时，遥控按键与返回都会留在下层页面：浮层既不响应也关不掉（只有触摸能关）。
+        // 组合期那一次请求在冷启动重帧下可能落空（页面根节点同样要补一帧），这里重试到真正拿到焦点：
+        // 先让出一帧给浮层里自己请求初始焦点的子项，之后仍没有焦点（含子项）才由本层接住。
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            repeat(FOCUS_REQUEST_RETRY_FRAMES) {
+                if (hasFocus) return@LaunchedEffect
+                focusRequester.tryRequestFocus()
+                withFrameNanos { }
+            }
+        }
     }
 
-    focusRequester(focusRequester).focusable()
+    focusRequester(focusRequester)
+        .onFocusChanged { hasFocus = it.hasFocus }
+        .focusable()
 }
 
 // 预测性返回期间遮罩随进度淡出的比例。
 private const val PredictiveBackScrimFade = 0.5f
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun PopupContent(
     modifier: Modifier = Modifier,
@@ -102,6 +130,9 @@ fun PopupContent(
         modifier
             .fillMaxSize()
             .predictiveBackLayer(predictiveBack)
+            // 模态层：焦点只在浮层内移动，不能退回下面的页面。否则遥控按键和返回会被下层接走，
+            // 浮层留在屏幕上却既不响应也关不掉（只有触摸能关）。
+            .focusProperties { onExit = { cancelFocusChange() } }
             .popupable(requestFocus)
             .clickableNoIndication { onDismissRequest?.invoke() }
             .backKeyHandler { onDismissRequest?.invoke() }
@@ -119,7 +150,6 @@ fun PopupContent(
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SimplePopup(
     modifier: Modifier = Modifier,
@@ -137,8 +167,7 @@ fun SimplePopup(
     val popupContent: @Composable () -> Unit = {
         CompositionLocalProvider(localContext) {
             PopupContent(
-                modifier = modifier
-                    .focusProperties { onExit = { cancelFocusChange() } },
+                modifier = modifier,
                 visibleProvider = visibleProvider,
                 onDismissRequest = onDismissRequest,
                 requestFocus = requestFocus,

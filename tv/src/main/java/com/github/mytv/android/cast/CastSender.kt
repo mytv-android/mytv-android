@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.net.URI
 
 /**
@@ -140,8 +141,11 @@ object CastSender {
     suspend fun cast(device: CastDevice, url: String, title: String) {
         _state.value = CastState.CONNECTING
         _activeDevice.value = device
-        client?.let { runCatching { it.close() } }
+        // 上一个会话的关闭会写 TLS close_notify（网络写）；cast() 由投屏面板在主线程调用，
+        // 关闭放到 IO 上做。每次投屏本来就新建连接，这里不等旧连接收尾。
+        val previous = client
         client = null
+        withContext(Dispatchers.IO) { previous?.let { runCatching { it.close() } } }
         try {
             // 端口来自 mDNS SRV，存于 controlUrl；host 用 mDNS 解析出的 IP
             val port = runCatching { URI(device.controlUrl).port }.getOrNull()?.takeIf { it > 0 }

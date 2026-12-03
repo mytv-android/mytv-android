@@ -489,7 +489,7 @@ class HlsAheadCoordinator(
         return null
     }
 
-    private fun registerResponse(ownership: Ownership, response: AheadHttpResponse): Boolean {
+    private suspend fun registerResponse(ownership: Ownership, response: AheadHttpResponse): Boolean {
         val accepted = synchronized(lock) {
             if (ownsLocked(ownership, AheadAsrState.STARTING_AHEAD, AheadAsrState.AHEAD_ACTIVE)) {
                 resolvingResponse = response
@@ -498,7 +498,9 @@ class HlsAheadCoordinator(
         }
         if (!accepted) {
             response.cancel()
-            response.close()
+            // close() 会为回收连接去读/排空响应体（socket 读）；协调器跑在播放器主线程作用域，
+            // 换台恰好撞上播放列表请求返回时会走到这里，必须切到 IO 上关
+            withContext(NonCancellable + ioDispatcher) { response.close() }
         }
         return accepted
     }

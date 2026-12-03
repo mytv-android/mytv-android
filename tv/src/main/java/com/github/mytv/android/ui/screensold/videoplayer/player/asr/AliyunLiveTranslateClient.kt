@@ -113,6 +113,8 @@ internal class AliyunLiveTranslateClient(
      * 会话已建立时先发 session.finish，等服务端 session.finished 到了再断开——
      * 直接关连接会让服务端丢掉最后一句的识别/翻译结果。等待放到后台线程：
      * close() 可能由播放器 release（主线程）触发，不能阻塞调用方；超时则放弃等待。
+     * 未就绪时直接关连接也一样：断 TLS 连接（写 close_notify）与清连接池都是网络写，
+     * 一律在后台线程做，调用线程上只置位关闭标记。
      */
     @Synchronized
     fun close() {
@@ -123,15 +125,17 @@ internal class AliyunLiveTranslateClient(
         val ws = webSocket
         webSocket = null
         if (ws == null) {
-            releaseTransport()
+            thread(name = "aliyun-livetranslate-close", isDaemon = true) { releaseTransport() }
             return
         }
         if (sessionReady) {
             ws.send(FINISH_MESSAGE)
             thread(name = "aliyun-livetranslate-close", isDaemon = true) { finishThenClose(ws) }
         } else {
-            ws.close(1000, "client closing")
-            releaseTransport()
+            thread(name = "aliyun-livetranslate-close", isDaemon = true) {
+                ws.close(1000, "client closing")
+                releaseTransport()
+            }
         }
     }
 

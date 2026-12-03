@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import com.github.mytv.android.ui.material.Drawer
 import com.github.mytv.android.ui.material.DrawerPosition
+import com.github.mytv.android.ui.screensold.components.rememberScreenAutoCloseState
 import com.github.mytv.core.data.entities.epg.EpgProgramme
 import com.github.mytv.android.ui.screensold.videoplayercontroller.components.VideoPlayerControllerPositionCtrl
 import com.github.mytv.android.ui.screensold.videoplayercontroller.components.VideoPlayerControllerStateCtrl
@@ -56,6 +57,9 @@ fun VideoPlayerControllerScreen(
     var seekToPosition by remember { mutableStateOf<Long?>(null) }
     var setToSpeed by remember { mutableStateOf<Float?>(null) }
     val playPauseFocusRequester = remember { FocusRequester() }
+    // 超时兜底：遥控器一个键都发不出来（或焦点被别的层接走）时，浮层不会永久占屏。
+    // 每次按键交互都会重组 / 主动 active() 重置计时。
+    val screenAutoCloseState = rememberScreenAutoCloseState(onTimeout = onClose)
 
     val debounce = rememberDebounce(
         wait = 1000L,
@@ -87,6 +91,7 @@ fun VideoPlayerControllerScreen(
     }
 
     fun setSpeed(speed: Float) {
+        screenAutoCloseState.active()
         val currentSpeed = videoPlayerSpeedProvider()
         var newSpeed = speed + currentSpeed
         if (newSpeed <= 0.1f) newSpeed = 0.1f
@@ -94,12 +99,14 @@ fun VideoPlayerControllerScreen(
     }
 
     fun seekForward(ms: Long) {
+        screenAutoCloseState.active()
         val currentPosition = videoPlayerCurrentPositionProvider()
         val startPosition = videoPlayerDurationProvider().first
         seekToPosition = max(startPosition, (seekToPosition ?: currentPosition) - ms)
     }
 
     fun seekNext(ms: Long) {
+        screenAutoCloseState.active()
         val currentPosition = videoPlayerCurrentPositionProvider()
         val endPosition = videoPlayerDurationProvider().second
         seekToPosition = min(
@@ -109,6 +116,7 @@ fun VideoPlayerControllerScreen(
     }
 
     fun seekTo(ms: Long) {
+        screenAutoCloseState.active()
         val currentPosition = videoPlayerCurrentPositionProvider()
         val endPosition = videoPlayerDurationProvider().second
         val startPosition = videoPlayerDurationProvider().first
@@ -143,8 +151,14 @@ fun VideoPlayerControllerScreen(
                 seekToPositionProvider = { seekToPosition},
                 isPlayingProvider = isVideoPlayerPlayingProvider,
                 epgTimelineProgrammesProvider = epgTimelineProgrammesProvider,
-                onPlayProgramme = onVideoPlayerPlayProgramme,
-                onBackToLive = onVideoPlayerBackToLive,
+                onPlayProgramme = { programme ->
+                    screenAutoCloseState.active()
+                    onVideoPlayerPlayProgramme?.invoke(programme)
+                },
+                onBackToLive = {
+                    screenAutoCloseState.active()
+                    onVideoPlayerBackToLive?.invoke()
+                },
                 seekTo = ::seekTo,
                 onDown = { playPauseFocusRequester.requestFocus() },
             )
@@ -154,8 +168,14 @@ fun VideoPlayerControllerScreen(
                 isBufferingProvider = isVideoPlayerBufferingProvider,
                 videoPlayerSpeedProvider = videoPlayerSpeedProvider,
                 onSetSpeed = ::setSpeed,
-                onPlay = onVideoPlayerPlay,
-                onPause = onVideoPlayerPause,
+                onPlay = {
+                    screenAutoCloseState.active()
+                    onVideoPlayerPlay()
+                },
+                onPause = {
+                    screenAutoCloseState.active()
+                    onVideoPlayerPause()
+                },
                 seekForward = ::seekForward,
                 seekNext = ::seekNext,
             )

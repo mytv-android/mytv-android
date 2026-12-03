@@ -1,5 +1,7 @@
 package com.github.mytv.android.ui.screensold.videoplayer.player.asr
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.Closeable
 
 /**
@@ -83,7 +85,7 @@ class AheadHttpClient(private val transport: AheadHttpTransport) {
                 }
 
                 if (redirects >= MAX_REDIRECTS) {
-                    response.close()
+                    response.closeOnIo()
                     throw AheadRedirectPolicy.TooManyRedirectsException(
                         "Exceeded $MAX_REDIRECTS redirects",
                     )
@@ -96,7 +98,9 @@ class AheadHttpClient(private val transport: AheadHttpTransport) {
                     headers = currentRequest.inheritedHeaders,
                     sensitiveHeaderNames = currentRequest.sensitiveHeaderNames,
                 )
-                response.close()
+                // 未读的重定向响应体在 close() 时可能为回收连接而读 socket；
+                // 协调器（HLS 播放列表抓取）跑在主线程作用域上，关闭必须切到 IO
+                response.closeOnIo()
                 redirects++
                 currentRequest = currentRequest.copy(
                     uri = targetUri,
@@ -113,6 +117,9 @@ class AheadHttpClient(private val transport: AheadHttpTransport) {
         private const val MAX_REDIRECTS = 10
     }
 }
+
+/** 在 IO 线程上关闭响应：close() 可能为回收连接而读 socket，不能在调用方（可能是主线程）上做 */
+private suspend fun AheadHttpResponse.closeOnIo() = withContext(Dispatchers.IO) { close() }
 
 /**
  * Redirect policy that strips credential-classified headers when the redirect crosses
