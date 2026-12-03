@@ -16,9 +16,11 @@ import java.io.ByteArrayOutputStream
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -56,13 +58,9 @@ object MilinkRenderer {
         this.onMirrorStart = onMirrorStart
         if (running) return
 
-        val server = runCatching {
-            ServerSocket().apply {
-                reuseAddress = true
-                bind(InetSocketAddress(0))
-            }
-        }.getOrElse {
-            log.w("MiLink TCP 端口绑定失败: ${it.message}")
+        val server = bindServerSocket()
+        if (server == null) {
+            log.w("MiLink TCP 端口绑定失败")
             return
         }
         serverSocket = server
@@ -74,10 +72,16 @@ object MilinkRenderer {
                 instance = Mdns.deviceInstanceName(),
                 serviceType = Mdns.MILINK_SERVICE,
                 port = port,
+                // 当前小米「投屏」(com.milink.service 17.x) 自己的 _milink._tcp 记录用
+                // mac / tcp / feature 字段通告（tcp 即其 UDT 控制端口，默认 6093）；
+                // 保留 version/deviceid/features 兼容 2013 版协议文档的实现
                 txt = mapOf(
                     "version" to "1.0",
                     "deviceid" to ensureDeviceId(),
                     "features" to "1",
+                    "feature" to "1",
+                    "mac" to localMacAddress(),
+                    "tcp" to port.toString(),
                 ),
                 ipProvider = { DlnaRenderer.localIpAddress() },
             ).also { it.start(context) }
@@ -401,6 +405,41 @@ object MilinkRenderer {
         return -1
     }
 
+    /** 优先用小米 MiLink 约定的 UDT 控制端口 6093，被占用再退回随机端口 */
+    private fun bindServerSocket(): ServerSocket? {
+        for (candidate in intArrayOf(MILINK_TCP_PORT, 0)) {
+            val socket = runCatching {
+                ServerSocket().apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(candidate))
+                }
+            }.getOrElse {
+                log.w("MiLink TCP 端口 $candidate 绑定失败: ${it.message}")
+                null
+            }
+            if (socket != null) return socket
+        }
+        return null
+    }
+
+    /** 通告用的局域网网卡 MAC；读不到时用持久 deviceid 派生（单播 + 本地管理位） */
+    private fun localMacAddress(): String {
+        val fromInterface = runCatching {
+            NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+                .filter { it.name.startsWith("wlan") || it.name.startsWith("eth") }
+                .mapNotNull { it.hardwareAddress?.joinToString(":") { b -> "%02x".format(b) } }
+                .firstOrNull { it != "00:00:00:00:00:00" }
+        }.getOrNull()
+        return fromInterface ?: derivedMac()
+    }
+
+    private fun derivedMac(): String {
+        val bytes = MessageDigest.getInstance("SHA-1")
+            .digest(ensureDeviceId().toByteArray(Charsets.UTF_8))
+        bytes[0] = ((bytes[0].toInt() and 0xFC) or 0x02).toByte()
+        return (0 until 6).joinToString(":") { "%02x".format(bytes[it]) }
+    }
+
     private fun ensureDeviceId(): String {
         val saved = SP.getString(MILINK_DEVICE_ID_SP_KEY, "")
         if (saved.isNotBlank()) return saved
@@ -429,6 +468,9 @@ object MilinkRenderer {
     }
 
     private const val XMLNS_MIRACAST = "http://www.xiaomi.com/milink/miracast"
+
+    /** 小米 MiLink（UDT）控制端口约定值 */
+    private const val MILINK_TCP_PORT = 6093
     private const val MILINK_DEVICE_ID_SP_KEY = "CAST_MILINK_DEVICEID"
     private const val CONNECTION_IDLE_TIMEOUT_MS = 120_000
     private const val MAX_FRAME = 64 * 1024

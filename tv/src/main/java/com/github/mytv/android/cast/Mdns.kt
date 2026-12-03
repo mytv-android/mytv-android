@@ -76,6 +76,9 @@ object Mdns {
     /** 接收端通告周期（毫秒） */
     private const val ANNOUNCE_INTERVAL_MS = 300_000L
 
+    /** 未匹配查询日志节流窗口（毫秒）：同一问题 30 秒内只进运行日志一次 */
+    private const val QUERY_LOG_INTERVAL_MS = 30_000L
+
     private val BACKSLASH = '\\'.code.toByte()
 
     /** mDNS 解析出的完整服务（PTR + SRV + TXT + A/AAAA 组装齐） */
@@ -101,6 +104,23 @@ object Mdns {
 
     /** 本机默认实例名：显示名中空格和点替换为 '-'（发送端排除自己、接收端通告共用） */
     fun deviceInstanceName(): String = deviceDisplayName().replace(' ', '-').replace('.', '-')
+
+    private val querySeen = HashMap<String, Long>()
+
+    /**
+     * 记录收到但本应答器不负责的 mDNS 查询：排查「手机投屏列表搜不到设备」时，
+     * 在运行日志里能看到手机实际在找哪些服务类型（如 _airkan._tcp / _miplay_lan._tcp）。
+     */
+    private fun logQuerySeen(name: String, type: Int) {
+        val key = "$name/$type"
+        val now = System.currentTimeMillis()
+        synchronized(querySeen) {
+            if (now - (querySeen[key] ?: 0L) < QUERY_LOG_INTERVAL_MS) return
+            if (querySeen.size > 128) querySeen.clear()
+            querySeen[key] = now
+        }
+        log.i("mDNS 收到查询: $name type=$type")
+    }
 
     /** 绑定 5353 并加入组播组的 socket（无参构造会先绑随机端口，再 bind 必抛 already bound——必须用未绑定构造） */
     private fun buildSocket(): MulticastSocket {
@@ -737,7 +757,10 @@ object Mdns {
                     question.name.equals(service, ignoreCase = true) ||
                     question.name.equals(host, ignoreCase = true)
             }
-            if (!match) return
+            if (!match) {
+                for (question in message.questions) logQuerySeen(question.name, question.type)
+                return
+            }
             val response = buildServiceResponse(instance, serviceType, port, txt, ipProvider())
             socket.send(DatagramPacket(response, response.size, packet.address, packet.port))
         }

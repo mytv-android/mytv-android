@@ -641,7 +641,7 @@ object DlnaRenderer {
         """.trimIndent()
         return """
             <?xml version="1.0" encoding="utf-8"?>
-            <root xmlns="urn:schemas-upnp-org:device-1-0">
+            <root xmlns="urn:schemas-upnp-org:device-1-0" xmlns:dlna="urn:schemas-dlna-org:device-1-0">
             <specVersion>
             <major>1</major>
             <minor>0</minor>
@@ -652,6 +652,9 @@ object DlnaRenderer {
             <manufacturer>mytv-android</manufacturer>
             <manufacturerURL>https://github.com/mytv-android</manufacturerURL>
             <modelName>mytv DLNA Renderer</modelName>
+            <modelNumber>1.0</modelNumber>
+            <modelDescription>mytv DLNA MediaRenderer</modelDescription>
+            <dlna:X_DLNADOC>DMR-1.50</dlna:X_DLNADOC>
             <UDN>$udn</UDN>
             <serviceList>
             ${serviceXml(Ssdp.NT_AVTRANSPORT, SERVICE_AVTRANSPORT)}
