@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import com.github.mytv.android.cast.CastPlayBridge
 import com.github.mytv.android.mcp.RemoteControlBridge
 import com.github.mytv.android.ui.material.PopupHandleableApplication
@@ -354,6 +355,24 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
+    override fun onPictureInPictureModeChanged(isInPip: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPip, newConfig)
+        if (isInPip) return
+        // 关闭小窗时 ON_STOP 可能先于 PiP 状态更新，旧的 isInPictureInPictureMode 仍是 true。
+        // 等这一轮生命周期回调结束后再判断：退出画中画且没有回到前台，就按生命周期暂停。
+        mainHandler.post {
+            if (isDestroyed) return@post
+            if (shouldPauseAfterPictureInPictureExit(
+                    isInPictureInPicture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                        isInPictureInPictureMode,
+                    isResumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
+                )
+            ) {
+                BackgroundPlayBridge.pauseForLifecycle()
+            }
+        }
+    }
+
     companion object {
         /** 播放器 Back 时二次确认后 `finishAffinity()` 退出应用（用于 `appStartupScreen == Live` 直进直播）。 */
         const val EXTRA_EXIT_ON_BACK = "exit_on_back"
@@ -394,6 +413,11 @@ internal fun shouldStartBackgroundPlay(
     backgroundPlayEnabled: Boolean,
     isPlaying: Boolean,
 ): Boolean = !finishing && !destroyed && !hasWindowFocus && backgroundPlayEnabled && isPlaying
+
+internal fun shouldPauseAfterPictureInPictureExit(
+    isInPictureInPicture: Boolean,
+    isResumed: Boolean,
+): Boolean = !isInPictureInPicture && !isResumed
 
 sealed interface PlayerExitTarget {
     data object Back : PlayerExitTarget

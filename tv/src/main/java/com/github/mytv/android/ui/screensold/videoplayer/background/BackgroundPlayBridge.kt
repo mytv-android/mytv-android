@@ -5,7 +5,7 @@ import com.github.mytv.android.ui.utils.Configs
 
 /**
  * 后台播放桥接：把 Compose 作用域内的 [MainContentState] 暴露给同进程（`:player`）的
- * [com.github.mytv.android.BackgroundPlayService]。
+ * [com.github.mytv.android.BackgroundPlayService] 与播放页 Activity。
  *
  * 只持有 [MainContentState] 一个引用：它由 `remember{}` 无 key 创建，整个 composition 期间稳定；
  * 而 `videoPlayerState` 会在切换播放内核/网页源时被替换，因此一律读穿 `state.videoPlayerState`，不缓存。
@@ -55,6 +55,11 @@ object BackgroundPlayBridge {
 
     fun pause() {
         state?.videoPlayerState?.pause()
+    }
+
+    /** 画中画关闭等生命周期暂停：不修改用户暂停意图，回前台仍按原意图续播。 */
+    fun pauseForLifecycle() {
+        state?.videoPlayerState?.pauseForLifecycle()
     }
 
     fun next() {
