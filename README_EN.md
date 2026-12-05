@@ -25,7 +25,11 @@
 
 ## Promo Video
 
-[▶️ Watch the mytv-android promo video](https://youtu.be/6-xBFqCh3W8)
+<p align="center">
+  <a href="https://youtu.be/6-xBFqCh3W8">
+    <img src="https://i.ytimg.com/vi/6-xBFqCh3W8/maxresdefault.jpg" alt="mytv-android promo video" width="640" style="border-radius: 16px;">
+  </a>
+</p>
 
 ## Usage
 

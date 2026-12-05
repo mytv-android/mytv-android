@@ -18,7 +18,11 @@
 
 ## 宣传视频
 
-[▶️ mytv-android 宣传视频](https://youtu.be/6-xBFqCh3W8)
+<p align="center">
+  <a href="https://youtu.be/6-xBFqCh3W8">
+    <img src="https://i.ytimg.com/vi/6-xBFqCh3W8/maxresdefault.jpg" alt="mytv-android 宣传视频" width="640" style="border-radius: 16px;">
+  </a>
+</p>
 
 ## 界面
 
