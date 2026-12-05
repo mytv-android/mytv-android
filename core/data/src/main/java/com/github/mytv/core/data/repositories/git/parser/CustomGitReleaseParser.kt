@@ -18,12 +18,18 @@ class CustomGitReleaseParser : GitReleaseParser {
     override suspend fun parse(data: String): GitRelease {
         val json = Globals.json.parseToJsonElement(data).jsonObject
 
+        val asset = json.getValue("assets").jsonArray[0].jsonObject
+        val assetName = asset["name"]?.jsonPrimitive?.content.orEmpty()
+        val body = json.getValue("body").jsonPrimitive.content
+        val checksum = ReleaseAssetMetadata.checksum(body, assetName, asset)
         return GitRelease(
             version = json.getValue("tag_name").jsonPrimitive.content.substring(1),
             downloadUrl = GithubMirror.staticUrl(
-                json.getValue("assets").jsonArray[0].jsonObject["browser_download_url"]!!.jsonPrimitive.content
+                asset["browser_download_url"]!!.jsonPrimitive.content,
             ),
-            description = json.getValue("body").jsonPrimitive.content,
+            description = ReleaseAssetMetadata.description(body),
+            apkSize = checksum.size,
+            sha256 = checksum.sha256,
         )
     }
 }

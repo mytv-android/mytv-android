@@ -815,7 +815,20 @@ object HttpServer : Loggable("HttpServer") {
             body.dataEmitter.close()
             os.flush()
             os.close()
-            ApkInstaller.installApk(context, uploadedApkFile.path, allowAnyPackage = true)
+            when (val result = ApkInstaller.installApk(context, uploadedApkFile.path, allowAnyPackage = true)) {
+                ApkInstaller.InstallStartResult.Started -> {
+                    Snackbar.show("正在安装，请稍候", leadingLoading = true, duration = 10_000)
+                }
+
+                ApkInstaller.InstallStartResult.PermissionRequired -> {
+                    Snackbar.show("请先允许本应用安装未知应用", type = SnackbarType.ERROR)
+                    ApkInstaller.requestInstallPermission(context, uploadedApkFile.path)
+                }
+
+                is ApkInstaller.InstallStartResult.Failed -> {
+                    Snackbar.show(result.message, type = SnackbarType.ERROR)
+                }
+            }
         }
 
         responseSuccess(response)

@@ -13,17 +13,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEventType
@@ -33,14 +29,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import android.view.KeyEvent as NativeKeyEvent
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import com.github.mytv.core.data.utils.Globals
+import com.github.mytv.core.util.utils.ApkInstallState
+import com.github.mytv.core.util.utils.ApkInstallStatus
 import com.github.mytv.core.util.utils.ApkInstaller
 import com.github.mytv.android.BuildConfig
 import com.github.mytv.android.R
 import com.github.mytv.android.ui.material.Button
 import com.github.mytv.android.ui.material.SimplePopup
+import com.github.mytv.android.ui.screen.update.UpdateInstallEffect
 import com.github.mytv.android.ui.screen.update.updateVM
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
 import com.github.mytv.android.ui.theme.SAFE_AREA_HORIZONTAL_PADDING
@@ -51,7 +48,6 @@ import com.github.mytv.android.ui.utils.focusOnLaunched
 import com.github.mytv.android.ui.utils.gridColumns
 import com.github.mytv.android.ui.utils.handleKeyEvents
 import com.github.mytv.android.ui.utils.isPortraitLayout
-import java.io.File
 
 /**
  * 更新强提醒的全屏覆盖层。
@@ -73,34 +69,24 @@ fun UpdateRemindScreen(
     val updateViewModel = updateVM
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val latestFile = remember { File(Globals.cacheDir, "latest.apk") }
     val descriptionScrollState = rememberScrollState()
     val dynamicCinema = LocalDynamicCinemaTokens.current
     var visible by remember { mutableStateOf(false) }
-
-    // 安装权限不做事前判断：部分电视盒子 canRequestPackageInstalls() 恒返回 false，
-    // 但系统安装器完全可用，能否安装由 startActivity 的结果说话，降级逻辑全在 ApkInstaller 里。
-    // 只有三级安装入口全都起不来时才需要回前台重试——用户可能刚去设置里补了授权。
-    var installRetryPending by remember { mutableStateOf(false) }
-    val retryPending by rememberUpdatedState(installRetryPending)
-
-    LaunchedEffect(updateViewModel.updateDownloaded) {
-        if (!updateViewModel.updateDownloaded) return@LaunchedEffect
-
-        ApkInstaller.installApk(context, latestFile.path) { installRetryPending = true }
+    val installState by ApkInstallStatus.state.collectAsState()
+    val installHint = if (ApkInstaller.silentInstallExpected(context)) {
+        stringResource(R.string.ui_update_install_direct)
+    } else {
+        stringResource(R.string.ui_update_install_confirm)
+    }
+    val installStatusText = when (installState) {
+        ApkInstallState.Idle -> null
+        ApkInstallState.Installing -> stringResource(R.string.ui_update_install_in_progress)
+        ApkInstallState.AwaitingUserAction -> stringResource(R.string.ui_update_install_awaiting_confirmation)
+        ApkInstallState.Success -> stringResource(R.string.ui_update_install_success)
+        is ApkInstallState.Failed -> installState.message
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && retryPending) {
-                installRetryPending = false
-                ApkInstaller.installApk(context, latestFile.path) { installRetryPending = true }
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    UpdateInstallEffect(updateViewModel)
 
     LaunchedEffect(Unit) {
         updateViewModel.checkUpdate(BuildConfig.VERSION_NAME, Configs.updateChannel)
@@ -191,7 +177,11 @@ fun UpdateRemindScreen(
                 Column(
                     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                 ) {
-                    if (updateViewModel.isUpdating) {
+                    if (
+                        updateViewModel.isUpdating ||
+                        installState == ApkInstallState.Installing ||
+                        installState == ApkInstallState.AwaitingUserAction
+                    ) {
                         UpdateRemindAction(
                             modifier = Modifier.focusOnLaunched(),
                             title = stringResource(R.string.ui_update_updating),
@@ -203,12 +193,32 @@ fun UpdateRemindScreen(
                             title = stringResource(R.string.ui_update_now),
                             isPrimary = true,
                             onSelected = {
-                                coroutineScope.launch(Dispatchers.IO) {
-                                    updateViewModel.downloadAndUpdate(latestFile)
+                                coroutineScope.launch {
+                                    updateViewModel.downloadAndUpdate()
                                 }
                             },
                         )
                     }
+                    installStatusText?.let { text ->
+                        Text(
+                            text = text,
+                            modifier = Modifier.adaptiveWidth(4.gridColumns()),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (installState is ApkInstallState.Failed) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                dynamicCinema.surfaces.overlayContent.copy(alpha = 0.8f)
+                            },
+                            maxLines = 4,
+                        )
+                    }
+                    Text(
+                        text = installHint,
+                        modifier = Modifier.adaptiveWidth(4.gridColumns()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = dynamicCinema.surfaces.overlayContent.copy(alpha = 0.8f),
+                        maxLines = 3,
+                    )
                     UpdateRemindAction(
                         title = stringResource(R.string.ui_update_ignore_and_back),
                         onSelected = ::dismiss,

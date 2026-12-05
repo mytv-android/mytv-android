@@ -5,36 +5,29 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.mytv.android.ui.material.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import com.github.mytv.core.data.entities.git.GitRelease
-import com.github.mytv.core.data.utils.Globals
+import com.github.mytv.core.util.utils.ApkInstallState
+import com.github.mytv.core.util.utils.ApkInstallStatus
 import com.github.mytv.core.util.utils.ApkInstaller
 import com.github.mytv.android.ui.screen.components.AppScreen
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
@@ -46,13 +39,10 @@ import com.github.mytv.android.ui.utils.adaptiveWidth
 import com.github.mytv.android.ui.utils.focusOnLaunched
 import com.github.mytv.android.ui.utils.gridColumns
 import com.github.mytv.android.ui.utils.isPortraitLayout
-import java.io.File
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.KeyEventType
-import android.view.KeyEvent as NativeKeyEvent
 import com.github.mytv.android.R
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.launch
+import android.view.KeyEvent as NativeKeyEvent
 
 @Composable
 fun UpdateScreen(
@@ -60,35 +50,25 @@ fun UpdateScreen(
     updateViewModel: UpdateViewModel = updateVM,
     onBackPressed: () -> Unit = {},
 ) {
-    val latestFile by lazy { File(Globals.cacheDir, "latest.apk") }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val latestRelease = updateViewModel.latestRelease
     val descriptionScrollState = rememberScrollState()
-
-    // 安装权限不做事前判断：部分电视盒子 canRequestPackageInstalls() 恒返回 false，
-    // 但系统安装器完全可用，能否安装由 startActivity 的结果说话，降级逻辑全在 ApkInstaller 里。
-    // 只有三级安装入口全都起不来时才需要回前台重试——用户可能刚去设置里补了授权。
-    var installRetryPending by remember { mutableStateOf(false) }
-    val retryPending by rememberUpdatedState(installRetryPending)
-
-    LaunchedEffect(updateViewModel.updateDownloaded) {
-        if (!updateViewModel.updateDownloaded) return@LaunchedEffect
-
-        ApkInstaller.installApk(context, latestFile.path) { installRetryPending = true }
+    val installState by ApkInstallStatus.state.collectAsState()
+    val installHint = if (ApkInstaller.silentInstallExpected(context)) {
+        stringResource(R.string.ui_update_install_direct)
+    } else {
+        stringResource(R.string.ui_update_install_confirm)
+    }
+    val installStatusText = when (installState) {
+        ApkInstallState.Idle -> null
+        ApkInstallState.Installing -> stringResource(R.string.ui_update_install_in_progress)
+        ApkInstallState.AwaitingUserAction -> stringResource(R.string.ui_update_install_awaiting_confirmation)
+        ApkInstallState.Success -> stringResource(R.string.ui_update_install_success)
+        is ApkInstallState.Failed -> installState.message
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && retryPending) {
-                installRetryPending = false
-                ApkInstaller.installApk(context, latestFile.path) { installRetryPending = true }
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    UpdateInstallEffect(updateViewModel)
 
     // 补顶栏（返回 + 标题）；「立即更新」仍在内容里 focusOnLaunched，后组合者拿到初始焦点
     AppScreen(modifier = modifier,
@@ -163,7 +143,11 @@ fun UpdateScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically) 
                 ) {
                     if (updateViewModel.isUpdateAvailable) {
-                        if (updateViewModel.isUpdating) {
+                        if (
+                            updateViewModel.isUpdating ||
+                            installState == ApkInstallState.Installing ||
+                            installState == ApkInstallState.AwaitingUserAction
+                        ) {
                             UpdateActionBtn(
                                 modifier = Modifier.focusOnLaunched(),
                                 title = stringResource(R.string.ui_update_updating),
@@ -175,12 +159,33 @@ fun UpdateScreen(
                                 title = stringResource(R.string.ui_update_now),
                                 primary = true,
                                 onSelected = {
-                                    coroutineScope.launch(Dispatchers.IO) {
-                                        updateViewModel.downloadAndUpdate(latestFile)
+                                    coroutineScope.launch {
+                                        updateViewModel.downloadAndUpdate()
                                     }
                                 },
                             )
                         }
+
+                        installStatusText?.let { text ->
+                            Text(
+                                text = text,
+                                modifier = Modifier.adaptiveWidth(4.gridColumns()),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (installState is ApkInstallState.Failed) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 4,
+                            )
+                        }
+                        Text(
+                            text = installHint,
+                            modifier = Modifier.adaptiveWidth(4.gridColumns()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3,
+                        )
 
                         UpdateActionBtn(
                             title = stringResource(R.string.ui_update_ignore_and_back),

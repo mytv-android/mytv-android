@@ -97,6 +97,20 @@ jobs:
         ./gradlew tv:copyAndRenameDisguisedDebugApk
         ./gradlew tv:copyAndRenameX5offlineDebugApk
 
+    - name: Generate APK checksums
+      if: github.event_name == 'push'
+      run: |
+        {
+          echo "checksums<<EOF"
+          echo ""
+          echo "## APK SHA-256"
+          for apk in tv/build/outputs/apk/release/*.apk; do
+            [ -f "$apk" ] || continue
+            echo "- \`$(basename "$apk")\` | \`$(sha256sum "$apk" | cut -d' ' -f1)\` | \`$(stat -c%s "$apk")\`"
+          done
+          echo "EOF"
+        } >> "$GITHUB_ENV"
+
     - name: Move Metadata (Dev)
       if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
       run: |
@@ -149,7 +163,7 @@ jobs:
             tv/build/outputs/apk/release/*arm64*x5offline.apk
         tag_name: V${{ env.info_version_name }}
         name: ${{ env.release_title }}
-        body: ${{ env.changelog }}
+        body: ${{ env.changelog }}${{ env.checksums }}
         generate_release_notes: true
         make_latest: true
 
@@ -164,7 +178,7 @@ jobs:
             tv/build/outputs/apk/release/*arm64*x5offline.apk
         tag_name: V${{ env.info_version_name }}
         name: ${{ env.release_title }}
-        body: ${{ env.changelog }}
+        body: ${{ env.changelog }}${{ env.checksums }}
         generate_release_notes: true
         prerelease: true
       
@@ -178,7 +192,7 @@ jobs:
         gitee_token: ${{ secrets.GITEE_TOKEN }}
         gitee_tag_name: V${{ env.info_version_name }}
         gitee_release_name: ${{ env.release_title }}
-        gitee_release_body: ${{ env.changelog }}
+        gitee_release_body: ${{ env.changelog }}${{ env.checksums }}
         gitee_target_commitish: master
 
     - name: upload file to gitee release
@@ -191,5 +205,5 @@ jobs:
         gitee_release_id: ${{ steps.create_release.outputs.release-id }}
         gitee_upload_retry_times:  3
         gitee_files: |
-            tv/build/outputs/apk/release/*all*original.apk
+            tv/build/outputs/apk/release/*original.apk
 

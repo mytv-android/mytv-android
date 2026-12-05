@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apk_install_channel_name">App install status</string>
+    <string name="apk_install_confirmation_title">Continue update</string>
+    <string name="apk_install_confirmation_text">Tap to open the system install confirmation</string>
+    <string name="apk_install_failed_title">Installation failed</string>
+
+    <string name="apk_install_error_missing">The APK is missing or was removed. Please download it again.</string>
+    <string name="apk_install_error_invalid_package">The APK could not be parsed. Installation was cancelled.</string>
+    <string name="apk_install_error_package_mismatch">The APK package name does not match this app.</string>
+    <string name="apk_install_error_version_not_newer">The APK version code is not newer than the installed version.</string>
+    <string name="apk_install_error_signature_mismatch">The APK signature does not match the installed app.</string>
+    <string name="apk_install_error_min_sdk">This package requires a newer Android version.</string>
+    <string name="apk_install_error_session_failed">PackageInstaller session failed: %1$s</string>
+    <string name="apk_install_error_unknown">Unknown error</string>
+    <string name="apk_install_exported">The install permission screen is unavailable. The APK was exported to: %1$s. Open it with a file manager to install.</string>
+    <string name="apk_install_export_failed">The install permission screen is unavailable and the APK could not be exported. Restart the app and try again.</string>
+
+    <string name="apk_install_status_pending_missing">The system did not return an install confirmation screen: %1$s</string>
+    <string name="apk_install_status_blocked">Installation was blocked. Check “Install unknown apps”: %1$s</string>
+    <string name="apk_install_status_aborted">Installation was cancelled</string>
+    <string name="apk_install_status_invalid">Invalid package: %1$s</string>
+    <string name="apk_install_status_conflict">Conflict with the installed app (package name or signature): %1$s</string>
+    <string name="apk_install_status_storage">Not enough storage space: %1$s</string>
+    <string name="apk_install_status_incompatible">Incompatible with this system: %1$s</string>
+    <string name="apk_install_status_unknown">Installation failed: %1$s</string>
+</resources>
