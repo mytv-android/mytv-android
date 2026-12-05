@@ -90,4 +90,41 @@ class ClassicChannelInitialGroupPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun matchesSyntheticFavoriteGroupThroughProvidedChannelNames() {
+        // 收藏分组是面板里现拼的，channelList 为空；成员必须由调用方按实时收藏列表提供
+        val favorite = ChannelGroup(name = "收藏")
+        val cctv = group("央视", "CCTV-1")
+        val favoriteNames = setOf("CCTV-1")
+
+        assertEquals(
+            favorite,
+            initialChannelGroup(
+                groups = listOf(favorite, cctv),
+                lastSelectedGroupName = "收藏",
+                currentChannelName = "CCTV-1",
+                fallbackGroup = cctv,
+                channelNamesOf = { if (it === favorite) favoriteNames else it.channelList.map { c -> c.name } },
+            ),
+        )
+    }
+
+    @Test
+    fun syntheticGroupMissesWhenTheChannelWasNotSelectedFromIt() {
+        val favorite = ChannelGroup(name = "收藏")
+        val group4k = group("4K", "北京卫视4K")
+        val favoriteNames = setOf("CCTV-1")
+
+        assertEquals(
+            group4k,
+            initialChannelGroup(
+                groups = listOf(favorite, group4k),
+                lastSelectedGroupName = "4K",
+                currentChannelName = "北京卫视4K",
+                fallbackGroup = group4k,
+                channelNamesOf = { if (it === favorite) favoriteNames else it.channelList.map { c -> c.name } },
+            ),
+        )
+    }
 }

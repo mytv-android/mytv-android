@@ -103,6 +103,7 @@ fun ChannelScreen(
     videoPlayerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     videoPlayerRealtimeBitrateProvider: () -> Int? = { null },
     channelFavoriteEnabledProvider: () -> Boolean = { false },
+    channelFavoriteListVisibleProvider: () -> Boolean = { false },
     onChannelFavoriteListVisibleChange: (Boolean) -> Unit = {},
     channelHistoryEnabledProvider: () -> Boolean = { false },
     channelHistoryListVisibleProvider: () -> Boolean = { false },
@@ -137,6 +138,7 @@ fun ChannelScreen(
                 videoPlayerMetadataProvider = videoPlayerMetadataProvider,
                 videoPlayerRealtimeBitrateProvider = videoPlayerRealtimeBitrateProvider,
                 channelFavoriteEnabledProvider = channelFavoriteEnabledProvider,
+                channelFavoriteListVisibleProvider = channelFavoriteListVisibleProvider,
                 onChannelFavoriteListVisibleChange = onChannelFavoriteListVisibleChange,
                 channelHistoryEnabledProvider = channelHistoryEnabledProvider,
                 channelHistoryListVisibleProvider = channelHistoryListVisibleProvider,
@@ -213,6 +215,7 @@ private fun ChannelScreenBottom(
     videoPlayerMetadataProvider: () -> VideoPlayer.Metadata = { VideoPlayer.Metadata() },
     videoPlayerRealtimeBitrateProvider: () -> Int? = { null },
     channelFavoriteEnabledProvider: () -> Boolean = { false },
+    channelFavoriteListVisibleProvider: () -> Boolean = { false },
     onChannelFavoriteListVisibleChange: (Boolean) -> Unit = {},
     channelHistoryEnabledProvider: () -> Boolean = { false },
     channelHistoryListVisibleProvider: () -> Boolean = { false },
@@ -228,12 +231,13 @@ private fun ChannelScreenBottom(
         val favoriteList = favoriteChannelListProvider()
         val historyList = historyChannelListProvider()
         val currentName = currentChannelProvider().name
+        val favoriteVisible = channelFavoriteListVisibleProvider()
         val historyVisible = channelHistoryListVisibleProvider()
 
-        // 正在播收藏的频道：焦点默认落在收藏；否则上次从收藏 / 最近换的台、且正在播放的
-        // 还在那个列表里时落回那块磁贴；都没有就落货架
+        // 上次从收藏 / 最近换的台、且正在播放的还在那个列表里：焦点落回那块磁贴；
+        // 否则落货架。只在「选中来源」是收藏时才默认收藏，不能因为频道恰好被收藏就跳过去。
         val focusTab = when {
-            favoriteEnabled && favoriteList.any { it.name == currentName } -> ChannelSideTab.Favorite
+            favoriteEnabled && favoriteVisible && favoriteList.any { it.name == currentName } -> ChannelSideTab.Favorite
             historyEnabled && historyVisible && historyList.any { it.name == currentName } -> ChannelSideTab.History
             else -> null
         }

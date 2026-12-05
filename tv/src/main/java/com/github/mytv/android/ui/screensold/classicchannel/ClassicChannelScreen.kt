@@ -188,6 +188,8 @@ fun ClassicChannelScreen(
     }
     val favoriteEnabled = channelFavoriteEnabledProvider()
     val historyEnabled = channelHistoryEnabledProvider()
+    val favoriteList = favoriteChannelListProvider()
+    val historyList = historyChannelListProvider()
     val currentSourceGroups = remember(channelGroupList, allChannelsGroup, showAllChannels, favoriteEnabled, historyEnabled, ClassicPanelScreenFavoriteChannelGroup, ClassicPanelScreenHistoryChannelGroup) {
         ChannelGroupList(buildList {
             if (showAllChannels) add(allChannelsGroup)
@@ -208,37 +210,57 @@ fun ClassicChannelScreen(
     // 同一个频道可能同时出现在多个分组，只按频道名找分组永远落到第一个含它的分组：
     // 在 B 组选台、再开面板光标却回到 A 组。先用上次选台记下的分组名还原，
     // 该分组已不含当前频道（换台/换源/列表变更）时才退回第一个含它的分组。
+    // 收藏 / 最近观看是现拼的合成分组，channelList 为空，成员要按实时列表判断。
     val initChannelGroup = remember {
         initialChannelGroup(
             groups = currentSourceGroups,
             lastSelectedGroupName = Configs.classicPanelLastSelectedGroupName,
             currentChannelName = currentChannel.name,
             fallbackGroup = channelGroupList.getOrNull(max(0, initCurrentGroupIdx)),
+            channelNamesOf = { group ->
+                when {
+                    favoriteEnabled && group === ClassicPanelScreenFavoriteChannelGroup ->
+                        favoriteList.map { it.name }
+                    historyEnabled && group === ClassicPanelScreenHistoryChannelGroup ->
+                        historyList.map { it.name }
+                    else -> group.channelList.map { it.name }
+                }
+            },
         )
     }
-    val favoriteList = favoriteChannelListProvider()
-    val favoriteListEmpty = favoriteList.isEmpty()
-    // 正在播收藏的频道：面板默认落在收藏分组，与上下键在收藏里换台的范围保持一致
-    val currentIsFavorite = favoriteEnabled && favoriteList.any { it.name == currentChannel.name }
-    val historyListEmpty = historyChannelListProvider().isEmpty()
+    // 焦点跟着「上次从哪个分组选的台」走：从收藏选就落收藏，从 4K 等分组选就回原分组，
+    // 不能因为正在播的频道恰好也被收藏就一律跳回收藏。
     var focusedChannelGroup by remember {
         mutableStateOf(
-            if (currentIsFavorite)
-                ClassicPanelScreenFavoriteChannelGroup
-            else if (channelHistoryListVisible && !historyListEmpty)
+            if (historyEnabled && channelHistoryListVisible &&
+                historyList.any { it.name == currentChannel.name }
+            ) {
                 ClassicPanelScreenHistoryChannelGroup
-            else if (channelFavoriteListVisible && !favoriteListEmpty)
+            } else if (favoriteEnabled && channelFavoriteListVisible &&
+                favoriteList.any { it.name == currentChannel.name }
+            ) {
                 ClassicPanelScreenFavoriteChannelGroup
-            else
+            } else {
                 initChannelGroup ?: emptyChannelGroup
+            }
         )
     }
-    var focusedChannel by remember { mutableStateOf(
-        if (currentIsFavorite || initCurrentGroupIdx >= 0)
-            currentChannel
-        else
-            focusedChannelGroup.channelList.firstOrNull() ?: Channel()
-    ) }
+    var focusedChannel by remember {
+        val focusedGroupChannels = when (focusedChannelGroup) {
+            ClassicPanelScreenFavoriteChannelGroup -> favoriteList
+            ClassicPanelScreenHistoryChannelGroup -> historyList
+            else -> focusedChannelGroup.channelList
+        }
+        mutableStateOf(
+            if (initCurrentGroupIdx >= 0) {
+                currentChannel
+            } else {
+                focusedGroupChannels.firstOrNull { it.name == currentChannel.name }
+                    ?: focusedGroupChannels.firstOrNull()
+                    ?: Channel()
+            }
+        )
+    }
     var channelGroupListInitialFocusPending by remember { mutableStateOf(false) }
     var channelListInitialFocusPending by remember { mutableStateOf(true) }
     var epgListVisible by remember { mutableStateOf(false) }
