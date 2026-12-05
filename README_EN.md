@@ -23,6 +23,10 @@
 <img src="./screenshots/Screenshot_search.png" width="48%"/> -->
 </div>
 
+## Promo Video
+
+[▶️ Watch the mytv-android promo video](https://youtu.be/6-xBFqCh3W8)
+
 ## Usage
 
 ### How to Operate
