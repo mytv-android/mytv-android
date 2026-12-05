@@ -25,8 +25,8 @@ import java.net.SocketTimeoutException
  * - 发送端 [MdnsQuerier]：周期 PTR 查询 serviceType（默认 _airplay._tcp.local.，可传
  *   [GOOGLE_CAST_SERVICE] 等），收到 PTR 后对实例补 SRV/TXT 查询、对 SRV 目标主机补
  *   A/AAAA 查询（A/AAAA 答案常随应答在 additional 里，就地取用）
- * - 接收端 [MdnsResponder]：收到匹配的 PTR/ANY 查询单播回源完整服务记录；启动时先向组播
- *   地址发一次完整响应（announce），之后每 300 秒重复
+ * - 接收端 [MdnsResponder]：收到匹配的 PTR/ANY 查询回完整服务记录（5353 来的查询组播 + 单播，
+ *   其余单播回源）；启动时先向组播地址发一次完整响应（announce），之后每 300 秒重复
  *
  * DNS 报文自编自解：header / question / RR（PTR/SRV/TXT/A/AAAA），域名解析支持压缩指针，
  * 标签按原始 UTF-8 字节收发（解析侧兼容对端 \DDD 文本转义）。
@@ -75,6 +75,9 @@ object Mdns {
 
     /** 接收端通告周期（毫秒） */
     private const val ANNOUNCE_INTERVAL_MS = 300_000L
+
+    /** 同一服务组播应答的最小间隔（毫秒，RFC 6762 §6 每条记录每秒至多组播一次） */
+    private const val MULTICAST_REPLY_INTERVAL_MS = 1_000L
 
     /** 未匹配查询日志节流窗口（毫秒）：同一问题 30 秒内只进运行日志一次 */
     private const val QUERY_LOG_INTERVAL_MS = 30_000L
@@ -677,8 +680,8 @@ object Mdns {
 
     /**
      * 接收端 mDNS 应答器：收到问题名匹配 [serviceType]（默认 _airplay._tcp.local.）、
-     * "<instance>.<serviceType>" 或主机名 "<instance>.local." 的查询时单播回源完整服务记录
-     * （PTR+SRV+TXT+A 一包给全，客户端会忽略多余记录）；
+     * "<instance>.<serviceType>" 或主机名 "<instance>.local." 的查询时回完整服务记录
+     * （PTR+SRV+TXT+A 一包给全，客户端会忽略多余记录；组播/单播见 handlePacket）；
      * 启动时先向组播地址发一次完整响应（announce），之后每 300 秒重复。
      */
     class MdnsResponder(
@@ -698,6 +701,9 @@ object Mdns {
 
         @Volatile private var socket: MulticastSocket? = null
         private var lock: WifiManager.MulticastLock? = null
+
+        /** 上次组播应答时刻（只在收包线程读写） */
+        private var lastMulticastReply = 0L
 
         fun start(context: Context) {
             if (loopJob?.isActive == true) return
@@ -755,7 +761,7 @@ object Mdns {
         }
 
         /**
-         * 收到匹配的查询则单播回源完整响应，名字对得上就答，不挑问题类型：
+         * 收到匹配的查询则回完整响应，名字对得上就答，不挑问题类型：
          * 浏览（服务类型 PTR）、解析（实例名 SRV/TXT）、解析地址（<instance>.local. A/AAAA）。
          * 只答 PTR 时，未缓存到通告附加段的客户端拿不到 SRV/TXT，表现为「设备看得见、连不上」。
          */
@@ -776,6 +782,16 @@ object Mdns {
             val response = buildServiceResponse(
                 instance, serviceType, port, txt, ipProvider(), hostLabel, message.txId,
             )
+            // RFC 6762 §6：来自 5353 的查询要组播应答。安卓手机的 5353 常被系统 mDNS 与多个 App
+            // 同时绑定，单播回 5353 只会交给其中一个 socket（多半不是发起浏览的投屏服务），
+            // 手机投屏列表就永远搜不到；单播照旧发，兼容只认单播的查询方
+            if (listenPort == PORT && packet.port == PORT) {
+                val now = System.currentTimeMillis()
+                if (now - lastMulticastReply >= MULTICAST_REPLY_INTERVAL_MS) {
+                    lastMulticastReply = now
+                    send(socket, response)
+                }
+            }
             socket.send(DatagramPacket(response, response.size, packet.address, packet.port))
         }
 

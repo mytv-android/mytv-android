@@ -247,7 +247,7 @@ internal class WfdTsDemux(
             val q = pps
             if (s == null || q == null || !hasIdr(chunk)) return // 等参数集 + IDR 齐再起播
             videoStarted = true
-            val dims = parseSpsSize(s)
+            val dims = parseH264SpsSize(s)
             sink.onVideoConfig(dims?.first ?: 1280, dims?.second ?: 720, s, q)
         }
         sink.onVideoEs(chunk)
@@ -356,56 +356,56 @@ internal class WfdTsDemux(
             i += frameLen
         }
     }
-
-    /** 从带起始码的 SPS 解析像素尺寸；失败返回 null（调用方用名义尺寸，csd 仍真实） */
-    private fun parseSpsSize(spsWithStartCode: ByteArray): Pair<Int, Int>? = runCatching {
-        val body = spsWithStartCode.copyOfRange(4, spsWithStartCode.size)
-        // 去 emulation prevention（00 00 03 -> 00 00）
-        val rbsp = ByteArray(body.size)
-        var o = 0
-        var i = 0
-        while (i < body.size) {
-            if (i + 2 < body.size && body[i] == 0.toByte() && body[i + 1] == 0.toByte() && body[i + 2] == 3.toByte()) {
-                rbsp[o++] = 0; rbsp[o++] = 0; i += 3
-            } else {
-                rbsp[o++] = body[i]; i++
-            }
-        }
-        val bits = BitReader(rbsp.copyOf(o))
-        val profile = bits.u(8)
-        bits.u(8) // constraint flags + reserved
-        bits.u(8) // level_idc
-        bits.ue() // seq_parameter_set_id
-        var chromaFormat = 1 // 未指明时默认 4:2:0
-        if (profile in HIGH_PROFILES) {
-            chromaFormat = bits.ue()
-            if (chromaFormat == 3) bits.u(1) // separate_colour_plane
-            bits.ue() // bit_depth_luma_minus8
-            bits.ue() // bit_depth_chroma_minus8
-            bits.u(1) // qpprime_y_zero_transform_bypass
-            if (bits.u(1) != 0) return@runCatching null // scaling list 不解析（罕见）
-        }
-        bits.ue() // log2_max_frame_num_minus4
-        when (bits.ue()) { // pic_order_cnt_type
-            0 -> bits.ue()
-            1 -> { bits.u(1); bits.se(); bits.se() }
-        }
-        bits.ue() // max_num_ref_frames
-        bits.u(1) // gaps_in_frame_num_value_allowed
-        val widthMbs = bits.ue() + 1
-        val heightMapUnits = bits.ue() + 1
-        val frameMbsOnly = bits.u(1)
-        if (frameMbsOnly == 0) bits.u(1) // mb_adaptive_frame_field
-        bits.u(1) // direct_8x8_inference
-        var cropL = 0; var cropR = 0; var cropT = 0; var cropB = 0
-        if (bits.u(1) == 1) { cropL = bits.ue(); cropR = bits.ue(); cropT = bits.ue(); cropB = bits.ue() }
-        var width = widthMbs * 16
-        var height = heightMapUnits * 16 * (2 - frameMbsOnly)
-        // crop unit：4:2:0 ->(2,2)；4:2:2 ->(2,1)；4:4:4/mono ->(1,1)
-        val cropX = if (chromaFormat == 0 || chromaFormat == 3) 1 else 2
-        val cropY = if (chromaFormat == 1) 2 else 1
-        width -= (cropL + cropR) * cropX
-        height -= (cropT + cropB) * cropY
-        if (width <= 0 || height <= 0) null else Pair(width, height)
-    }.getOrNull()
 }
+
+/** 从带起始码的 H.264 SPS 解析像素尺寸；失败返回 null（调用方用名义尺寸，csd 仍真实） */
+internal fun parseH264SpsSize(spsWithStartCode: ByteArray): Pair<Int, Int>? = runCatching {
+    val body = spsWithStartCode.copyOfRange(4, spsWithStartCode.size)
+    // 去 emulation prevention（00 00 03 -> 00 00）
+    val rbsp = ByteArray(body.size)
+    var o = 0
+    var i = 0
+    while (i < body.size) {
+        if (i + 2 < body.size && body[i] == 0.toByte() && body[i + 1] == 0.toByte() && body[i + 2] == 3.toByte()) {
+            rbsp[o++] = 0; rbsp[o++] = 0; i += 3
+        } else {
+            rbsp[o++] = body[i]; i++
+        }
+    }
+    val bits = BitReader(rbsp.copyOf(o))
+    val profile = bits.u(8)
+    bits.u(8) // constraint flags + reserved
+    bits.u(8) // level_idc
+    bits.ue() // seq_parameter_set_id
+    var chromaFormat = 1 // 未指明时默认 4:2:0
+    if (profile in HIGH_PROFILES) {
+        chromaFormat = bits.ue()
+        if (chromaFormat == 3) bits.u(1) // separate_colour_plane
+        bits.ue() // bit_depth_luma_minus8
+        bits.ue() // bit_depth_chroma_minus8
+        bits.u(1) // qpprime_y_zero_transform_bypass
+        if (bits.u(1) != 0) return@runCatching null // scaling list 不解析（罕见）
+    }
+    bits.ue() // log2_max_frame_num_minus4
+    when (bits.ue()) { // pic_order_cnt_type
+        0 -> bits.ue()
+        1 -> { bits.u(1); bits.se(); bits.se() }
+    }
+    bits.ue() // max_num_ref_frames
+    bits.u(1) // gaps_in_frame_num_value_allowed
+    val widthMbs = bits.ue() + 1
+    val heightMapUnits = bits.ue() + 1
+    val frameMbsOnly = bits.u(1)
+    if (frameMbsOnly == 0) bits.u(1) // mb_adaptive_frame_field
+    bits.u(1) // direct_8x8_inference
+    var cropL = 0; var cropR = 0; var cropT = 0; var cropB = 0
+    if (bits.u(1) == 1) { cropL = bits.ue(); cropR = bits.ue(); cropT = bits.ue(); cropB = bits.ue() }
+    var width = widthMbs * 16
+    var height = heightMapUnits * 16 * (2 - frameMbsOnly)
+    // crop unit：4:2:0 ->(2,2)；4:2:2 ->(2,1)；4:4:4/mono ->(1,1)
+    val cropX = if (chromaFormat == 0 || chromaFormat == 3) 1 else 2
+    val cropY = if (chromaFormat == 1) 2 else 1
+    width -= (cropL + cropR) * cropX
+    height -= (cropT + cropB) * cropY
+    if (width <= 0 || height <= 0) null else Pair(width, height)
+}.getOrNull()

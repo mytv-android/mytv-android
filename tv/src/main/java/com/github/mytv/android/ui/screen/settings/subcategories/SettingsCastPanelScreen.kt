@@ -160,6 +160,19 @@ fun SettingsCastPanelScreen(
 
         item {
             StatusItem(
+                headlineContent = "Lelink",
+                running = snapshot.lelinkRunning,
+                supportingText = if (snapshot.lelinkRunning) {
+                    stringResource(R.string.settings_cast_port, snapshot.lelinkPort)
+                } else {
+                    null
+                },
+                index = 7,
+            )
+        }
+
+        item {
+            StatusItem(
                 headlineContent = "Google Cast",
                 running = snapshot.castv2Running,
                 supportingText = if (snapshot.castv2Running) {
@@ -171,7 +184,7 @@ fun SettingsCastPanelScreen(
                 } else {
                     null
                 },
-                index = 7,
+                index = 8,
             )
         }
 

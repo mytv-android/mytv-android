@@ -223,6 +223,15 @@ class CastReceiverService : Service() {
         }.onFailure {
             Log.w(TAG, "MiPlay 接收端启动失败，已跳过（其它投屏协议不受影响）: ${it.message}")
         }
+        // 乐播(Lelink v1)接收端：小米「投屏」内置乐播 SDK，非小米电视/盒子靠
+        // mDNS _leboremote._tcp 与 UDP 25353 搜索被发现，镜像走 AES 加密的 H.264 帧流
+        runCatching {
+            LelinkReceiver.start(applicationContext) {
+                mainHandler.post { CastMirrorActivity.launchIfNeeded(this@CastReceiverService) }
+            }
+        }.onFailure {
+            Log.w(TAG, "乐播接收端启动失败，已跳过（其它投屏协议不受影响）: ${it.message}")
+        }
         // 原生核心接管 AirPlay 时关闭 DlnaRenderer 的经典 AirPlay 路由与 mDNS。
         // DlnaRenderer.start 幂等（running 即返回），运行中从经典切到原生（组件刚装好）
         // 必须先停旧实例：否则经典 _airplay._tcp（同实例名、features=0x1、端口无配对握手）
@@ -443,6 +452,7 @@ class CastReceiverService : Service() {
 
     /** 拆除全部接收组件（改名重建与服务销毁共用；不动前台通知与运行标记） */
     private fun teardownComponents() {
+        LelinkReceiver.stop()
         MiplayReceiver.stop()
         MilinkRenderer.stop()
         miracastSink?.stop()
