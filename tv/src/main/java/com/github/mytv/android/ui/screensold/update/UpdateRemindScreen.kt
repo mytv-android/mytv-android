@@ -78,12 +78,12 @@ fun UpdateRemindScreen(
     } else {
         stringResource(R.string.ui_update_install_confirm)
     }
-    val installStatusText = when (installState) {
+    val installStatusText = when (val state = installState) {
         ApkInstallState.Idle -> null
         ApkInstallState.Installing -> stringResource(R.string.ui_update_install_in_progress)
         ApkInstallState.AwaitingUserAction -> stringResource(R.string.ui_update_install_awaiting_confirmation)
         ApkInstallState.Success -> stringResource(R.string.ui_update_install_success)
-        is ApkInstallState.Failed -> installState.message
+        is ApkInstallState.Failed -> state.message
     }
 
     UpdateInstallEffect(updateViewModel)
