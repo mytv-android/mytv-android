@@ -206,6 +206,4 @@ jobs:
             tv/build/outputs/apk/release/*armeabi-v7a*original.apk
             tv/build/outputs/apk/release/*arm64-v8a*original.apk
             tv/build/outputs/apk/release/*x86*original.apk
-            tv/build/outputs/apk/release/*armeabi-v7a*disguised.apk
-            tv/build/outputs/apk/release/*arm64-v8a*disguised.apk
-            tv/build/outputs/apk/release/*x86*disguised.apk
+            tv/build/outputs/apk/release/*all*disguised.apk
