@@ -40,6 +40,7 @@ import com.github.mytv.core.data.entities.epg.EpgProgrammeReserveList
 import com.github.mytv.core.data.utils.Globals
 import kotlinx.serialization.encodeToString
 import com.github.mytv.android.BuildConfig
+import com.github.mytv.android.ui.utils.ChannelChangeSource
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.PopupContent
@@ -135,7 +136,13 @@ fun MainScreen(
         }
     }
 
-    fun onChannelSelected(channel: Channel) {
+    fun onChannelSelected(
+        channel: Channel,
+        source: ChannelChangeSource = ChannelChangeSource.Auto,
+        groupName: String = "",
+    ) {
+        // 记录起播来源：播放器按这个列表换台，避免同台同时在收藏和分组里时总跳回收藏
+        Configs.setChannelChangeScope(source, groupName)
         // 跨订阅收藏：优先当前源目录里的同名频道，没有才按收藏记录的线路起播（不换源）
         val resolved = FavoritePlaybackResolver.resolve(
             channel = channel,
@@ -184,6 +191,15 @@ fun MainScreen(
     // 把 3 个高频回调包装成 stable lambda 引用：之前调用站点的 `{ onChannelSelected(it) }` 等 wrapper lambda
     // 每次重组都是新实例，导致下游 Screen 把 onChannelSelected 视为不稳定参数而无谓重组。
     val onChannelSelectedCb: (Channel) -> Unit = remember { { onChannelSelected(it) } }
+    val onFavoriteChannelSelectedCb: (Channel) -> Unit = remember {
+        { onChannelSelected(it, ChannelChangeSource.Favorite) }
+    }
+    val onHistoryChannelSelectedCb: (Channel) -> Unit = remember {
+        { onChannelSelected(it, ChannelChangeSource.History) }
+    }
+    val onGroupChannelSelectedCb: (Channel, String) -> Unit = remember {
+        { channel, groupName -> onChannelSelected(channel, ChannelChangeSource.Group, groupName) }
+    }
     val onChannelFavoriteToggleCb: (Channel) -> Unit = remember { { onChannelFavoriteToggle(it) } }
     val onChannelFavoriteClearCb: () -> Unit = remember { { onChannelFavoriteClear() } }
 
@@ -191,6 +207,7 @@ fun MainScreen(
     // 规避跨进程 SP 缓存时序竞争导致 :player 进程读到空值。
     val onEpgPlaybackSelectedCb: (Channel, EpgProgramme) -> Unit = remember {
         { channel, programme ->
+            Configs.setChannelChangeScope(ChannelChangeSource.Auto)
             settingsViewModel.iptvChannelLastPlay = channel
             settingsViewModel.iptvChannelLastPlayLineIdx = 0
             Configs.iptvChannelPendingPlaybackProgramme = programme
@@ -393,6 +410,8 @@ fun MainScreen(
                             channelFavoriteListProvider = { settingsViewModel.iptvChannelFavoriteList },
                             channelHistoryListProvider = { settingsViewModel.iptvChannelHistoryList },
                             onChannelSelected = onChannelSelectedCb,
+                            onFavoriteChannelSelected = onFavoriteChannelSelectedCb,
+                            onHistoryChannelSelected = onHistoryChannelSelectedCb,
                             epgListProvider = epgListProvider,
                             toLiveScreen = { context.startActivity(PlayerActivity.intent(context)) },
                             toChannelsScreen = { navController.navigateSingleTop(Screens.Channels()) },
@@ -417,7 +436,7 @@ fun MainScreen(
                 composable(Screens.Channels()) {
                     ChannelsScreen(
                         channelGroupListProvider = filteredChannelGroupListProvider,
-                        onChannelSelected = onChannelSelectedCb,
+                        onChannelSelected = onGroupChannelSelectedCb,
                         onChannelFavoriteToggle = onChannelFavoriteToggleCb,
                         epgListProvider = epgListProvider,
                         onBackPressed = { navController.navigateUp() },
@@ -428,7 +447,7 @@ fun MainScreen(
                 composable(Screens.Favorites()) {
                     FavoritesScreen(
                         channelFavoriteListProvider = { settingsViewModel.iptvChannelFavoriteList },
-                        onChannelSelected = onChannelSelectedCb,
+                        onChannelSelected = onFavoriteChannelSelectedCb,
                         onChannelFavoriteToggle = onChannelFavoriteToggleCb,
                         onChannelFavoriteClear = onChannelFavoriteClearCb,
                         epgListProvider = epgListProvider,

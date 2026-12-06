@@ -177,6 +177,12 @@ object Configs {
         /** 上一次播放频道线路索引 */
         IPTV_CHANNEL_LAST_PLAY_LINE_IDX,
 
+        /** 起播来源列表（见 ChannelChangeSource） */
+        IPTV_CHANNEL_CHANGE_SOURCE,
+
+        /** 起播来源为分组时的分组名 */
+        IPTV_CHANNEL_CHANGE_GROUP_NAME,
+
         /** 待回看的节目（EpgGuide 选定后待 PlayerActivity 消费） */
         IPTV_CHANNEL_PENDING_PLAYBACK_PROGRAMME,
 
@@ -982,6 +988,23 @@ object Configs {
     var iptvChannelLastPlayLineIdx: Int
         get() = SP.getInt(KEY.IPTV_CHANNEL_LAST_PLAY_LINE_IDX.name, 0)
         set(value) = SP.putInt(KEY.IPTV_CHANNEL_LAST_PLAY_LINE_IDX.name, value)
+
+    /** 起播来源列表：换台时按这个列表走，不再按台名猜测（同台可同时在收藏和分组里） */
+    var iptvChannelChangeSource: ChannelChangeSource
+        get() = ChannelChangeSource.entries.getOrElse(
+            SP.getInt(KEY.IPTV_CHANNEL_CHANGE_SOURCE.name, 0)
+        ) { ChannelChangeSource.Auto }
+        set(value) = SP.putInt(KEY.IPTV_CHANNEL_CHANGE_SOURCE.name, value.ordinal)
+
+    /** 起播来源为分组时的分组名 */
+    var iptvChannelChangeGroupName: String
+        get() = SP.getString(KEY.IPTV_CHANNEL_CHANGE_GROUP_NAME.name, "")
+        set(value) = SP.putString(KEY.IPTV_CHANNEL_CHANGE_GROUP_NAME.name, value)
+
+    fun setChannelChangeScope(source: ChannelChangeSource, groupName: String = "") {
+        iptvChannelChangeSource = source
+        iptvChannelChangeGroupName = groupName
+    }
 
     /** 待回看节目。EpgGuideActivity 写入，PlayerActivity/MainContent 消费后清空。 */
     var iptvChannelPendingPlaybackProgramme: EpgProgramme?

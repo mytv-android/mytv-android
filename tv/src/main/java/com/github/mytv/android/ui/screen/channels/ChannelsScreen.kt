@@ -75,7 +75,8 @@ import com.github.mytv.android.ui.screen.components.portrait.PortraitChipRow
 fun ChannelsScreen(
     modifier: Modifier = Modifier,
     channelGroupListProvider: () -> ChannelGroupList = { ChannelGroupList() },
-    onChannelSelected: (Channel) -> Unit = {},
+    // 参数二是用户点选时所在的分组名，播放器据此在同一个分组里换台
+    onChannelSelected: (Channel, String) -> Unit = { _, _ -> },
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     epgListProvider: () -> EpgList = { EpgList() },
     onBackPressed: () -> Unit = {},
@@ -306,7 +307,7 @@ fun ChannelsScreen(
                 val updated = FusionListOps.update(list, resolved)
                 if (updated !== list) settingsViewModel.iptvChannelFusionList = updated
             }
-            onChannelSelected(FusionListOps.toDisplayChannel(resolved))
+            onChannelSelected(FusionListOps.toDisplayChannel(resolved), currentChannelGroup.name)
         }
     }
 
@@ -317,7 +318,7 @@ fun ChannelsScreen(
             // 选择模式：确认就是选中，不播放
             current != null -> pickChannel(current, channel, currentChannelGroup.name)
             fusionId != null -> playFusion(fusionId)
-            else -> onChannelSelected(channel)
+            else -> onChannelSelected(channel, currentChannelGroup.name)
         }
     }
 
@@ -425,7 +426,11 @@ fun ChannelsScreen(
         else -> null
     }
 
-    val cardSelected: (Channel) -> Unit = if (fusionEnabled) ::selectCard else onChannelSelected
+    val cardSelected: (Channel) -> Unit = if (fusionEnabled) {
+        ::selectCard
+    } else {
+        { channel -> onChannelSelected(channel, currentChannelGroup.name) }
+    }
     // 选择模式里长按不做事；「融合频道」分组里长按出管理抽屉；其它分组照旧（收藏）
     val fusionLongPress: (Channel) -> Unit = { channel ->
         val id = FusionListOps.fusionIdOf(channel)

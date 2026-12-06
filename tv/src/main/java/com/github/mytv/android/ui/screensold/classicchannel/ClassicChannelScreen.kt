@@ -85,6 +85,7 @@ import com.github.mytv.android.ui.theme.SAFE_AREA_VERTICAL_PADDING
 import com.github.mytv.android.ui.tooling.PreviewWithLayoutGrids
 import com.github.mytv.android.ui.utils.gridColumns
 import kotlin.math.max
+import com.github.mytv.android.ui.utils.ChannelChangeSource
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.IptvSourceLoader
@@ -109,7 +110,8 @@ fun ClassicChannelScreen(
     historyChannelListProvider: () -> ChannelList = { ChannelList() },
     currentChannelProvider: () -> Channel = { Channel() },
     currentChannelLineIdxProvider: () -> Int = { 0 },
-    onChannelSelected: (Channel) -> Unit = {},
+    // 第二个参数是起播来源，第三个是用户点选时所在的分组名（来源为分组时用于换台）
+    onChannelSelected: (Channel, ChannelChangeSource, String) -> Unit = { _, _, _ -> },
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     epgListProvider: () -> EpgList = { EpgList() },
     epgProgrammeReserveListProvider: () -> EpgProgrammeReserveList = { EpgProgrammeReserveList() },
@@ -564,7 +566,16 @@ fun ClassicChannelScreen(
                         onIptvSourceChanged(previewIptvSource, preview)
                     }
                     saveLastSelectedGroupName(focusedChannelGroup.name)
-                    onChannelSelected(channel)
+                    val changeSource = when {
+                        focusedChannelGroup == ClassicPanelScreenFavoriteChannelGroup ->
+                            ChannelChangeSource.Favorite
+                        focusedChannelGroup == ClassicPanelScreenHistoryChannelGroup ->
+                            ChannelChangeSource.History
+                        showAllChannels && focusedChannelGroup == allChannelsGroup ->
+                            ChannelChangeSource.All
+                        else -> ChannelChangeSource.Group
+                    }
+                    onChannelSelected(channel, changeSource, focusedChannelGroup.name)
                 },
                 onChannelFavoriteToggle = onChannelFavoriteToggle,
                 onChannelFocused = { channel -> focusedChannel = channel },

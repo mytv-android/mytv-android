@@ -39,6 +39,7 @@ import com.github.mytv.core.data.entities.channel.ChannelList
 import com.github.mytv.core.data.entities.epg.EpgList
 import com.github.mytv.core.data.entities.epg.EpgList.Companion.recentProgramme
 import com.github.mytv.core.data.entities.epg.EpgProgramme
+import com.github.mytv.android.ui.utils.ChannelChangeSource
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.material.OutlineText
 import com.github.mytv.android.ui.material.VideoOverlayEdge
@@ -83,7 +84,7 @@ private const val ChannelScreenEnterStaggerMillis = 40L
  * 上面是正在播放区（换台信息条同款，不带简介），下面左列收藏 / 最近、右侧频道货架（一组一行，延伸到屏幕右缘）。
  * 右上角只留日期时间。点任意空白处关闭。
  *
- * 换台循环：正在播收藏的频道 → 上下键在收藏里循环；其它频道跟着换台来源走——从最近磁贴 → 在最近里循环；从货架 → 全部频道。
+ * 换台循环跟着起播来源走：从收藏磁贴 → 上下键在收藏里循环；从最近磁贴 → 在最近里循环；从货架 → 全部频道。
  */
 @Composable
 fun ChannelScreen(
@@ -94,7 +95,7 @@ fun ChannelScreen(
     historyChannelListProvider: () -> ChannelList = { ChannelList() },
     currentChannelProvider: () -> Channel = { Channel() },
     currentChannelLineIdxProvider: () -> Int = { 0 },
-    onChannelSelected: (Channel) -> Unit = {},
+    onChannelSelected: (Channel, ChannelChangeSource) -> Unit = { _, _ -> },
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     epgListProvider: () -> EpgList = { EpgList() },
     showEpgProgrammeProgressProvider: () -> Boolean = { false },
@@ -206,7 +207,7 @@ private fun ChannelScreenBottom(
     historyChannelListProvider: () -> ChannelList = { ChannelList() },
     currentChannelProvider: () -> Channel = { Channel() },
     currentChannelLineIdxProvider: () -> Int = { 0 },
-    onChannelSelected: (Channel) -> Unit = {},
+    onChannelSelected: (Channel, ChannelChangeSource) -> Unit = { _, _ -> },
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     epgListProvider: () -> EpgList = { EpgList() },
     showEpgProgrammeProgressProvider: () -> Boolean = { false },
@@ -276,7 +277,7 @@ private fun ChannelScreenBottom(
     val onShelfChannelSelected: (Channel) -> Unit = {
         onChannelFavoriteListVisibleChange(false)
         onChannelHistoryListVisibleChange(false)
-        onChannelSelected(it)
+        onChannelSelected(it, ChannelChangeSource.All)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -345,7 +346,11 @@ private fun ChannelScreenBottom(
                             onChannelSelected = { channel, tab ->
                                 onChannelFavoriteListVisibleChange(tab == ChannelSideTab.Favorite)
                                 onChannelHistoryListVisibleChange(tab == ChannelSideTab.History)
-                                onChannelSelected(channel)
+                                onChannelSelected(
+                                    channel,
+                                    if (tab == ChannelSideTab.Favorite) ChannelChangeSource.Favorite
+                                    else ChannelChangeSource.History,
+                                )
                             },
                             onChannelFavoriteToggle = onChannelFavoriteToggle,
                             onUserAction = onUserAction,

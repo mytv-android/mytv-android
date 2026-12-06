@@ -62,6 +62,7 @@ import com.github.mytv.android.ui.screensold.quickop.components.ForceDecodeLabel
 import com.github.mytv.android.ui.screensold.quickop.components.FrameInterpolationLabel
 import com.github.mytv.android.ui.screensold.quickop.components.SuperResolutionLabel
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
+import com.github.mytv.android.ui.utils.ChannelChangeSource
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.FavoritePlaybackResolver
 
@@ -185,6 +186,17 @@ fun PortraitChannelTab(
             },
             onChannelClick = { channel ->
                 if (channel.name != mainContentState.currentChannel.name) {
+                    // 记录起播来源：从收藏/最近/某个分组点进去，就在同一个列表里换台
+                    val groupKey = selectedGroup?.key.orEmpty()
+                    val source = when (groupKey) {
+                        FAVORITES_KEY -> ChannelChangeSource.Favorite
+                        HISTORY_KEY -> ChannelChangeSource.History
+                        else -> ChannelChangeSource.Group
+                    }
+                    Configs.setChannelChangeScope(
+                        source,
+                        if (source == ChannelChangeSource.Group) groupKey else "",
+                    )
                     // 跨订阅收藏：优先当前源目录里的同名频道，没有才按收藏记录的线路播（不换源）
                     mainContentState.changeCurrentChannel(
                         FavoritePlaybackResolver.resolve(

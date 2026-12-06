@@ -17,6 +17,7 @@ import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.SnackbarUIState
 import com.github.mytv.android.ui.screensold.main.components.MainContentState
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerSeekToMode
+import com.github.mytv.android.ui.utils.ChannelChangeSource
 import com.github.mytv.android.ui.utils.Configs
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -247,6 +248,7 @@ class RemoteControlHandler(
                     Snackbar.show(message)
                     return CommandResult(result = "unsupported", message = message)
                 }
+                Configs.setChannelChangeScope(ChannelChangeSource.Auto)
                 state.changeCurrentChannel(targetChannel, command.line)
                 notify("已切换到 ${targetChannel.name}")
                 CommandResult(result = "playing", status = status())
@@ -419,6 +421,7 @@ class RemoteControlHandler(
             ?: return CommandResult(result = "not_found", message = "节目单里没有从 $startRaw 开始的节目")
 
         // 与节目指南点选回看同一入口
+        Configs.setChannelChangeScope(ChannelChangeSource.Auto)
         state.changeCurrentChannel(channel, null, programme)
         notify("回看 ${channel.name}：${programme.title}")
         return CommandResult(result = "playing", status = status())

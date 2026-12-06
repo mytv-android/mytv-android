@@ -21,6 +21,7 @@ import com.github.mytv.android.ui.screen.Screens
 import com.github.mytv.android.ui.screen.channels.ChannelsFusionBridge
 import com.github.mytv.android.ui.screen.main.MainViewModel
 import com.github.mytv.android.ui.theme.MyTvTheme
+import com.github.mytv.android.ui.utils.ChannelChangeSource
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.FusionIntents
 import com.github.mytv.android.ui.utils.FusionListOps
@@ -79,6 +80,11 @@ class MainActivity : AppCompatActivity() {
             log.i("从外部启动，跳转至频道: ${externalChannel.name}")
             Configs.iptvChannelLastPlay = externalChannel
             Configs.iptvChannelLastPlayLineIdx = 0
+            // 启动器收藏卡片 → 在收藏里换台；桌面组件/其它 → 来源未知，清掉上次的分组来源
+            Configs.setChannelChangeScope(
+                if (resolveFavoriteChannel(intent) != null) ChannelChangeSource.Favorite
+                else ChannelChangeSource.Auto
+            )
         }
         val watchNextChannel = hasWatchNextIntent(intent)
 
@@ -163,6 +169,10 @@ class MainActivity : AppCompatActivity() {
             log.i("从外部启动，跳转至频道: ${externalChannel.name}")
             Configs.iptvChannelLastPlay = externalChannel
             Configs.iptvChannelLastPlayLineIdx = 0
+            Configs.setChannelChangeScope(
+                if (resolveFavoriteChannel(intent) != null) ChannelChangeSource.Favorite
+                else ChannelChangeSource.Auto
+            )
         }
         if (externalChannel != null || hasWatchNextIntent(intent)) {
             startActivity(PlayerActivity.intent(this).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
@@ -224,6 +234,7 @@ class MainActivity : AppCompatActivity() {
                 log.i("深链播放: ${action.channel.name} -> ${action.channel.lineList.firstOrNull()?.url}")
                 Configs.iptvChannelLastPlay = action.channel
                 Configs.iptvChannelLastPlayLineIdx = 0
+                Configs.setChannelChangeScope(ChannelChangeSource.Auto)
                 startActivity(
                     PlayerActivity.intent(this).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 )

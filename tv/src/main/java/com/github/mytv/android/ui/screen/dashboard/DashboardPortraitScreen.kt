@@ -82,6 +82,8 @@ fun DashboardPortraitScreen(
     channelFavoriteListProvider: () -> ChannelFavoriteList,
     channelHistoryListProvider: () -> ChannelList,
     onChannelSelected: (Channel) -> Unit,
+    onFavoriteChannelSelected: (Channel) -> Unit,
+    onHistoryChannelSelected: (Channel) -> Unit,
     epgListProvider: () -> EpgList,
     toLiveScreen: () -> Unit,
     toChannelsScreen: () -> Unit,
@@ -168,7 +170,7 @@ fun DashboardPortraitScreen(
                             verticalArrangement = Arrangement.spacedBy(SegmentedGap),
                         ) {
                             continueWatchingAndModuleItems(lastPlay, epgListProvider, toLiveScreen, modules)
-                            historyItems(settingsViewModel.iptvChannelHistoryEnable, history, onChannelSelected)
+                            historyItems(settingsViewModel.iptvChannelHistoryEnable, history, onHistoryChannelSelected)
                         }
                     },
                     second = {
@@ -176,7 +178,7 @@ fun DashboardPortraitScreen(
                             contentPadding = contentPadding,
                             verticalArrangement = Arrangement.spacedBy(SegmentedGap),
                         ) {
-                            favoriteItems(favorites, epgListProvider, toFavoritesScreen, onChannelSelected)
+                            favoriteItems(favorites, epgListProvider, toFavoritesScreen, onFavoriteChannelSelected)
                         }
                     },
                 )
@@ -187,8 +189,8 @@ fun DashboardPortraitScreen(
                     verticalArrangement = Arrangement.spacedBy(SegmentedGap),
                 ) {
                     continueWatchingAndModuleItems(lastPlay, epgListProvider, toLiveScreen, modules)
-                    favoriteItems(favorites, epgListProvider, toFavoritesScreen, onChannelSelected)
-                    historyItems(settingsViewModel.iptvChannelHistoryEnable, history, onChannelSelected)
+                    favoriteItems(favorites, epgListProvider, toFavoritesScreen, onFavoriteChannelSelected)
+                    historyItems(settingsViewModel.iptvChannelHistoryEnable, history, onHistoryChannelSelected)
                 }
             }
         }

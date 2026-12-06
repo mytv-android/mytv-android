@@ -377,8 +377,8 @@ fun MultiViewItem(
     ) {
         ChannelsScreen(
             channelGroupListProvider = channelGroupListProvider,
-            onChannelSelected = {
-                onAddChannel(it)
+            onChannelSelected = { channel, _ ->
+                onAddChannel(channel)
                 addChannelVisible = false
             },
             epgListProvider = epgListProvider,
@@ -407,8 +407,8 @@ fun MultiViewItem(
     ) {
         ChannelsScreen(
             channelGroupListProvider = channelGroupListProvider,
-            onChannelSelected = {
-                onChangeChannel(it)
+            onChannelSelected = { channel, _ ->
+                onChangeChannel(channel)
                 changeChannelVisible = false
             },
             epgListProvider = epgListProvider,

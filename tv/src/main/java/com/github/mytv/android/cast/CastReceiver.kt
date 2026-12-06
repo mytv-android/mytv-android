@@ -22,6 +22,7 @@ import com.github.mytv.android.cast.miplay.MiplayReceiver
 import com.github.mytv.core.data.entities.channel.Channel
 import com.github.mytv.core.data.entities.channel.ChannelLine
 import com.github.mytv.core.data.entities.channel.ChannelLineList
+import com.github.mytv.android.ui.utils.ChannelChangeSource
 import com.github.mytv.android.ui.utils.Configs
 import java.util.UUID
 
@@ -354,6 +355,7 @@ class CastReceiverService : Service() {
                 index = -1,
             )
             Configs.iptvChannelLastPlayLineIdx = 0
+            Configs.setChannelChangeScope(ChannelChangeSource.Auto)
             if (fromAirPlay) {
                 CastAirPlayVideoSession.url = url
                 if (startPositionSec > 0f) {

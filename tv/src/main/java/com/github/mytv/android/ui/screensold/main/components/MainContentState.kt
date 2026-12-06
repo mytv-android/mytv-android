@@ -45,6 +45,7 @@ import com.github.mytv.core.data.utils.Globals
 import com.github.mytv.core.data.utils.Loggable
 import com.github.mytv.core.util.utils.urlHost
 import com.github.mytv.android.R
+import com.github.mytv.android.ui.utils.ChannelChangeSource
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.FusionCalibrationRequest
 import com.github.mytv.android.ui.utils.FusionListOps
@@ -589,8 +590,8 @@ class MainContentState(
         registerPlayerListeners()
     }
 
-    // 收藏列表里是 index = -1 的频道副本，当前频道按台名判断是否收藏（收藏按台名唯一）：
-    // 正在播收藏的频道就默认在收藏里换台，不依赖上次是否在面板里点过收藏分组。
+    // 收藏列表里是 index = -1 的频道副本，当前频道按台名判断是否收藏（收藏按台名唯一）。
+    // 只在起播来源未知时用这套旧优先级；显式来源见 getAdjacentByChangeSource。
     private fun getPrevFavoriteChannel(): Channel? {
         if (!Configs.iptvChannelFavoriteEnable) return null
 
@@ -680,92 +681,150 @@ class MainContentState(
         }
     }
 
-    private fun getPrevChannel(): Channel {
-        // 正在播融合频道就在融合频道里换台（展示名默认同画面源台名，收藏按台名匹配会误认）；
-        // 其次正在播收藏的频道在收藏里换台，再其次最近观看 / 分组
-        return getPrevFusionChannel() ?: getPrevFavoriteChannel() ?: getPrevHistoryChannel() ?: run {
-            val channelGroupList = channelGroupListProvider()
-            
-            if (Configs.iptvChannelChangeCrossGroup) {
-                // 跨分组切换逻辑
-                val currentIdx = channelGroupList.channelIdx(_currentChannel)
-                val prevIdx = if (currentIdx <= 0) {
-                    if (Configs.iptvChannelChangeListLoop) 
-                        channelGroupList.channelList.size - 1 
-                    else 
-                        0
+    /**
+     * 显式来源为「最近观看」：收藏同款，按台名从实时列表里定位。
+     * 列表里是 index = -1 的副本，不能和播放中的目录频道做等值比较。
+     */
+    private fun getAdjacentHistoryChannel(step: Int): Channel? {
+        if (!Configs.iptvChannelHistoryListVisible) return null
+        val channelGroupList = channelGroupListProvider()
+        val historyChannelList = historyChannelListProvider()
+        val currentIdx = historyChannelList.indexOfFirst { it.name == _currentChannel.name }
+        if (currentIdx < 0) return null
+
+        val target = if (step < 0) {
+            historyChannelList.getOrElse(currentIdx - 1) {
+                if (Configs.iptvChannelChangeListLoop) historyChannelList.lastOrNull()
+                else channelGroupList.channelLastOrNull()
+            }
+        } else {
+            historyChannelList.getOrElse(currentIdx + 1) {
+                if (Configs.iptvChannelChangeListLoop) historyChannelList.firstOrNull()
+                else channelGroupList.channelFirstOrNull()
+            }
+        } ?: return null
+        return resolveCatalogChannel(target)
+    }
+
+    /** 全部频道里换台；[preferredGroupName] 用于同台出现在多个分组时，以用户点选那一组的位置为起点 */
+    private fun getAdjacentInFlatCatalog(step: Int, preferredGroupName: String? = null): Channel? {
+        val channelGroupList = channelGroupListProvider()
+        val allChannels = channelGroupList.channelList
+        if (allChannels.isEmpty()) return null
+        val currentIdx = flatCatalogIndex(channelGroupList, preferredGroupName)
+        if (currentIdx < 0) return null
+        val targetIdx = currentIdx + step
+        val resolvedIdx = when {
+            targetIdx in allChannels.indices -> targetIdx
+            Configs.iptvChannelChangeListLoop -> (targetIdx + allChannels.size) % allChannels.size
+            else -> currentIdx
+        }
+        return allChannels[resolvedIdx]
+    }
+
+    private fun flatCatalogIndex(channelGroupList: ChannelGroupList, preferredGroupName: String?): Int {
+        if (!preferredGroupName.isNullOrBlank()) {
+            val groupIdx = channelGroupList.indexOfFirst { it.name == preferredGroupName }
+            if (groupIdx >= 0) {
+                val idxInGroup = channelGroupList[groupIdx].channelList
+                    .indexOfFirst { it.name == _currentChannel.name }
+                if (idxInGroup >= 0) {
+                    return channelGroupList.take(groupIdx).sumOf { it.channelList.size } + idxInGroup
+                }
+            }
+        }
+        return channelGroupList.channelList.indexOfFirst { it.name == _currentChannel.name }
+    }
+
+    /** 指定分组内换台（跨分组换台关闭时） */
+    private fun getAdjacentInGroup(step: Int, groupName: String): Channel? {
+        if (groupName.isBlank()) return null
+        val group = channelGroupListProvider().firstOrNull { it.name == groupName } ?: return null
+        val channels = group.channelList
+        if (channels.isEmpty()) return null
+        val currentIdx = channels.indexOfFirst { it.name == _currentChannel.name }
+        if (currentIdx < 0) return null
+        val targetIdx = currentIdx + step
+        val resolvedIdx = when {
+            targetIdx in channels.indices -> targetIdx
+            Configs.iptvChannelChangeListLoop -> if (targetIdx < 0) channels.lastIndex else 0
+            else -> currentIdx
+        }
+        return channels[resolvedIdx]
+    }
+
+    /** 按用户起播时所在的列表换台；来源未知或当前台已不在列表里时返回 null，由调用方回退到分组逻辑 */
+    private fun getAdjacentByChangeSource(step: Int): Channel? =
+        when (Configs.iptvChannelChangeSource) {
+            ChannelChangeSource.Auto -> null
+            ChannelChangeSource.Favorite ->
+                if (step < 0) getPrevFavoriteChannel() else getNextFavoriteChannel()
+            ChannelChangeSource.History -> getAdjacentHistoryChannel(step)
+            ChannelChangeSource.All -> getAdjacentInFlatCatalog(step)
+            ChannelChangeSource.Group -> {
+                val groupName = Configs.iptvChannelChangeGroupName
+                if (Configs.iptvChannelChangeCrossGroup) {
+                    getAdjacentInFlatCatalog(step, groupName)
                 } else {
-                    currentIdx - 1
+                    getAdjacentInGroup(step, groupName)
                 }
-                channelGroupList.channelList.getOrElse(prevIdx) {
-                    channelGroupList.channelLastOrNull() ?: Channel()
-                }
-            } else {
-                // 分组内切换逻辑
-                val group = channelGroupList.getOrElse(channelGroupList.channelGroupIdx(_currentChannel)) {
-                    channelGroupList.firstOrNull() ?: return _currentChannel
-                }
-                if (group.channelList.isEmpty()) return _currentChannel
-                val currentIdx = group.channelList.indexOf(_currentChannel)
-                if (currentIdx <= 0) {
-                    // 当前是分组内第一个
-                    if (Configs.iptvChannelChangeListLoop) {
-                        // 循环开启时，返回分组内最后一个
-                        group.channelList.last()
-                    } else {
-                        // 循环关闭时，保持当前频道不变
-                        _currentChannel
-                    }
+            }
+        }
+
+    /** 目录内换台：跨分组设置开启时在全部频道里走，关闭时只在当前分组里走 */
+    private fun getAdjacentInCatalog(step: Int): Channel {
+        val channelGroupList = channelGroupListProvider()
+        if (Configs.iptvChannelChangeCrossGroup) {
+            val allChannels = channelGroupList.channelList
+            if (allChannels.isEmpty()) return _currentChannel
+            val currentIdx = channelGroupList.channelIdx(_currentChannel)
+            if (currentIdx < 0) {
+                return if (Configs.iptvChannelChangeListLoop) {
+                    if (step < 0) allChannels.last() else allChannels.first()
                 } else {
-                    // 返回分组内前一个
-                    group.channelList[currentIdx - 1]
+                    if (step < 0) allChannels.first() else allChannels.last()
                 }
+            }
+            val targetIdx = currentIdx + step
+            return when {
+                targetIdx in allChannels.indices -> allChannels[targetIdx]
+                Configs.iptvChannelChangeListLoop ->
+                    allChannels[(targetIdx + allChannels.size) % allChannels.size]
+                else -> allChannels[currentIdx]
+            }
+        } else {
+            val group = channelGroupList.getOrElse(channelGroupList.channelGroupIdx(_currentChannel)) {
+                channelGroupList.firstOrNull() ?: return _currentChannel
+            }
+            val channels = group.channelList
+            if (channels.isEmpty()) return _currentChannel
+            val currentIdx = channels.indexOf(_currentChannel)
+            val targetIdx = currentIdx + step
+            return when {
+                targetIdx in channels.indices -> channels[targetIdx]
+                Configs.iptvChannelChangeListLoop ->
+                    if (targetIdx < 0) channels.last() else channels.first()
+                else -> _currentChannel
             }
         }
     }
 
-    private fun getNextChannel(): Channel {
+    private fun getPrevChannel(): Channel {
         // 正在播融合频道就在融合频道里换台（展示名默认同画面源台名，收藏按台名匹配会误认）；
-        // 其次正在播收藏的频道在收藏里换台，再其次最近观看 / 分组
-        return getNextFusionChannel() ?: getNextFavoriteChannel() ?: getNextHistoryChannel() ?: run {
-            val channelGroupList = channelGroupListProvider()
-            
-            if (Configs.iptvChannelChangeCrossGroup) {
-                // 跨分组切换逻辑
-                val currentIdx = channelGroupList.channelIdx(_currentChannel)
-                val nextIdx = if (currentIdx >= channelGroupList.channelList.size - 1 || currentIdx < 0) {
-                    if (Configs.iptvChannelChangeListLoop) 
-                        0 
-                    else 
-                        channelGroupList.channelList.size - 1
-                } else {
-                    currentIdx + 1
-                }
-                channelGroupList.channelList.getOrElse(nextIdx) {
-                    channelGroupList.channelFirstOrNull() ?: Channel()
-                }
-            } else {
-                // 分组内切换逻辑
-                val group = channelGroupList.getOrElse(channelGroupList.channelGroupIdx(_currentChannel)) {
-                    channelGroupList.firstOrNull() ?: return _currentChannel
-                }
-                if (group.channelList.isEmpty()) return _currentChannel
-                val currentIdx = group.channelList.indexOf(_currentChannel)
-                if (currentIdx >= group.channelList.size - 1) {
-                    // 当前是分组内最后一个
-                    if (Configs.iptvChannelChangeListLoop) {
-                        // 循环开启时，返回分组内第一个
-                        group.channelList.first()
-                    } else {
-                        // 循环关闭时，保持当前频道不变
-                        _currentChannel
-                    }
-                } else {
-                    // 返回分组内下一个
-                    group.channelList[currentIdx + 1]
-                }
-            }
+        // 其它情况按起播时所在的列表走（收藏 / 最近 / 分组 / 全部频道），来源未知才用旧优先级。
+        getPrevFusionChannel()?.let { return it }
+        if (Configs.iptvChannelChangeSource != ChannelChangeSource.Auto) {
+            return getAdjacentByChangeSource(-1) ?: getAdjacentInCatalog(-1)
         }
+        return getPrevFavoriteChannel() ?: getPrevHistoryChannel() ?: getAdjacentInCatalog(-1)
+    }
+
+    private fun getNextChannel(): Channel {
+        getNextFusionChannel()?.let { return it }
+        if (Configs.iptvChannelChangeSource != ChannelChangeSource.Auto) {
+            return getAdjacentByChangeSource(1) ?: getAdjacentInCatalog(1)
+        }
+        return getNextFavoriteChannel() ?: getNextHistoryChannel() ?: getAdjacentInCatalog(1)
     }
 
     private fun getLineIdx(lineList: ChannelLineList, lineIdx: Int? = null): Int {

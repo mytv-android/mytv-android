@@ -138,6 +138,7 @@ import com.github.mytv.android.ui.utils.AppCacheCleaner
 import com.github.mytv.android.ui.utils.backKeyHandler
 import com.github.mytv.android.ui.utils.handleAppRemoteKeys
 import com.github.mytv.android.ui.utils.handleKeyEvents
+import com.github.mytv.android.ui.utils.ChannelChangeSource
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.FavoritePlaybackResolver
 import com.github.mytv.android.ui.utils.FusionNavigation
@@ -1060,6 +1061,7 @@ fun MainContent(
                     Configs.iptvChannelGroupHiddenList = emptySet()
                     settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
                     settingsViewModel.iptvChannelLastPlayLineIdx = 0
+                    Configs.setChannelChangeScope(ChannelChangeSource.Auto)
                     onIptvSourceChangedInPlace(it, null)
                 },
                 refresh = {
@@ -1523,8 +1525,9 @@ fun MainContent(
                 historyChannelListProvider = historyChannelListProvider,
                 currentChannelProvider = { mainContentState.currentChannel },
                 currentChannelLineIdxProvider = { mainContentState.currentChannelLineIdx },
-                onChannelSelected = { channel ->
+                onChannelSelected = { channel, source ->
                     mainContentState.isChannelScreenVisible = false
+                    Configs.setChannelChangeScope(source)
                     mainContentState.changeCurrentChannel(
                         FavoritePlaybackResolver.resolve(
                             channel = channel,
@@ -1565,8 +1568,9 @@ fun MainContent(
                 historyChannelListProvider = historyChannelListProvider,
                 currentChannelProvider = { mainContentState.currentChannel },
                 currentChannelLineIdxProvider = { mainContentState.currentChannelLineIdx },
-                onChannelSelected = { channel ->
+                onChannelSelected = { channel, source, groupName ->
                     mainContentState.isChannelScreenVisible = false
+                    Configs.setChannelChangeScope(source, groupName)
                     mainContentState.changeCurrentChannel(
                         FavoritePlaybackResolver.resolve(
                             channel = channel,
@@ -1616,6 +1620,7 @@ fun MainContent(
                     Configs.iptvChannelHiddenList = emptySet()
                     settingsViewModel.iptvChannelLastPlay = Channel.EMPTY
                     settingsViewModel.iptvChannelLastPlayLineIdx = 0
+                    Configs.setChannelChangeScope(ChannelChangeSource.Auto)
                     onIptvSourceChangedInPlace(source, preview)
                 },
                 onClose = { mainContentState.isChannelScreenVisible = false },

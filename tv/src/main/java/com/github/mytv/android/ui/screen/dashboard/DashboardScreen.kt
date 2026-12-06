@@ -46,6 +46,8 @@ fun DashboardScreen(
     channelFavoriteListProvider: () -> ChannelFavoriteList = { ChannelFavoriteList() },
     channelHistoryListProvider: () -> ChannelList = { ChannelList() },
     onChannelSelected: (Channel) -> Unit = {},
+    onFavoriteChannelSelected: (Channel) -> Unit = onChannelSelected,
+    onHistoryChannelSelected: (Channel) -> Unit = onChannelSelected,
     onChannelFavoriteToggle: (Channel) -> Unit = {},
     epgListProvider: () -> EpgList = { EpgList() },
     toLiveScreen: () -> Unit = {},
@@ -68,6 +70,8 @@ fun DashboardScreen(
             channelFavoriteListProvider = channelFavoriteListProvider,
             channelHistoryListProvider = channelHistoryListProvider,
             onChannelSelected = onChannelSelected,
+            onFavoriteChannelSelected = onFavoriteChannelSelected,
+            onHistoryChannelSelected = onHistoryChannelSelected,
             epgListProvider = epgListProvider,
             toLiveScreen = toLiveScreen,
             toChannelsScreen = toChannelsScreen,
@@ -122,7 +126,7 @@ fun DashboardScreen(
                     DashboardFavoriteList(
                         modifier = Modifier.weight(1.35f),
                         channelFavoriteListProvider = channelFavoriteListProvider,
-                        onChannelSelected = onChannelSelected,
+                        onChannelSelected = onFavoriteChannelSelected,
                         onChannelUnFavorite = onChannelFavoriteToggle,
                         epgListProvider = epgListProvider,
                         toLiveScreen = toLiveScreen,
@@ -148,7 +152,7 @@ fun DashboardScreen(
                 item(key = "history") {
                     DashboardHistoryList(
                         channelHistoryListProvider = channelHistoryListProvider,
-                        onChannelSelected = onChannelSelected,
+                        onChannelSelected = onHistoryChannelSelected,
                         epgListProvider = epgListProvider,
                     )
                 }
