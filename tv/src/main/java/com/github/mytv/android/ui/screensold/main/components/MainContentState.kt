@@ -686,7 +686,7 @@ class MainContentState(
      * 列表里是 index = -1 的副本，不能和播放中的目录频道做等值比较。
      */
     private fun getAdjacentHistoryChannel(step: Int): Channel? {
-        if (!Configs.iptvChannelHistoryListVisible) return null
+        if (!Configs.iptvChannelHistoryEnable) return null
         val channelGroupList = channelGroupListProvider()
         val historyChannelList = historyChannelListProvider()
         val currentIdx = historyChannelList.indexOfFirst { it.name == _currentChannel.name }
@@ -1397,7 +1397,17 @@ class MainContentState(
         if (!Configs.iptvChannelGroupConfigEnable) return emptyMap()
 
         return runCatching {
-            channelGroupListProvider().channelGroup(currentChannel).config
+            val channelGroupList = channelGroupListProvider()
+            // 同一个台可能在多个分组里：优先用起播时点选的那一组，分组参数（HEADERS/SCRIPT 等）才不会串。
+            val sourceGroup = if (Configs.iptvChannelChangeSource == ChannelChangeSource.Group) {
+                channelGroupList.firstOrNull { group ->
+                    group.name == Configs.iptvChannelChangeGroupName &&
+                        group.channelList.any { it.name == currentChannel.name }
+                }
+            } else {
+                null
+            }
+            (sourceGroup ?: channelGroupList.channelGroup(currentChannel)).config
         }.getOrDefault(emptyMap())
     }
 

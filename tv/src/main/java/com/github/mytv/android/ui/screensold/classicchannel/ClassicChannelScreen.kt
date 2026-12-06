@@ -230,11 +230,31 @@ fun ClassicChannelScreen(
             },
         )
     }
+    // 起播来源决定初始焦点：从主频道页的央视分组点进来，面板就停在那组；
+    // 只有来源未知（外部入口）才沿用面板上次停留的收藏 / 最近页。
+    val scopeInitialGroup = remember {
+        when (Configs.iptvChannelChangeSource) {
+            ChannelChangeSource.Favorite ->
+                if (favoriteEnabled && favoriteList.any { it.name == currentChannel.name })
+                    ClassicPanelScreenFavoriteChannelGroup else null
+            ChannelChangeSource.History ->
+                if (historyEnabled && historyList.any { it.name == currentChannel.name })
+                    ClassicPanelScreenHistoryChannelGroup else null
+            ChannelChangeSource.All ->
+                if (showAllChannels && allChannelsGroup.channelList.any { it.name == currentChannel.name })
+                    allChannelsGroup else null
+            ChannelChangeSource.Group -> currentSourceGroups.firstOrNull { group ->
+                group.name == Configs.iptvChannelChangeGroupName &&
+                    group.channelList.any { it.name == currentChannel.name }
+            }
+            ChannelChangeSource.Auto -> null
+        }
+    }
     // 焦点跟着「上次从哪个分组选的台」走：从收藏选就落收藏，从 4K 等分组选就回原分组，
     // 不能因为正在播的频道恰好也被收藏就一律跳回收藏。
     var focusedChannelGroup by remember {
         mutableStateOf(
-            if (historyEnabled && channelHistoryListVisible &&
+            scopeInitialGroup ?: if (historyEnabled && channelHistoryListVisible &&
                 historyList.any { it.name == currentChannel.name }
             ) {
                 ClassicPanelScreenHistoryChannelGroup

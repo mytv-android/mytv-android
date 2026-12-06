@@ -141,8 +141,11 @@ fun MainScreen(
         source: ChannelChangeSource = ChannelChangeSource.Auto,
         groupName: String = "",
     ) {
-        // 记录起播来源：播放器按这个列表换台，避免同台同时在收藏和分组里时总跳回收藏
-        Configs.setChannelChangeScope(source, groupName)
+        // 记录起播来源：播放器按这个列表换台，避免同台同时在收藏和分组里时总跳回收藏。
+        // 来源未知（搜索等临时入口）时保留原来的列表上下文，不要退回「收藏优先」。
+        if (source != ChannelChangeSource.Auto) {
+            Configs.setChannelChangeScope(source, groupName)
+        }
         // 跨订阅收藏：优先当前源目录里的同名频道，没有才按收藏记录的线路起播（不换源）
         val resolved = FavoritePlaybackResolver.resolve(
             channel = channel,
@@ -200,6 +203,9 @@ fun MainScreen(
     val onGroupChannelSelectedCb: (Channel, String) -> Unit = remember {
         { channel, groupName -> onChannelSelected(channel, ChannelChangeSource.Group, groupName) }
     }
+    val onEpgChannelSelectedCb: (Channel, ChannelChangeSource, String) -> Unit = remember {
+        { channel, source, groupName -> onChannelSelected(channel, source, groupName) }
+    }
     val onChannelFavoriteToggleCb: (Channel) -> Unit = remember { { onChannelFavoriteToggle(it) } }
     val onChannelFavoriteClearCb: () -> Unit = remember { { onChannelFavoriteClear() } }
 
@@ -207,7 +213,6 @@ fun MainScreen(
     // 规避跨进程 SP 缓存时序竞争导致 :player 进程读到空值。
     val onEpgPlaybackSelectedCb: (Channel, EpgProgramme) -> Unit = remember {
         { channel, programme ->
-            Configs.setChannelChangeScope(ChannelChangeSource.Auto)
             settingsViewModel.iptvChannelLastPlay = channel
             settingsViewModel.iptvChannelLastPlayLineIdx = 0
             Configs.iptvChannelPendingPlaybackProgramme = programme
@@ -488,7 +493,7 @@ fun MainScreen(
                         EpgGuideScreen(
                             channelGroupListProvider = filteredChannelGroupListProvider,
                             epgListProvider = epgListProvider,
-                            onChannelSelected = onChannelSelectedCb,
+                            onChannelSelected = onEpgChannelSelectedCb,
                             onPlaybackSelected = onEpgPlaybackSelectedCb,
                             onReserveSelected = onEpgReserveSelectedCb,
                             isReservedProvider = { channel, programme ->

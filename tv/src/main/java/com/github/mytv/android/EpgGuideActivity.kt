@@ -33,7 +33,6 @@ import com.github.mytv.android.ui.screen.components.AppThemeWrapper
 import com.github.mytv.android.ui.screen.settings.SettingsViewModel
 import com.github.mytv.android.ui.screen.settings.categories.applyThemeAppColor
 import com.github.mytv.android.ui.screen.settings.settingsVM
-import com.github.mytv.android.ui.utils.ChannelChangeSource
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.OrientationPolicy
 import com.github.mytv.android.ui.utils.ProvideAdaptiveLayout
@@ -109,10 +108,10 @@ class EpgGuideActivity : AppCompatActivity() {
                                 epgListProvider = epgListProvider,
                                 initialChannelHash = initialChannelHash,
                                 initialPlaybackStartAt = initialPlaybackStartAt,
-                                onChannelSelected = { channel ->
+                                onChannelSelected = { channel, source, groupName ->
+                                    Configs.setChannelChangeScope(source, groupName)
                                     settingsViewModel.iptvChannelLastPlay = channel
                                     settingsViewModel.iptvChannelLastPlayLineIdx = 0
-                                    Configs.setChannelChangeScope(ChannelChangeSource.Auto)
                                     // FLAG_ACTIVITY_CLEAR_TOP（standard launchMode）：把 EpgGuideActivity（本 Activity）
                                     // 以及栈中已存在的 PlayerActivity 一并清掉，重建一个全新的 PlayerActivity——
                                     // 新实例 onCreate 时会从 SP 读到刚写入的新频道。
@@ -125,7 +124,6 @@ class EpgGuideActivity : AppCompatActivity() {
                                     // 写入待回看节目 + 目标频道，重建 PlayerActivity 消费后进入回看模式。
                                     settingsViewModel.iptvChannelLastPlay = channel
                                     settingsViewModel.iptvChannelLastPlayLineIdx = 0
-                                    Configs.setChannelChangeScope(ChannelChangeSource.Auto)
                                     Configs.iptvChannelPendingPlaybackProgramme = programme
                                     val intent = PlayerActivity.intent(this@EpgGuideActivity).apply {
                                         addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)

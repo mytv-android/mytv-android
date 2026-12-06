@@ -234,12 +234,19 @@ private fun ChannelScreenBottom(
         val currentName = currentChannelProvider().name
         val favoriteVisible = channelFavoriteListVisibleProvider()
         val historyVisible = channelHistoryListVisibleProvider()
+        val source = Configs.iptvChannelChangeSource
 
-        // 上次从收藏 / 最近换的台、且正在播放的还在那个列表里：焦点落回那块磁贴；
-        // 否则落货架。只在「选中来源」是收藏时才默认收藏，不能因为频道恰好被收藏就跳过去。
+        // 焦点跟着起播来源走；来源未知（外部入口）时才用面板上次停留的收藏 / 最近页。
+        // 不能只看「正在播的频道恰好被收藏」就跳到收藏：同一个台可能同时在分组里。
         val focusTab = when {
-            favoriteEnabled && favoriteVisible && favoriteList.any { it.name == currentName } -> ChannelSideTab.Favorite
-            historyEnabled && historyVisible && historyList.any { it.name == currentName } -> ChannelSideTab.History
+            source == ChannelChangeSource.Favorite &&
+                favoriteEnabled && favoriteList.any { it.name == currentName } -> ChannelSideTab.Favorite
+            source == ChannelChangeSource.History &&
+                historyEnabled && historyList.any { it.name == currentName } -> ChannelSideTab.History
+            source == ChannelChangeSource.Auto && favoriteEnabled && favoriteVisible &&
+                favoriteList.any { it.name == currentName } -> ChannelSideTab.Favorite
+            source == ChannelChangeSource.Auto && historyEnabled && historyVisible &&
+                historyList.any { it.name == currentName } -> ChannelSideTab.History
             else -> null
         }
         ChannelSideInitial(

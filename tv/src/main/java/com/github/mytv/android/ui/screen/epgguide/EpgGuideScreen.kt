@@ -115,6 +115,7 @@ import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerScreen
 import com.github.mytv.android.ui.screensold.videoplayer.VideoPlayerState
 import com.github.mytv.android.ui.screensold.videoplayer.rememberVideoPlayerState
 import com.github.mytv.android.ui.theme.LocalDynamicCinemaTokens
+import com.github.mytv.android.ui.utils.ChannelChangeSource
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.utils.DevicePerformance
 import com.github.mytv.android.ui.utils.TrackScreen
@@ -170,7 +171,8 @@ fun EpgGuideScreen(
     epgListProvider: () -> EpgList = { EpgList() },
     initialChannelHash: Int? = null,
     initialPlaybackStartAt: Long? = null,
-    onChannelSelected: (Channel) -> Unit = {},
+    // 第二、三个参数是起播来源与分组名：从收藏分区点就在收藏里换台，从央视分区点就在央视分组里换台
+    onChannelSelected: (Channel, ChannelChangeSource, String) -> Unit = { _, _, _ -> },
     onPlaybackSelected: (Channel, EpgProgramme) -> Unit = { _, _ -> },
     onReserveSelected: (Channel, EpgProgramme) -> Unit = { _, _ -> },
     isReservedProvider: (Channel, EpgProgramme) -> Boolean = { _, _ -> false },
@@ -241,6 +243,21 @@ fun EpgGuideScreen(
     )
 
     var detail by remember { mutableStateOf<Pair<Channel, EpgProgramme>?>(null) }
+    // 同一个频道可以同时出现在收藏分区和所属分组：换台来源取用户实际点选的那一行。
+    fun sectionOfChannel(channel: Channel): EpgGuideSection? {
+        catalog.rows.getOrNull(grid.focusRow)
+            ?.takeIf { it.channel.hash == channel.hash }
+            ?.let { return it.section }
+        return catalog.rows.firstOrNull { it.channel.hash == channel.hash && !it.section.isFavorites }?.section
+            ?: catalog.rows.firstOrNull { it.channel.hash == channel.hash }?.section
+    }
+    fun watchChannel(channel: Channel, section: EpgGuideSection?) {
+        when {
+            section == null -> onChannelSelected(channel, ChannelChangeSource.Auto, "")
+            section.isFavorites -> onChannelSelected(channel, ChannelChangeSource.Favorite, "")
+            else -> onChannelSelected(channel, ChannelChangeSource.Group, section.title)
+        }
+    }
     // 记住同一个实例：预览切台时入口重组，网格不跟着重组
     val actions = remember(catalog, nav, onChannelSelected, onPlaybackSelected, onReserveSelected, isReservedProvider) {
         EpgGuideActions(
@@ -250,14 +267,14 @@ fun EpgGuideScreen(
             },
             // 确认：正在播（或没有节目）就换台，其余打开详情
             onActivate = { row, start ->
-                val channel = catalog.rows.getOrNull(row)?.channel
-                if (channel != null) {
+                val item = catalog.rows.getOrNull(row)
+                if (item != null) {
                     val program = nav.programAt(row, start)
                     val now = System.currentTimeMillis()
                     if (program == null || (now >= program.startAt && now < program.endAt)) {
-                        onChannelSelected(channel)
+                        watchChannel(item.channel, item.section)
                     } else {
-                        detail = channel to program
+                        detail = item.channel to program
                     }
                 }
             },
@@ -266,7 +283,7 @@ fun EpgGuideScreen(
                 val program = nav.programAt(row, start)
                 if (channel != null && program != null) detail = channel to program
             },
-            onWatch = onChannelSelected,
+            onWatch = { channel -> watchChannel(channel, sectionOfChannel(channel)) },
             onPlayback = onPlaybackSelected,
             onReserve = onReserveSelected,
             isReserved = isReservedProvider,
@@ -330,7 +347,7 @@ fun EpgGuideScreen(
                 isReserved = isReservedProvider(detailChannel, detailProgram),
                 onPlayback = onPlaybackSelected,
                 onReserve = onReserveSelected,
-                onWatchLive = onChannelSelected,
+                onWatchLive = actions.onWatch,
                 onDismissRequest = { detail = null },
             )
         }

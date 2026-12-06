@@ -141,8 +141,27 @@ fun PortraitChannelTab(
     }
 
     val currentChannel = mainContentState.currentChannel
-    val currentGroupKey = remember(channelGroupList, currentChannel) {
-        channelGroupList.channelGroup(currentChannel).name
+    val currentGroupKey = remember(
+        channelGroupList, currentChannel, groups,
+        favoriteEnable, historyEnable, favoriteList, historyList,
+    ) {
+        // 分组跟着起播来源走：从收藏 / 最近 / 某个分组点进来就停在对应分段，
+        // 不能因为台名也在收藏里就总是回到收藏。
+        val source = Configs.iptvChannelChangeSource
+        when {
+            source == ChannelChangeSource.Favorite && favoriteEnable &&
+                groups.any { it.key == FAVORITES_KEY } &&
+                favoriteList.any { it.name == currentChannel.name } -> FAVORITES_KEY
+            source == ChannelChangeSource.History && historyEnable &&
+                groups.any { it.key == HISTORY_KEY } &&
+                historyList.any { it.name == currentChannel.name } -> HISTORY_KEY
+            source == ChannelChangeSource.Group &&
+                groups.any { group ->
+                    group.key == Configs.iptvChannelChangeGroupName &&
+                        group.channels.any { it.name == currentChannel.name }
+                } -> Configs.iptvChannelChangeGroupName
+            else -> channelGroupList.channelGroup(currentChannel).name
+        }
     }
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
     var unlockedKeys by remember { mutableStateOf(emptySet<String>()) }
