@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.github.mytv.android.BuildConfig
 import com.github.mytv.android.R
 import com.github.mytv.core.data.entities.git.GitRelease
 import com.github.mytv.core.data.repositories.git.GitRepository
@@ -58,7 +59,7 @@ class UpdateViewModel(
 
             _isChecking = true
             val releaseUrl = Constants.GIT_RELEASE_LATEST_URL[channel] ?: return
-            _latestRelease = GitRepository().latestRelease(releaseUrl)
+            _latestRelease = GitRepository().latestRelease(releaseUrl, BuildConfig.FLAVOR)
             _isUpdateAvailable = _latestRelease.version.compareVersion(currentVersion) > 0
             ApkInstallStatus.publish(Globals.context, ApkInstallState.Idle)
 

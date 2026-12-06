@@ -13,8 +13,10 @@ interface GitReleaseParser {
 
     /**
      * 解析数据
+     *
+     * [assetTag] 为当前构建变体名（original / disguised / x5offline），用于挑选对应的 APK 资产。
      */
-    suspend fun parse(data: String): GitRelease
+    suspend fun parse(data: String, assetTag: String): GitRelease
 
     companion object {
         val instances = listOf(

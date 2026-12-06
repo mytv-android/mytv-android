@@ -15,7 +15,7 @@ class GithubGitReleaseParser : GitReleaseParser {
         return url.contains("github.com")
     }
 
-    override suspend fun parse(data: String): GitRelease {
+    override suspend fun parse(data: String, assetTag: String): GitRelease {
         val jsonElement = Globals.json.parseToJsonElement(data)
         // 判断 JSON 是数组还是对象
         val json = if (jsonElement is kotlinx.serialization.json.JsonArray) {

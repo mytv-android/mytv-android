@@ -15,7 +15,7 @@ class CustomGitReleaseParser : GitReleaseParser {
         return url.contains("raw.githubusercontent.com")
     }
 
-    override suspend fun parse(data: String): GitRelease {
+    override suspend fun parse(data: String, assetTag: String): GitRelease {
         val json = Globals.json.parseToJsonElement(data).jsonObject
 
         val asset = json.getValue("assets").jsonArray[0].jsonObject
