@@ -4,7 +4,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import com.github.mytv.core.data.entities.git.GitRelease
-import com.github.mytv.core.data.network.GithubMirror
 import com.github.mytv.core.data.utils.Globals
 
 /**
@@ -24,9 +23,7 @@ class CustomGitReleaseParser : GitReleaseParser {
         val checksum = ReleaseAssetMetadata.checksum(body, assetName, asset)
         return GitRelease(
             version = json.getValue("tag_name").jsonPrimitive.content.substring(1),
-            downloadUrl = GithubMirror.staticUrl(
-                asset["browser_download_url"]!!.jsonPrimitive.content,
-            ),
+            downloadUrl = asset["browser_download_url"]!!.jsonPrimitive.content,
             description = ReleaseAssetMetadata.description(body),
             apkSize = checksum.size,
             sha256 = checksum.sha256,

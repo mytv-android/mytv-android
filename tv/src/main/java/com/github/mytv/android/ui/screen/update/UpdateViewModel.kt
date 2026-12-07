@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.mytv.android.BuildConfig
 import com.github.mytv.android.R
 import com.github.mytv.core.data.entities.git.GitRelease
+import com.github.mytv.core.data.network.GithubReleaseDownloader
 import com.github.mytv.core.data.repositories.git.GitRepository
 import com.github.mytv.core.data.utils.Constants
 import com.github.mytv.core.data.utils.Globals
@@ -17,7 +18,6 @@ import com.github.mytv.core.data.utils.Logger
 import com.github.mytv.core.util.utils.ApkInstallState
 import com.github.mytv.core.util.utils.ApkInstallStatus
 import com.github.mytv.core.util.utils.ApkInstaller
-import com.github.mytv.core.util.utils.Downloader
 import com.github.mytv.core.util.utils.compareVersion
 import com.github.mytv.android.ui.material.Snackbar
 import com.github.mytv.android.ui.material.SnackbarType
@@ -96,24 +96,25 @@ class UpdateViewModel(
             downloadedApk = null
             ApkInstallStatus.publish(Globals.context, ApkInstallState.Idle)
 
-            val downloadedBytes = Downloader.downloadTo(
-                release.downloadUrl,
-                tempFile.path,
-            ) { progress ->
-                Snackbar.show(
-                    Globals.context.getString(R.string.ui_update_downloading_progress, progress),
-                    leadingLoading = true,
-                    duration = 10_000,
-                    id = "downloadProcess",
+            if (!UpdateApkVerifier.isValidSha256(release.sha256)) {
+                throw IllegalStateException(
+                    Globals.context.getString(R.string.ui_update_verify_sha256_missing),
                 )
             }
             withContext(Dispatchers.IO) {
-                if (downloadedBytes != tempFile.length()) {
-                    throw IllegalStateException(
-                        Globals.context.getString(R.string.ui_update_download_incomplete),
+                GithubReleaseDownloader.download(
+                    assetUrl = release.downloadUrl,
+                    dest = tempFile,
+                    expectedSha256 = release.sha256.trim().removePrefix("sha256:"),
+                ) { progress ->
+                    val percent = (progress.coerceIn(0f, 1f) * 100f).toInt()
+                    Snackbar.show(
+                        Globals.context.getString(R.string.ui_update_downloading_progress, percent),
+                        leadingLoading = true,
+                        duration = 10_000,
+                        id = "downloadProcess",
                     )
                 }
-
                 UpdateApkVerifier.verify(Globals.context, tempFile, release)
 
                 if (targetFile.exists() && !targetFile.delete()) {
