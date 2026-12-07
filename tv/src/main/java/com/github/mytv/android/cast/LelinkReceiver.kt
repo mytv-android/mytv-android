@@ -450,7 +450,15 @@ object LelinkReceiver {
         }
         val dims = parseH264SpsSize(START_CODE + spsList.first())
         CastStatus.lelinkSessionActive = true
-        CastMirrorBus.onVideoStart(dims?.first ?: MIRROR_WIDTH, dims?.second ?: MIRROR_HEIGHT, sps, pps, false)
+        // 发送端把手机屏幕等比缩放进 stream.xml 声明的画布再编码，黑边在码流里：交渲染端学习裁掉
+        CastMirrorBus.onVideoStart(
+            dims?.first ?: MIRROR_WIDTH,
+            dims?.second ?: MIRROR_HEIGHT,
+            sps,
+            pps,
+            isH265 = false,
+            trimPadding = true,
+        )
         if (first) {
             log.i("乐播镜像开始: ${dims?.first}x${dims?.second}")
             runCatching { onMirrorStart?.invoke() }

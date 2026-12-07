@@ -3,27 +3,33 @@ package com.github.mytv.android.cast
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Gravity
+import android.view.PixelCopy
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowManager
 import android.widget.FrameLayout
+import androidx.annotation.RequiresApi
+import com.github.mytv.core.data.utils.Logger
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.ArrayDeque
 import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 /**
  * 投屏镜像渲染页（AirPlay / Miracast 共用）：SurfaceView + MediaCodec 解码镜像流
@@ -52,7 +58,15 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
 
     /** 渲染管线回调接口（[CastMirrorBus] 锁内调用，实现必须非阻塞：全部入命令队列） */
     interface Sink {
-        fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray, isH265: Boolean)
+        /** [trimPadding]：发送端把屏幕连同黑边编进固定画布（乐播），渲染时学习并裁掉黑边 */
+        fun onVideoStart(
+            width: Int,
+            height: Int,
+            sps: ByteArray,
+            pps: ByteArray,
+            isH265: Boolean,
+            trimPadding: Boolean,
+        )
         fun onVideoData(data: ByteArray, ptsUs: Long)
         fun onVideoFlush()
         fun onVideoStop()
@@ -70,9 +84,26 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pipeline: Pipeline? = null
 
-    /** 视频层容器与 SurfaceView：按视频宽高比居中留黑边（不拉伸铺满） */
+    /** 视频层容器与 SurfaceView：按画面比例居中留黑边（不拉伸铺满），容器尺寸变化即重排 */
     private var videoContainer: FrameLayout? = null
     private var videoSurfaceView: SurfaceView? = null
+
+    // ---- 画面几何（主线程读写） ----
+
+    /** 画面像素尺寸：解码器实际输出（含裁剪），拿到之前用码流参数集的解析值 */
+    private var frameWidth = 0
+    private var frameHeight = 0
+
+    /** 本会话是否学习并裁掉发送端编进码流的黑边 */
+    private var trimSession = false
+
+    /** 发送端屏幕在画面中的区域（比例：左、上、右、下）；null = 整幅显示 */
+    private var contentBounds: FloatArray? = null
+    private var paddingDetector: MirrorPaddingDetector? = null
+    private var sampleBitmap: Bitmap? = null
+    private var samplePixels: IntArray? = null
+    private var sampleInFlight = false
+    private val sampleRunnable = Runnable { samplePadding() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,6 +120,12 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
             ),
         )
         setContentView(container)
+        // configChanges 接管旋转/分屏（Activity 不重建）：容器尺寸一变就按新尺寸重排画面
+        container.addOnLayoutChangeListener { view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                view.post { layoutVideo() }
+            }
+        }
         videoContainer = container
         videoSurfaceView = surfaceView
         alive = true
@@ -99,6 +136,8 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onDestroy() {
         alive = false
+        mainHandler.removeCallbacks(sampleRunnable)
+        paddingDetector = null
         // 退出镜像页即结束米联会话，避免手机继续推流、后台一直收包
         MilinkRenderer.stopActiveSession()
         CastMirrorBus.detach(pipeline)
@@ -117,21 +156,117 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
         pipeline?.setSurface(null)
     }
 
-    /** 按视频宽高比居中留黑边；SurfaceView 铺满会把竖屏镜像横向拉伸 */
-    private fun applyVideoAspect(width: Int, height: Int) {
+    /**
+     * 视频线程 → 主线程：画面尺寸更新。[newSession]（新参数集）按会话设置决定是否学黑边；
+     * 尺寸与先前不同说明画布变了，黑边重新学习。
+     */
+    private fun postVideoGeometry(width: Int, height: Int, newSession: Boolean, trimPadding: Boolean) {
         if (width <= 0 || height <= 0) return
         mainHandler.post {
-            val surfaceView = videoSurfaceView ?: return@post
-            val container = videoContainer ?: return@post
-            val viewW = container.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
-            val viewH = container.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
-            val scale = minOf(viewW.toFloat() / width, viewH.toFloat() / height)
-            val w = (width * scale).toInt().coerceAtLeast(1)
-            val h = (height * scale).toInt().coerceAtLeast(1)
-            val lp = surfaceView.layoutParams
-            if (lp != null && lp.width == w && lp.height == h) return@post
-            surfaceView.layoutParams = FrameLayout.LayoutParams(w, h, Gravity.CENTER)
+            if (isDestroyed) return@post
+            val resized = width != frameWidth || height != frameHeight
+            frameWidth = width
+            frameHeight = height
+            if (newSession) trimSession = trimPadding
+            if (newSession || resized) restartPaddingDetection()
+            layoutVideo()
         }
+    }
+
+    private fun restartPaddingDetection() {
+        contentBounds = null
+        mainHandler.removeCallbacks(sampleRunnable)
+        paddingDetector = if (trimSession && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            MirrorPaddingDetector(frameWidth, frameHeight, PADDING_SAMPLE_SIZE)
+        } else {
+            null
+        }
+        if (paddingDetector != null) mainHandler.postDelayed(sampleRunnable, PADDING_LEARN_INTERVAL_MS)
+    }
+
+    /**
+     * 按画面比例居中等比缩放（不拉伸）。学到黑边后改按发送端屏幕区域缩放居中：
+     * SurfaceView 可能大于容器，超出部分与剩下的黑边都落在黑底上，等效裁掉。
+     */
+    private fun layoutVideo() {
+        val surfaceView = videoSurfaceView ?: return
+        val container = videoContainer ?: return
+        if (frameWidth <= 0 || frameHeight <= 0) return
+        val viewW = container.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val viewH = container.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val bounds = contentBounds ?: FULL_BOUNDS
+        val contentW = frameWidth * (bounds[2] - bounds[0])
+        val contentH = frameHeight * (bounds[3] - bounds[1])
+        if (contentW <= 0f || contentH <= 0f) return
+        val scale = minOf(viewW / contentW, viewH / contentH)
+        val w = (frameWidth * scale).roundToInt().coerceAtLeast(1)
+        val h = (frameHeight * scale).roundToInt().coerceAtLeast(1)
+        val left = (viewW / 2f - (bounds[0] + bounds[2]) / 2f * w).roundToInt()
+        val top = (viewH / 2f - (bounds[1] + bounds[3]) / 2f * h).roundToInt()
+        val current = surfaceView.layoutParams as? FrameLayout.LayoutParams
+        if (current != null && current.width == w && current.height == h && current.gravity == VIDEO_GRAVITY &&
+            current.leftMargin == left && current.topMargin == top
+        ) {
+            return
+        }
+        surfaceView.layoutParams = FrameLayout.LayoutParams(w, h, VIDEO_GRAVITY).apply {
+            leftMargin = left
+            topMargin = top
+        }
+    }
+
+    private fun samplePadding() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) requestPaddingSample()
+    }
+
+    /** PixelCopy 抽方形缩略图喂黑边学习器；同一时刻至多一次拷贝在途，复用同一张位图 */
+    @RequiresApi(Build.VERSION_CODES.N)
+    private fun requestPaddingSample() {
+        val detector = paddingDetector ?: return
+        if (sampleInFlight || isDestroyed) return
+        val surfaceView = videoSurfaceView ?: return
+        val bitmap = sampleBitmap
+            ?: Bitmap.createBitmap(PADDING_SAMPLE_SIZE, PADDING_SAMPLE_SIZE, Bitmap.Config.ARGB_8888)
+                .also { sampleBitmap = it }
+        sampleInFlight = true
+        // Surface 尚未就绪时 request 抛 IllegalArgumentException，下一轮再取
+        val started = runCatching {
+            PixelCopy.request(surfaceView, bitmap, { result -> onPaddingSample(detector, bitmap, result) }, mainHandler)
+        }.isSuccess
+        if (!started) {
+            sampleInFlight = false
+            scheduleNextSample()
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.N)
+    private fun onPaddingSample(detector: MirrorPaddingDetector, bitmap: Bitmap, result: Int) {
+        sampleInFlight = false
+        if (isDestroyed) return
+        // 拷贝在途时会话/画布已切换：这张图属于旧画面，丢弃
+        if (result == PixelCopy.SUCCESS && detector === paddingDetector) {
+            val pixels = samplePixels
+                ?: IntArray(PADDING_SAMPLE_SIZE * PADDING_SAMPLE_SIZE).also { samplePixels = it }
+            bitmap.getPixels(pixels, 0, PADDING_SAMPLE_SIZE, 0, 0, PADDING_SAMPLE_SIZE, PADDING_SAMPLE_SIZE)
+            if (detector.feed(pixels)) {
+                contentBounds = detector.bounds()
+                geometryLog.i(
+                    "镜像内容区域 ${contentBounds?.joinToString { "%.3f".format(it) }}" +
+                        "（画面 ${frameWidth}x$frameHeight）",
+                )
+                layoutVideo()
+            }
+        }
+        scheduleNextSample()
+    }
+
+    private fun scheduleNextSample() {
+        val detector = paddingDetector ?: return
+        mainHandler.removeCallbacks(sampleRunnable)
+        mainHandler.postDelayed(
+            sampleRunnable,
+            if (detector.calibrated) PADDING_WATCH_INTERVAL_MS else PADDING_LEARN_INTERVAL_MS,
+        )
     }
 
     // ------------------------------------------------------------------
@@ -145,6 +280,7 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
             val sps: ByteArray,
             val pps: ByteArray,
             val isH265: Boolean,
+            val trimPadding: Boolean,
         ) : Cmd()
         class VideoData(val data: ByteArray, val ptsUs: Long) : Cmd()
         class VideoSurface(val surface: Surface?) : Cmd()
@@ -179,6 +315,10 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
 
         /** 本次会话是否已渲染出首帧（诊断用，一次会话只打一条） */
         private var firstFrameRendered = false
+
+        /** 当前解码器报出的可见输出尺寸（未报前为 0；解码器释放即清零） */
+        private var outputWidth = 0
+        private var outputHeight = 0
 
         /**
          * 当前 access unit 的拼接缓冲：AirPlay 一帧可能拆成多个包（多片/大 IDR），
@@ -225,8 +365,15 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
 
         // ---- Sink 实现（Bus 锁内被调，全部转投命令队列，非阻塞） ----
 
-        override fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray, isH265: Boolean) {
-            enqueue(videoQueue, Cmd.VideoConfig(width, height, sps, pps, isH265))
+        override fun onVideoStart(
+            width: Int,
+            height: Int,
+            sps: ByteArray,
+            pps: ByteArray,
+            isH265: Boolean,
+            trimPadding: Boolean,
+        ) {
+            enqueue(videoQueue, Cmd.VideoConfig(width, height, sps, pps, isH265, trimPadding))
         }
 
         override fun onVideoData(data: ByteArray, ptsUs: Long) {
@@ -307,7 +454,12 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
                         firstFrameRendered = false
                         dropVideoAu()
                         configureVideoIfNeeded()
-                        applyVideoAspect(cmd.width, cmd.height)
+                        // 沿用的解码器已报过真实输出尺寸就以它为准（参数集解析可能失败或不准）
+                        if (outputWidth > 0 && outputHeight > 0) {
+                            postVideoGeometry(outputWidth, outputHeight, true, cmd.trimPadding)
+                        } else {
+                            postVideoGeometry(cmd.width, cmd.height, true, cmd.trimPadding)
+                        }
                         flushPendingVideo()
                     }
                     is Cmd.VideoData -> {
@@ -500,17 +652,46 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
                             codec.releaseOutputBuffer(index, videoBufferInfo.presentationTimeUs * 1000)
                         }
                         index == MediaCodec.INFO_TRY_AGAIN_LATER -> return
-                        else -> Unit // INFO_OUTPUT_FORMAT_CHANGED 等，继续排
+                        index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> onVideoOutputFormat(codec.outputFormat)
+                        else -> Unit // INFO_OUTPUT_BUFFERS_CHANGED 等，继续排
                     }
                 }
             } catch (_: Exception) {
             }
         }
 
+        /**
+         * 解码器报出的可见尺寸（优先 crop 矩形，宽高可能是对齐后的缓冲尺寸）才是画面真实比例；
+         * 与码流参数集解析值不同（解析失败退回 1920x1080、或解析不准）时以它重排画面
+         */
+        private fun onVideoOutputFormat(format: MediaFormat) {
+            fun intOf(key: String): Int = if (format.containsKey(key)) format.getInteger(key) else -1
+            val width = intOf(MediaFormat.KEY_WIDTH)
+            val height = intOf(MediaFormat.KEY_HEIGHT)
+            val cropLeft = intOf("crop-left")
+            val cropRight = intOf("crop-right")
+            val cropTop = intOf("crop-top")
+            val cropBottom = intOf("crop-bottom")
+            val visibleWidth = if (cropLeft >= 0 && cropRight >= cropLeft) cropRight - cropLeft + 1 else width
+            val visibleHeight = if (cropTop >= 0 && cropBottom >= cropTop) cropBottom - cropTop + 1 else height
+            if (visibleWidth <= 0 || visibleHeight <= 0) return
+            if (visibleWidth == outputWidth && visibleHeight == outputHeight) return
+            outputWidth = visibleWidth
+            outputHeight = visibleHeight
+            val config = videoConfig
+            geometryLog.i(
+                "镜像解码输出 ${visibleWidth}x$visibleHeight" +
+                    "（参数集解析 ${config?.width}x${config?.height}）",
+            )
+            postVideoGeometry(visibleWidth, visibleHeight, false, config?.trimPadding == true)
+        }
+
         private fun releaseVideoCodec() {
             runCatching { videoCodec?.stop() }
             runCatching { videoCodec?.release() }
             videoCodec = null
+            outputWidth = 0
+            outputHeight = 0
         }
 
         // ---- 音频线程 ----
@@ -720,6 +901,18 @@ class CastMirrorActivity : Activity(), SurfaceHolder.Callback {
         private const val MIME_ALAC = "audio/alac"
         private const val MIME_AAC = "audio/mp4a-latm"
 
+        /** 画面尺寸/黑边等几何诊断进运行日志（设置 → 帮助与诊断 → 运行日志） */
+        private val geometryLog = Logger.create("CastMirror")
+
+        /** SurfaceView 用左上角 + 外边距定位（学到黑边后可大于容器、外边距为负） */
+        private const val VIDEO_GRAVITY = Gravity.TOP or Gravity.LEFT
+        private val FULL_BOUNDS = floatArrayOf(0f, 0f, 1f, 1f)
+
+        /** 黑边学习的缩略采样边长与节奏：学习期密、学到后低频盯旋转 */
+        private const val PADDING_SAMPLE_SIZE = 160
+        private const val PADDING_LEARN_INTERVAL_MS = 250L
+        private const val PADDING_WATCH_INTERVAL_MS = 1_000L
+
         /** 视频/音频命令队列容量（≈3s 帧 / ~7s 音频帧，超限丢旧） */
         private const val VIDEO_QUEUE_CAP = 90
         private const val AUDIO_QUEUE_CAP = 600
@@ -792,6 +985,7 @@ internal object CastMirrorBus {
         val sps: ByteArray,
         val pps: ByteArray,
         val isH265: Boolean,
+        val trimPadding: Boolean,
     )
 
     /** 缓冲帧连同其 PTS（Miracast 无 NTP 时间戳，ptsUs 恒 0 → 渲染侧退化处理） */
@@ -819,7 +1013,9 @@ internal object CastMirrorBus {
             audioFrames.clear()
             Log.i(TAG, "sink attached: replay cfg=${cfg != null} video=${vf.size} audio=${af.size}")
             // Sink 实现非阻塞（入命令队列），锁内补放保证与后续直投的顺序
-            if (cfg != null) newSink.onVideoStart(cfg.width, cfg.height, cfg.sps, cfg.pps, cfg.isH265)
+            if (cfg != null) {
+                newSink.onVideoStart(cfg.width, cfg.height, cfg.sps, cfg.pps, cfg.isH265, cfg.trimPadding)
+            }
             when (ac) {
                 is AudioCfg.Fmtp -> newSink.onAudioStart(ac.fmtp)
                 is AudioCfg.Aac -> newSink.onAudioAacStart(ac.sampleRate, ac.channels, ac.asc)
@@ -836,11 +1032,19 @@ internal object CastMirrorBus {
         }
     }
 
-    fun onVideoStart(width: Int, height: Int, sps: ByteArray, pps: ByteArray, isH265: Boolean) {
+    /** [trimPadding]：发送端把屏幕连同黑边编进固定画布（乐播），渲染端学习并裁掉黑边 */
+    fun onVideoStart(
+        width: Int,
+        height: Int,
+        sps: ByteArray,
+        pps: ByteArray,
+        isH265: Boolean,
+        trimPadding: Boolean = false,
+    ) {
         synchronized(lock) {
-            videoCfg = VideoCfg(width, height, sps, pps, isH265)
+            videoCfg = VideoCfg(width, height, sps, pps, isH265, trimPadding)
             videoFrames.clear()
-            sink?.onVideoStart(width, height, sps, pps, isH265)
+            sink?.onVideoStart(width, height, sps, pps, isH265, trimPadding)
         }
     }
 
