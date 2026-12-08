@@ -111,6 +111,28 @@ jobs:
         ./gradlew tv:copyAndRenameDisguisedDebugApk
         ./gradlew tv:copyAndRenameX5offlineDebugApk
 
+    - name: Generate Gitee APK checksums
+      run: |
+        shopt -s nullglob
+        apks=(
+          tv/build/outputs/apk/release/*armeabi-v7a*original.apk
+          tv/build/outputs/apk/release/*arm64-v8a*original.apk
+          tv/build/outputs/apk/release/*x86*original.apk
+          tv/build/outputs/apk/release/*all*disguised.apk
+        )
+        if [ ${#apks[@]} -eq 0 ]; then
+          echo "No Gitee APKs found" >&2
+          exit 1
+        fi
+        {
+          echo "checksums<<EOF"
+          echo ""
+          echo "## APK SHA-256"
+          for apk in "${apks[@]}"; do
+            echo "- `$(basename "$apk")` | `$(sha256sum "$apk" | cut -d' ' -f1)` | `$(stat -c%s "$apk")`"
+          done
+          echo "EOF"
+        } >> "$GITHUB_ENV"
     - name: Move Metadata (Dev)
       if: github.event.inputs.release_type == 'dev'
       run: |
@@ -190,7 +212,7 @@ jobs:
         gitee_token: ${{ secrets.GITEE_TOKEN }}
         gitee_tag_name: V${{ env.info_version_name }}
         gitee_release_name: ${{ env.release_title }}
-        gitee_release_body: ${{ env.changelog }}
+        gitee_release_body: ${{ env.changelog }}${{ env.checksums }}
         gitee_target_commitish: master
 
     - name: upload file to gitee release
