@@ -48,7 +48,7 @@
 
 ## Download
 
-You can download releases from the right sidebar or clone the code and build locally.
+You can download releases from the right sidebar. The stable source code is available on the [`stable` branch](https://github.com/mytv-android/mytv-android/tree/stable).
 
 ## Notes
 
@@ -57,9 +57,9 @@ You can download releases from the right sidebar or clone the code and build loc
 
 ## Participate in the development
 
-Due to the large number of distributions (Star:Fork ratio is 5:1) and these distributors cannot solve the feedback of their channel users by themselves, the project will no longer open the source code.
+The stable release is now open source. The complete source code is available on the [`stable` branch](https://github.com/mytv-android/mytv-android/tree/stable). The `main` branch only contains project documentation, licenses, and promotional assets.
 
-However, if you are interested, you can still apply to participate in the development. We maintain a branch within the organization, and all developers with access rights can view, edit and submit.
+Feel free to open an issue to report problems, suggest features, or contribute.
 
 You can contact us through issues.
 

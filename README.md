@@ -53,7 +53,7 @@
 
 ## 下载
 
-可以通过右侧release进行下载
+可以通过右侧release进行下载；稳定版源码请查看 [`stable` 分支](https://github.com/mytv-android/mytv-android/tree/stable)。
 
 ## 姊妹项目
 - [北京卫视订阅源](https://github.com/mytv-android/BRTV-Live-M3U8)
@@ -68,9 +68,9 @@
 
 ## 参与开发
 
-如果你有兴趣，可以申请参与开发，我们在组织内部维护了一个分支，所有拥有访问权限的开发者都可以查看、编辑和提交。
+稳定版现已开源，完整代码位于 [`stable` 分支](https://github.com/mytv-android/mytv-android/tree/stable)。`main` 分支仅维护项目说明、许可证与展示资料。
 
-你可以通过issue来联系我们。
+欢迎通过 Issue 提交问题、建议或参与开发。
 
 ## 信息获取
 
