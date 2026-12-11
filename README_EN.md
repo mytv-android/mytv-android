@@ -87,5 +87,5 @@ For communication (this group is generally not for bug feedback or suggestions, 
 ## Copyright, License Statement, and Acknowledgements
 
 - This software is based on Tianguang Yunying ([https://github.com/yaoxieyoulei/mytv-android/tree/feature/ui](https://github.com/yaoxieyoulei/mytv-android/tree/feature/ui)). Special thanks to the author yaoxieyoulei for their selfless contribution. Tianguang Yunying uses the MIT license, see [Tianguang Yunying License](./LICENSE_ORIGIN). If you copy the software code, please retain this license and the original author's copyright statement.
-- This software uses the GNU license, see [Project License](./LICENSE). You are free to distribute and derive from this software. However, when distributing or deriving from this code, you cannot change the license; you must open source your modified code; and you must retain the relevant statements of this software.
+- This software is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0), see [Project License](./LICENSE). You may redistribute and modify it under the terms of that license. If you run a modified version over a network, you must offer the corresponding source code to its users.
 - This software also uses parts of BV ([https://github.com/aaa1115910/bv](https://github.com/aaa1115910/bv)). Special thanks to aaa1115910. [License](./LICENSE_PART1).
