@@ -129,7 +129,16 @@ jobs:
           echo ""
           echo "## APK SHA-256"
           for apk in "${apks[@]}"; do
-            echo "- `$(basename "$apk")` | `$(sha256sum "$apk" | cut -d' ' -f1)` | `$(stat -c%s "$apk")`"
+            echo "- \`$(basename "$apk")\` | \`$(sha256sum "$apk" | cut -d' ' -f1)\` | \`$(stat -c%s "$apk")\`"
+          done
+          echo "EOF"
+        } >> "$GITHUB_ENV"
+        {
+          echo "all_checksums<<EOF"
+          echo ""
+          echo "## APK SHA-256"
+          for apk in tv/build/outputs/apk/release/*.apk; do
+            echo "- \`$(basename "$apk")\` | \`$(sha256sum "$apk" | cut -d' ' -f1)\` | \`$(stat -c%s "$apk")\`"
           done
           echo "EOF"
         } >> "$GITHUB_ENV"
@@ -183,7 +192,7 @@ jobs:
             tv/build/outputs/apk/release/*arm64*x5offline.apk
         tag_name: V${{ env.info_version_name }}
         name: ${{ env.release_title }}
-        body: ${{ env.changelog }}
+        body: ${{ env.changelog }}${{ env.all_checksums }}
         generate_release_notes: false
         make_latest: true
 
@@ -198,7 +207,7 @@ jobs:
             tv/build/outputs/apk/release/*arm64*x5offline.apk
         tag_name: V${{ env.info_version_name }}
         name: ${{ env.release_title }}
-        body: ${{ env.changelog }}
+        body: ${{ env.changelog }}${{ env.all_checksums }}
         generate_release_notes: false
         prerelease: true
       
