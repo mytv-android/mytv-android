@@ -133,15 +133,6 @@ jobs:
           done
           echo "EOF"
         } >> "$GITHUB_ENV"
-        {
-          echo "all_checksums<<EOF"
-          echo ""
-          echo "## APK SHA-256"
-          for apk in tv/build/outputs/apk/release/*.apk; do
-            echo "- \`$(basename "$apk")\` | \`$(sha256sum "$apk" | cut -d' ' -f1)\` | \`$(stat -c%s "$apk")\`"
-          done
-          echo "EOF"
-        } >> "$GITHUB_ENV"
     - name: Move Metadata (Dev)
       if: github.event.inputs.release_type == 'dev'
       run: |
@@ -192,7 +183,7 @@ jobs:
             tv/build/outputs/apk/release/*arm64*x5offline.apk
         tag_name: V${{ env.info_version_name }}
         name: ${{ env.release_title }}
-        body: ${{ env.changelog }}${{ env.all_checksums }}
+        body: ${{ env.changelog }}
         generate_release_notes: false
         make_latest: true
 
@@ -207,7 +198,7 @@ jobs:
             tv/build/outputs/apk/release/*arm64*x5offline.apk
         tag_name: V${{ env.info_version_name }}
         name: ${{ env.release_title }}
-        body: ${{ env.changelog }}${{ env.all_checksums }}
+        body: ${{ env.changelog }}
         generate_release_notes: false
         prerelease: true
       
