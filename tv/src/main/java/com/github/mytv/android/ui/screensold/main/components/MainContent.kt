@@ -1903,6 +1903,13 @@ private fun getKeyDownEvent(
         KeyDownAction.ToEpgScreen -> { mainContentState.isEpgScreenVisible = true }
         KeyDownAction.ToChannelLineScreen -> { mainContentState.isChannelLineScreenVisible = true }
         KeyDownAction.ToVideoPlayerControllerScreen -> { mainContentState.isVideoPlayerControllerScreenVisible = true }
+        KeyDownAction.BackToLive -> {
+            if (mainContentState.isInTimeShift ||
+                mainContentState.currentPlaybackEpgProgramme?.isVirtual == false
+            ) {
+                mainContentState.playbackEndBackToLive()
+            }
+        }
         KeyDownAction.SeekForward -> {
             if (showSeekFeedback) {
                 Snackbar.show(
