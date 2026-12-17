@@ -17,7 +17,8 @@ enum class KeyDownAction(val value: Int){
     BrightnessUp(13),
     BrightnessDown(14),
     VolumeUp(15),
-    VolumeDown(16);
+    VolumeDown(16),
+    BackToLive(17);
     companion object {
         fun fromValue(value: Int): KeyDownAction {
             return entries.firstOrNull { it.value == value } ?: ChangeCurrentChannelToPrev

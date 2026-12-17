@@ -265,6 +265,7 @@ private val keyDownActions = listOf(
     KeyDownAction.ToEpgScreen,
     KeyDownAction.ToChannelLineScreen,
     KeyDownAction.ToVideoPlayerControllerScreen,
+    KeyDownAction.BackToLive,
     KeyDownAction.BrightnessUp,
     KeyDownAction.BrightnessDown,
     KeyDownAction.VolumeUp,
@@ -272,7 +273,7 @@ private val keyDownActions = listOf(
     KeyDownAction.NoAction,
 )
 
-/** 一个按键 / 手势的取值行：点按打开选择面板（17 个操作） */
+/** 一个按键 / 手势的取值行：点按打开选择面板 */
 @Composable
 private fun KeyDownActionItem(
     title: String,
@@ -308,6 +309,7 @@ val KeyDownAction.label: String
         KeyDownAction.ToEpgScreen -> stringResource(R.string.ui_keydown_action_program_list)
         KeyDownAction.ToChannelLineScreen -> stringResource(R.string.ui_keydown_action_line_list)
         KeyDownAction.ToVideoPlayerControllerScreen -> stringResource(R.string.ui_keydown_action_playback_control)
+        KeyDownAction.BackToLive -> stringResource(R.string.ui_playback_ended_back_live)
         KeyDownAction.BrightnessUp -> stringResource(R.string.ui_keydown_action_brightness_up)
         KeyDownAction.BrightnessDown -> stringResource(R.string.ui_keydown_action_brightness_down)
         KeyDownAction.VolumeUp -> stringResource(R.string.ui_keydown_action_volume_up)
