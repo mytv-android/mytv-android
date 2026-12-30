@@ -24,7 +24,7 @@ object PlayerRemoteClient {
 
     private const val PLAYER_PROCESS_SUFFIX = ":player"
     private const val COLD_START_TIMEOUT_MS = 10_000L
-    private const val POLL_INTERVAL_MS = 300L
+    private const val POLL_INTERVAL_MS = 500L
 
     private val authority by lazy { "${Globals.context.packageName}.player.remote" }
 

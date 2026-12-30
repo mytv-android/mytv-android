@@ -3,6 +3,7 @@ package com.github.mytv.android.mcp
 import com.github.mytv.android.BuildConfig
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.core.data.utils.Logger
+import com.koushikdutta.async.AsyncServer
 import com.koushikdutta.async.http.server.AsyncHttpServerRequest
 import com.koushikdutta.async.http.server.AsyncHttpServerResponse
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -97,29 +98,33 @@ object McpEndpoint {
             return
         }
 
-        // 请求体已经读完，回包在 IO 线程做：换台要等起播，不能卡住 AndroidAsync 的反应线程
-
+        // 请求体已经读完，计算在 IO 线程做，回包统一 post 回 AndroidAsync 反应线程，
+        // 避免跨线程写 AsyncHttpServerResponse 导致 NIO 线程竞态卡死或崩溃。
         scope.launch {
-            val responses = mutableListOf<JsonElement>()
-            for (element in requests) {
-                val message = element as? JsonObject
-                if (message == null) {
-                    responses += McpJson.parseToJsonElement(jsonRpcError(null, -32600, "Invalid Request"))
-                    continue
+            try {
+                val responses = mutableListOf<JsonElement>()
+                for (element in requests) {
+                    val message = element as? JsonObject
+                    if (message == null) {
+                        responses += McpJson.parseToJsonElement(jsonRpcError(null, -32600, "Invalid Request"))
+                        continue
+                    }
+                    val single = handleMessage(message)
+                    if (single != null) responses += single
                 }
-                val single = handleMessage(message)
-                if (single != null) responses += single
-            }
 
-            if (responses.isEmpty()) {
-                // 只有通知：202 无正文
-                response.code(202)
-                response.end()
-                return@launch
-            }
+                if (responses.isEmpty()) {
+                    // 只有通知：202 无正文
+                    sendEmpty(response, 202)
+                    return@launch
+                }
 
-            val payload = if (parsed is JsonArray) JsonArray(responses) else responses.first()
-            sendJson(response, 200, payload.toString())
+                val payload = if (parsed is JsonArray) JsonArray(responses) else responses.first()
+                sendJson(response, 200, payload.toString())
+            } catch (e: Throwable) {
+                log.e("MCP 请求处理异常: ${e.message}", e)
+                sendJson(response, 500, jsonRpcError(null, -32603, "Internal error: ${e.message ?: "unknown"}"))
+            }
         }
     }
 
@@ -319,22 +324,42 @@ object McpEndpoint {
         }
     }.toString()
 
+    private fun onServerThread(action: () -> Unit) {
+        val server = AsyncServer.getDefault()
+        if (Thread.currentThread() === server.affinity) {
+            runCatching(action).onFailure { log.w("MCP 回包失败: ${it.message}") }
+        } else {
+            server.post {
+                runCatching(action).onFailure { log.w("MCP 回包失败: ${it.message}") }
+            }
+        }
+    }
+
+    private fun sendEmpty(response: AsyncHttpServerResponse, code: Int) {
+        onServerThread {
+            response.code(code)
+            response.headers.remove("Access-Control-Allow-Origin")
+            response.end()
+        }
+    }
+
     private fun sendJson(response: AsyncHttpServerResponse, code: Int, body: String) {
-        runCatching {
+        onServerThread {
             response.code(code)
             response.setContentType("application/json")
             // 面板的 /api/* 允许 *，MCP 不回 CORS：浏览器跨站脚本拿不到响应
             response.headers.remove("Access-Control-Allow-Origin")
             response.send(body)
-        }.onFailure { log.w("MCP 回包失败: ${it.message}") }
+        }
     }
 
     private fun sendPlain(response: AsyncHttpServerResponse, code: Int, body: String) {
-        runCatching {
+        onServerThread {
             response.code(code)
             response.setContentType("text/plain")
+            response.headers.remove("Access-Control-Allow-Origin")
             response.send(body)
-        }.onFailure { log.w("MCP 回包失败: ${it.message}") }
+        }
     }
 
     private const val INSTRUCTIONS =

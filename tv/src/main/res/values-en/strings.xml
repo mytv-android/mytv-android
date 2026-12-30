@@ -223,6 +223,7 @@
     <string name="settings_mcp_level_desc">Read only: status, channels, EPG; Playback control: also channel/line/source switching, seek, catch-up, pause; Admin: also settings, sources, refresh, logs</string>
     <string name="settings_mcp_token">Access token</string>
     <string name="settings_mcp_token_desc">Send it as Authorization: Bearer; reset it if leaked and old tokens stop working immediately</string>
+    <string name="settings_mcp_token_copy">Copy</string>
     <string name="settings_mcp_token_reset">Reset</string>
     <string name="settings_mcp_endpoint">Endpoint</string>
     <string name="settings_mcp_notice">Show a notice on TV</string>

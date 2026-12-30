@@ -40,13 +40,33 @@ class PlayerRemoteProvider : ContentProvider() {
 
                 else -> RemoteResponse(ok = false, error = "bad_request|未知方法 $method")
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             log.e("远程调用失败($method): ${e.message}", e)
             RemoteResponse(ok = false, error = "internal|${e.message}")
         }
 
+        val encoded = encodeBounded(response)
         return Bundle().apply {
-            putString(McpProtocol.KEY_JSON, McpJson.encodeToString(RemoteResponse.serializer(), response))
+            putString(McpProtocol.KEY_JSON, encoded)
+        }
+    }
+
+    internal companion object {
+        /** Android Binder 事务共享缓冲区约 1 MB，留足余量防止 TransactionTooLargeException 闪退。 */
+        internal const val MAX_BINDER_JSON_BYTES = 512 * 1024
+
+        internal fun encodeBounded(response: RemoteResponse): String {
+            val encoded = McpJson.encodeToString(RemoteResponse.serializer(), response)
+            if (encoded.toByteArray(Charsets.UTF_8).size <= MAX_BINDER_JSON_BYTES) {
+                return encoded
+            }
+            return McpJson.encodeToString(
+                RemoteResponse.serializer(),
+                RemoteResponse(
+                    ok = false,
+                    error = "too_large|返回数据超过跨进程传输上限，请减小 limit 或补充筛选条件后重试",
+                ),
+            )
         }
     }
 
