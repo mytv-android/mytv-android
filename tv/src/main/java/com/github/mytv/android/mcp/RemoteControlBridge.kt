@@ -74,14 +74,21 @@ object RemoteControlBridge {
         }
 
         val latch = java.util.concurrent.CountDownLatch(1)
+        val timedOut = java.util.concurrent.atomic.AtomicBoolean(false)
         var result: RemoteResponse? = null
         val posted = mainHandler.post {
+            if (timedOut.get()) {
+                // 调用方已超时放弃，不再迟到执行（尤其是换台/切源等写操作）
+                latch.countDown()
+                return@post
+            }
             result = runCatching { handler(request) }
                 .getOrElse { RemoteResponse(ok = false, error = "internal|${it.message}") }
             latch.countDown()
         }
         if (!posted) return RemoteResponse(ok = false, error = "not_ready|主线程不可用")
-        if (!latch.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+        if (!latch.await(timeoutMs.coerceAtMost(4_000L), java.util.concurrent.TimeUnit.MILLISECONDS)) {
+            timedOut.set(true)
             // 主线程卡住（起播、解析大节目单）：交给调用方决定是否重试
             return RemoteResponse(ok = false, error = "busy|电视端忙，请稍后重试")
         }
