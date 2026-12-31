@@ -229,7 +229,7 @@ private fun ClassicChannelGroupItem(
                 },
                 onLongSelect = onFocused,
             ),
-        shape = dynamicCinema.shapes.pill,
+        shape = dynamicCinema.shapes.tag,
         color = Color.Transparent,
         contentColor = videoOverlay.contentVariant,
         focusedContainerColor = videoOverlay.focus.container,
