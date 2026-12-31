@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import com.github.mytv.android.MenuCache
 import com.github.mytv.android.ui.utils.Configs
 import com.github.mytv.android.ui.material.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -219,7 +221,15 @@ fun ClassicChannelItemList(
                 derivedStateOf { index == initialChannelIndexState.value }
             }
             val recentEpgProgrammeProvider by rememberUpdatedState(
-                newValue = { epgListProvider().recentProgramme(channel, epgSourceFollowIptv) }
+                newValue = {
+                    val guide = epgListProvider()
+                    (MenuCache.read(guide, channel) as? EpgProgrammeRecent)
+                        ?: guide.recentProgramme(channel, epgSourceFollowIptv)?.also { recent ->
+                            recent.now?.let { now ->
+                                MenuCache.store(guide, channel, recent, now.startAt, now.endAt)
+                            }
+                        }
+                }
             )
 
             ClassicChannelItem(
@@ -254,6 +264,9 @@ fun ClassicChannelItemList(
                 onChannelFocused = {
                     focusedChannelIndex = index
                     onChannelFocusedDebounce.send()
+                },
+                cachedProgramme = {
+                    if (Configs.epgEnable) MenuCache.read(epgListProvider(), channel) as? EpgProgrammeRecent else null
                 },
                 recentEpgProgrammeProvider = recentEpgProgrammeProvider,
                 showEpgProgrammeProgressProvider = showEpgProgrammeProgressProvider,
@@ -313,6 +326,7 @@ private fun ClassicChannelItem(
     onChannelFavoriteToggle: () -> Unit = {},
     onChannelFocused: () -> Unit = {},
     recentEpgProgrammeProvider: () -> EpgProgrammeRecent? = { null },
+    cachedProgramme: () -> EpgProgrammeRecent? = { null },
     showEpgProgrammeProgressProvider: () -> Boolean = { false },
     focusRequesterProvider: () -> FocusRequester = { FocusRequester() },
     initialFocusedProvider: () -> Boolean = { false },
@@ -329,7 +343,7 @@ private fun ClassicChannelItem(
     val recentEpgProgramme = rememberEpgProgrammeRecent(
         provider = recentEpgProgrammeProvider,
         enabled = true,
-    )
+    ) ?: cachedProgramme()
     val showFullItem = isFocused || isSelected
     val nowProgramme = recentEpgProgramme?.now
     val videoOverlay = LocalDynamicCinemaTokens.current.videoOverlay
@@ -422,7 +436,7 @@ private fun ClassicChannelItem(
                         maxLines = 1,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = if (isSelected) FontWeight.Bold else null,
-                        modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
+                        modifier = Modifier.heightIn(min = 21.dp).ifElse(isFocused, Modifier.basicMarquee()),
                     )
                 },
                 supportingContent = {
@@ -432,12 +446,12 @@ private fun ClassicChannelItem(
                             maxLines = 1,
                             style = MaterialTheme.typography.bodyMedium,
                             color = supportingColor,
-                            modifier = Modifier.ifElse(isFocused, Modifier.basicMarquee()),
+                            modifier = Modifier.heightIn(min = 19.dp).ifElse(isFocused, Modifier.basicMarquee()),
                         )
                         // 节目进度：2dp 细线，只画已播部分（单节点 drawBehind，替代 M3 指示器的轨道/语义/指示器开销）
-                        if (showEpgProgrammeProgress && nowProgramme != null) {
+                        if (showEpgProgrammeProgress) {
                             EpgProgressLine(
-                                progress = nowProgramme.progress(),
+                                progress = nowProgramme?.progress() ?: 0f,
                                 color = accentColor,
                                 modifier = Modifier
                                     .padding(top = 4.dp)
