@@ -152,6 +152,12 @@ android {
             dimension = "version"
         }
 
+        create("standby") {
+            dimension = "version"
+            applicationIdSuffix = ".standby"
+            versionNameSuffix = "-standby7"
+        }
+
         create("disguised") {
             dimension = "version"
             applicationId = "com.chinablue.tv"
@@ -244,6 +250,7 @@ dependencies {
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
     implementation(libs.materialKolor)
     add("originalImplementation", fileTree(mapOf("dir" to "libs/tbs_online", "include" to listOf("*.jar"))))
+    add("standbyImplementation", fileTree(mapOf("dir" to "libs/tbs_online", "include" to listOf("*.jar"))))
     add("disguisedImplementation", fileTree(mapOf("dir" to "libs/tbs_online", "include" to listOf("*.jar"))))
     // 离线版也用 tbs_online（SDK 4.3.0.386，与内置内核同代），不要换回 libs/tbs_offline：
     // 那个 2017 年的 staticwithdownload 包里 TbsShareManager.getCoreProviderAppList()

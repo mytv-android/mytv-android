@@ -67,6 +67,7 @@ class PlayerActivity : AppCompatActivity() {
     private val voiceKeywordState = mutableStateOf<String?>(null)
     /** 大屏全屏：强制横屏界面（电视浮层），由 [PlayerOrientationController] 开关 */
     private val landscapeOverrideState = mutableStateOf(false)
+    private val standbyExit = PlayerStandbyExit(this)
     private var needsForegroundRefresh = true
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var orientationController: PlayerOrientationController
@@ -88,6 +89,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (BuildConfig.FLAVOR == "standby") standbyExit.register()
         orientationController = PlayerOrientationController(this) { landscapeOverrideState.value = it }
         OrientationPolicy.apply(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -332,9 +334,11 @@ class PlayerActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         needsForegroundRefresh = true
+        standbyExit.onStop()
     }
 
     override fun onDestroy() {
+        standbyExit.unregister()
         mainHandler.removeCallbacks(startBackgroundPlayTask)
         BackgroundPlayService.stop(this)
         orientationController.release()
