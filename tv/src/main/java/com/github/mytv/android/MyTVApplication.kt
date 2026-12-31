@@ -74,6 +74,9 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, Configurati
         // AppData/UnsafeTrustManager/Coil 仍要跑（播放器自己读 SP、HTTPS）。
         // crashHandle 在所有进程注册，确保 :player 崩溃也能跳转 CrashHandlerActivity 而非静默回到 MainActivity。
         val isMain = ProcessUtil.isMainProcess(applicationContext)
+        if (!isMain && ProcessUtil.currentProcessName(applicationContext)?.endsWith(":player") == true) {
+            OfflineLogos.start(this)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !isMain) {
             WebView.setDataDirectorySuffix(ProcessUtil.currentProcessName(applicationContext)?.substringAfter(':') ?: "player")
         }
@@ -237,10 +240,9 @@ class MyTVApplication : Application(), SingletonImageLoader.Factory, Configurati
             .crossfade(false)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .memoryCache {
-                // TV 场景以频道台标为主，单张最大估计100KB；内存缓存500张，足够覆盖任何频道列表。
-                // 之前 maxSizePercent 0.25 在 1GB TV 上限到 256MB，会随浏览不断增长占满 PSS。
+                // All Coil images share the same bounded cache.
                 MemoryCache.Builder()
-                    .maxSizeBytes(1024L * 100L * 500L)
+                    .maxSizeBytes(8L * 1024L * 1024L)
                     .build()
             }
             .diskCachePolicy(CachePolicy.ENABLED)

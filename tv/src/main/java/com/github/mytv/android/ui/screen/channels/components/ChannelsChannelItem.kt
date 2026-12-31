@@ -410,24 +410,6 @@ fun ChannelsChannelItemLogo(
         return
     }
     val channel = channelProvider()
-    var shouldLoadImage by remember(channel) { mutableStateOf(false) }
-    val isScrollingProvider = LocalListScrolling.current
-
-    LaunchedEffect(channel) {
-        // 等到外层列表停止滚动再触发加载。snapshotFlow 读取 provider 闭包持有的滚动状态，
-        // 仅影响这里的 LaunchedEffect，不会让本 Composable 因滚动状态变化而重组。
-        // 没有 LocalListScrolling 包裹的调用方拿到默认 { false }，行为等同立即加载。
-        awaitImageLoadGate(isScrollingProvider)
-        shouldLoadImage = true
-    }
-
-    if (!shouldLoadImage) {
-        Box(modifier = modifier, contentAlignment = Alignment.Center) {
-            placeholder()
-        }
-        return
-    }
-
     val primaryLogo = if (Configs.iptvChannelLogoOverride || channel.logo.isNullOrBlank()) {
         Configs.resolveChannelLogoUrl(channel.standardName)
     } else Configs.loadableChannelLogo(channel.logo)
@@ -439,7 +421,7 @@ fun ChannelsChannelItemLogo(
     // 占位层放在 AsyncImage 之下，成功后被覆盖，避免再多一层子组合。
     var useFallback by remember(primaryLogo) { mutableStateOf(false) }
     val activeLogo = if (useFallback) fallbackLogo else primaryLogo
-    val activeModel = activeLogo?.let { if (it.startsWith("file://")) Uri.parse(it) else it }
+    val activeModel = activeLogo?.let { if (it.startsWith("file://")) Uri.parse(it) else com.github.mytv.android.OfflineLogos.model(it) }
 
     var imageState by remember(activeLogo) {
         mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)

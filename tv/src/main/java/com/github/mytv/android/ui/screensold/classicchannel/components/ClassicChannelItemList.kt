@@ -43,6 +43,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.drawBehind
@@ -381,15 +382,25 @@ private fun ClassicChannelItem(
                     }
                 }
             } else {
-                ChannelsChannelItemLogo(
-                    modifier = Modifier.align(Alignment.Center),
-                    channelProvider = { channel },
-                ) {
-                    Text(
-                        channel.no,
-                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                        color = videoOverlay.contentVariant,
-                        modifier = Modifier.padding(vertical = 10.dp),
+                val url = if (Configs.uiShowChannelLogo && !Configs.iptvChannelLogoOverride)
+                    Configs.loadableChannelLogo(channel.logo) else null
+                val bitmap = url?.let { com.github.mytv.android.OfflineLogos.model(it) } as? android.graphics.Bitmap
+                if (bitmap != null) {
+                    val painter = remember(bitmap) {
+                        androidx.compose.ui.graphics.painter.BitmapPainter(bitmap.asImageBitmap())
+                    }
+                    androidx.compose.foundation.Image(
+                        painter = painter,
+                        contentDescription = null,
+                        modifier = Modifier.align(Alignment.Center).fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    )
+                } else {
+                    // Keep the reserved width without a number while a new logo loads.
+                    ChannelsChannelItemLogo(
+                        modifier = Modifier.align(Alignment.Center),
+                        channelProvider = { channel },
+                        placeholder = {},
                     )
                 }
             }
